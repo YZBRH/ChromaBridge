@@ -451,7 +451,7 @@ CHROME_MCP_BRIDGE_TOKEN=<你的配对码> node ~/tools/chromabridge-bridge.mjs -
 
 ### 支持的 GM API
 
-完整清单、参数说明与示例见同目录的 [`插件编写手册.md`](插件编写手册.md)。概览：
+完整清单、参数说明与示例见 [`插件编写手册.md`](https://github.com/YZBRH/ChromaBridge/blob/main/docs/USERSCRIPT_GUIDE.md)（本仓库 `docs/USERSCRIPT_GUIDE.md`；发布整合包内文件名 `插件编写手册.md`）。概览：
 
 - 存储与监听：`GM_getValue` / `GM_setValue` / `GM_deleteValue` / `GM_listValues`、批量 `GM_getValues` / `GM_setValues` / `GM_deleteValues`、`GM_addValueChangeListener` / `GM_removeValueChangeListener`（区分本页与其他页/帧）；
 - 依赖与资源：`@require` 按顺序先执行，`GM_getResourceText` / `GM_getResourceURL`（依赖缓存 7 天、单个上限 10 MB）；
