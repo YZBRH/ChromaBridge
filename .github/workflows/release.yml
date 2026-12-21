@@ -103,8 +103,6 @@ jobs:
           cp app/native-server/dist-standalone/chromabridge-bridge.mjs \
             "release-staging/chromabridge-bridge-v${VERSION}.mjs"
           docs=(
-            "使用说明.md"
-            "插件编写手册.md"
             "mcp-config.example.json"
             "RELEASE_NOTES.md"
             "SECURITY.md"
@@ -118,9 +116,15 @@ jobs:
           for f in "${docs[@]}"; do
             cp "releases/v${VERSION}/${f}" "release-staging/${f}"
           done
+          # GitHub Release asset names are normalized/limited; publish the two
+          # Chinese docs under ASCII asset names (repo files keep their names).
+          cp "releases/v${VERSION}/使用说明.md" release-staging/INSTALL_zh.md
+          cp "releases/v${VERSION}/插件编写手册.md" release-staging/USERSCRIPT_GUIDE_zh.md
           expected=(
             "chromabridge-extension-v${VERSION}.zip"
             "chromabridge-bridge-v${VERSION}.mjs"
+            "INSTALL_zh.md"
+            "USERSCRIPT_GUIDE_zh.md"
             "${docs[@]}"
           )
           for f in "${expected[@]}"; do
@@ -141,8 +145,8 @@ jobs:
           expected=(
             "chromabridge-extension-v${VERSION}.zip"
             "chromabridge-bridge-v${VERSION}.mjs"
-            "使用说明.md"
-            "插件编写手册.md"
+            "INSTALL_zh.md"
+            "USERSCRIPT_GUIDE_zh.md"
             "mcp-config.example.json"
             "RELEASE_NOTES.md"
             "SECURITY.md"
