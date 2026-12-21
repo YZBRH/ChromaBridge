@@ -32,6 +32,9 @@ if (!existsSync(dir) || !statSync(dir).isDirectory()) {
 const DOCS = [
   '使用说明.md',
   '插件编写手册.md',
+  // ASCII asset names used when publishing to GitHub Releases
+  'INSTALL_zh.md',
+  'USERSCRIPT_GUIDE_zh.md',
   'mcp-config.example.json',
   'RELEASE_NOTES.md',
   'SECURITY.md',
