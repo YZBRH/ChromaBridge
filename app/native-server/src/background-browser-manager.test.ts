@@ -529,6 +529,24 @@ describe('BackgroundBrowserManager selection and lifecycle', () => {
     expect(manager.status()?.instanceId).toBe(second.instanceId);
   });
 
+  test('default stays the first request-order instance when the second finishes first', async () => {
+    let createdCount = 0;
+    const { manager } = makeHarness({}, undefined, (options) => {
+      const fake = createFake(options);
+      const index = createdCount++;
+      if (index === 0) {
+        const original = fake.ensureStarted.bind(fake);
+        fake.ensureStarted = async (force, startOptions) => {
+          await new Promise((resolve) => setTimeout(resolve, 25));
+          return original(force, startOptions);
+        };
+      }
+      return fake;
+    });
+    const statuses = await manager.startMany(2);
+    expect(manager.status()?.instanceId).toBe(statuses[0].instanceId);
+  });
+
   test('stop(id) throws for an unknown id but bare stop() stays a no-op', async () => {
     const { manager } = makeHarness();
     await manager.startMany(1);

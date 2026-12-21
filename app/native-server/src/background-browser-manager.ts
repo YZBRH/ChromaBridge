@@ -191,6 +191,10 @@ export class BackgroundBrowserManager {
 
     const created: ManagedInstance[] = [];
     const statuses: Array<BackgroundBrowserStatus | undefined> = new Array(count);
+    // All instances in one batch share the same use timestamp, so the default
+    // tie-breaker stays deterministic (request order) regardless of which
+    // background browser finishes launching first.
+    const batchUsedAt = Date.now();
     interface StartFailure {
       index: number;
       error: unknown;
@@ -226,7 +230,7 @@ export class BackgroundBrowserManager {
               }`,
             );
           }
-          instance.lastUsedAt = Date.now();
+          instance.lastUsedAt = batchUsedAt;
           statuses[index] = this.toStatus(instance);
         } catch (error) {
           // Keep the lowest-index failure as the reported one for determinism.
