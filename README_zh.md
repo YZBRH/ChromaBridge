@@ -36,7 +36,7 @@
 - 🎯 **可操作性等待**：点击/填充会等待元素可见、稳定、可用且可命中，失败返回结构化原因
 - 🧭 **工具分档**：`minimal` / `core` / `full` 控制 `tools/list` 体积；注解标明只读/破坏性工具。只读/禁用工具与非 `full` 的动态流程工具会从 `tools/list` 裁剪，结果受紧凑 JSON 预算（`CHROME_MCP_MAX_RESULT_BYTES`，默认 512 KiB）与各工具分页参数约束
 - 🎨 **主题与 Logo**：深色主题重设计，采用暖中性语义色板并校验 WCAG AA/AAA 对比度，覆盖 popup、侧边栏、工具集、工作流、builder、welcome 与安装页；边角修复（popup 原生全幅画框，移除内圆角轮廓与 inset 描边环；统一圆角令牌，修复双重边框、teleported 深色对话框、焦点环裁剪与滚动条角落，覆盖 popup/sidepanel/toolkit/builder/welcome/install）；全新原创「Prism Span · 棱镜虹桥」Logo 替换上游猫头鹰——白色单跨拱桥被两道径向切口分为三段棱镜，上方升起太阳，配青绿→紫罗兰渐变圆角方块（`#0D9C90` 锚点）、日出辉光与玻璃高光/内描边；提供渐变 `logo-mark.svg` 与 `currentColor` 单色加粗 `logo-mono.svg`，Chrome 直接渲染 16/32/48/96/128 px PNG（整数像素透明内边距、透明圆角、alpha=0 处 RGB 清零、无光晕/杂边），重新生成预览与边缘检查图（`scripts/generate-logo-icons.py`），并在 popup/安装页头部加入小号品牌图标
-- ⚡ **精简与提速**：当前发布 zip 2.77 MB（2,773,424 B；解包 77 个文件 / 10.22 MB），零依赖单文件转发器 1.14 MB；ELK 改为 dagre；`read_page` 读取 2 万行页面 25.3s → 62ms（单次遍历最多返回 4,000 行，访问节点工作预算 20,000，属性截断 160 字符，响应上限 256 KiB），截图约 43–70ms、burst 超时 0。当前版本：[v1.0.0](releases/v1.0.0/RELEASE_NOTES.md)（正式更名为霁桥 / ChromaBridge，包与产物统一为 `chromabridge-*` 并保留 CLI 兼容别名；界面支持 `uiLocale` 中文 / English 运行时切换；全新 Prism Span v3 Logo 与图标；52 个工具与 minimal / core / full 分档、零安装单文件转发器、用户脚本与 GM 兼容层、录放、Web 工具集 / WebRTC / 代理池；工具结果原样返回不做脱敏；扩展 152 文件 / 1,646 通过 + 1 跳过，转发器 15 suites / 362 通过，agent-guide 12/12）
+- ⚡ **精简与提速**：当前发布 zip 2.82 MB（2,818,879 B；解包 79 个文件 / 10.38 MB），零依赖单文件转发器 1.14 MB；ELK 改为 dagre；`read_page` 读取 2 万行页面 25.3s → 62ms（单次遍历最多返回 4,000 行，访问节点工作预算 20,000，属性截断 160 字符，响应上限 256 KiB），截图约 43–70ms、burst 超时 0。当前版本：[v1.0.1](releases/v1.0.1/RELEASE_NOTES.md)（在 v1.0.0 基础上的界面本地化与布局修复版本：修复中文 / English 实时切换在 popup、builder、welcome、安装页、侧边栏、工具集、用户脚本、工作流、response viewer 与注入浮层中的布局与文案问题；沿用 52 个工具与 minimal / core / full 分档、零安装单文件转发器、GM 兼容层、录放、Web 工具集 / WebRTC / 代理池；扩展 152 文件 / 1,646 通过 + 1 跳过，转发器 15 suites / 362 通过，agent-guide 12/12）
 - 🧪 **文档与安全模型**：[工具参考](docs/TOOLS.md)、[SECURITY.md](SECURITY.md)、[CHANGELOG.md](CHANGELOG.md)
 
 ## 🆚 与同类项目对比
@@ -68,7 +68,7 @@
 
 2. **获取转发器**
 
-   使用 [`releases/`](releases/) 中的 `chromabridge-bridge-v1.0.0.mjs`（见 [`releases/v1.0.0/`](releases/v1.0.0/)）；也可以点击 popup 里的「下载转发器」（扩展内置了同一文件）。
+   使用 [`releases/`](releases/) 中的 `chromabridge-bridge-v1.0.1.mjs`（见 [`releases/v1.0.1/`](releases/v1.0.1/)）；也可以点击 popup 里的「下载转发器」（扩展内置了同一文件）。
 
 3. **生成配对码**
 
@@ -114,7 +114,7 @@
 
 同一个配对码同时保护扩展与转发器之间的 WebSocket，以及本机 HTTP MCP 端点（`/mcp`、`/sse`、`/messages`）：只通过 `Authorization: Bearer <配对码>` 请求头传递，不要放进 URL。转发器只监听 `127.0.0.1`，不要暴露到局域网。
 
-完整说明见 [STANDALONE.md](STANDALONE.md) 和 [`releases/v1.0.0/使用说明.md`](releases/v1.0.0/使用说明.md)。
+完整说明见 [STANDALONE.md](STANDALONE.md) 和 [`releases/v1.0.1/使用说明.md`](releases/v1.0.1/使用说明.md)。
 
 ### 后台浏览器、扩展路径与默认路由失败即报错
 

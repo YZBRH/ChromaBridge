@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.0.1] - 2026-12-21
+
+界面本地化与布局修复版本，集中修复中文 / English 实时切换（`uiLocale`）时的布局、混合语言文案与实时更新问题；功能集合、扩展 ID、默认端口、配对方式与设置兼容性不变；manifest、转发器 `PRODUCT_VERSION` 与所有包版本统一为 `1.0.1`。
+
+### Fixed
+
+- **双语切换布局（全页面）**：修复 popup、builder、welcome、安装页、侧边栏、工具集、用户脚本、工作流与 response viewer 在中文 / English 实时切换时的布局与溢出问题；`LanguageToggle` 改为固定宽度，切换时不再挤压相邻控件。
+- **popup / builder**：修复 popup 头部、记录行与工具磁贴的双语换行与对齐；修复 builder 顶栏、触发器面板与重命名标题的布局抖动，统一属性表单与字段选择器的混合语言文案。
+- **注入浮层与注入脚本**：修复元素标注（Element Marker）浮层挂载位置并适配响应式尺寸；修复录制器控件溢出并让步骤文案随录制实时更新；代理提示支持窄宽度换行；修复元素选择器令牌 / 底栏布局与无障碍助手的本地化显示。
+- **工具集**：修复标签页、网格、分段控件与行内元素的双语换行及下拉选择框宽度；新增工具集消息规则，本地化混合语言警告 / 徽标并支持语言切换后实时更新；为省略显示的名称补充 `title` 提示。
+- **安装页 / 缓存提示**：安装页图标加载失败时回退默认图标；解析警告随语言实时更新；缓存提示与警告 / 状态消息在切换语言后实时重译，不再保留旧语言文案。
+- **消息目录与辅助模块**：补齐扩展页面、共享组件、工具集、用户脚本、工作流与注入脚本的中英文消息条目，并新增共享本地化辅助模块（`localized-message.ts`、`parser-warnings.ts`、`workflow-errors.ts`）。
+
+### Verification
+
+- 扩展 **152 files / 1,646 passed / 1 skipped**；转发器 **15 suites / 362 passed**（+1 snapshot）；agent-guide 12/12；`check-manifest-version` 5/5；`pnpm typecheck`、ESLint、Prettier 与 `pnpm check:version` 通过。
+- 发布产物：`releases/v1.0.1/` 提供扩展包 `chromabridge-extension-v1.0.1.zip`（**2,818,879 B**，96 个 zip 条目；解包 **10,376,910 B** / **79** 个文件）、单文件转发器 `chromabridge-bridge-v1.0.1.mjs`（**1,138,747 B**）、完整文档、许可文本与 `SHA256SUMS.txt`。运行要求：**Node.js 22+**，Chrome / Chromium **116+**。
+
 ## [1.0.0] - 2026-12-21
 
 霁桥（ChromaBridge）正式更名后的首个版本。扩展 ID `cdkefhjjhbjddbbgginjcefgiamkkghp`、默认端口 `12307`、`CHROME_MCP_*` 环境变量、`~/.config/chrome-mcp-plus/` 配置与 profile 路径及上游 `mcp-chrome` 归属声明保持不变；manifest、转发器 `PRODUCT_VERSION` 与所有包版本统一为 `1.0.0`。

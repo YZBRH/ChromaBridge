@@ -1,6 +1,6 @@
 {
   "name": "chromabridge-shared",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "author": "hangye",
   "main": "dist/index.js",
   "module": "./dist/index.mjs",

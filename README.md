@@ -36,7 +36,7 @@ ChromaBridge is a Chrome extension-based **Model Context Protocol (MCP) server**
 - 🎯 **Actionability waits**: clicks and fills wait for visible, stable, enabled and hit-testable elements with structured failure reasons
 - 🧭 **Tool profiles**: `minimal` / `core` / `full` keep `tools/list` small; annotations tell clients which tools are read-only or destructive. Read-only/disabled tools and (outside `full`) dynamic flow tools are pruned from `tools/list`, and a compact-JSON result budget (`CHROME_MCP_MAX_RESULT_BYTES`, default 512 KiB) plus per-tool pagination flags keep responses small
 - 🎨 **Theme and logo**: dark-theme redesign with a warm-neutral semantic palette and verified WCAG AA/AAA contrast across popup, sidepanel, toolkit, workflows, builder, welcome and install; corner/edge fixes (native full-bleed popup frame without inner rounded outline or inset ring, unified radius tokens, fixed double borders, teleported dark dialogs, focus-ring clipping and scrollbar corners across popup/sidepanel/toolkit/builder/welcome/install); new original "Prism Span · 棱镜虹桥" logo replacing the upstream owl — a white arch bridge cut into three prism segments under a rising sun on a bright teal→violet gradient tile (`#0D9C90` anchor) with sunrise glow, sheen/rim and gradient + currentColor mono (`logo-mark.svg`, `logo-mono.svg`) companions, direct-Chrome-rendered 16/32/48/96/128 px PNGs (whole-pixel tile insets, transparent corners, zero RGB under alpha 0, no halo/stray fringe), regenerated preview/edge-check sheets (`scripts/generate-logo-icons.py`), and small brand logos in popup/install headers
-- ⚡ **Lean and fast**: current release zip 2.77 MB (2,773,424 B; 77 files, 10.22 MB unpacked) with a 1.14 MB zero-dependency single-file bridge; ELK replaced by dagre; `read_page` on a 20k-line page 25.3s → 62ms (returns at most 4,000 lines per traversal with a 20,000 visited-node work budget, 160-char attributes and a 256 KiB response cap), screenshots ~43–70ms with 0 burst timeouts. Current release: [v1.0.0](releases/v1.0.0/RELEASE_NOTES.md) (official rename to 霁桥 / ChromaBridge with `chromabridge-*` packages and artifacts while retaining CLI aliases, Chinese/English runtime UI localization via `uiLocale`, the new Prism Span v3 logo and icons, 52 tools with minimal/core/full profiles, standalone bridge, user scripts and GM compatibility layer, record/replay, web toolkit / WebRTC / proxy pools, raw tool results without redaction, 152 extension test files / 1,646 passed + 1 skipped, 15 bridge suites / 362 passed, agent-guide 12/12)
+- ⚡ **Lean and fast**: current release zip 2.82 MB (2,818,879 B; 79 files, 10.38 MB unpacked) with a 1.14 MB zero-dependency single-file bridge; ELK replaced by dagre; `read_page` on a 20k-line page 25.3s → 62ms (returns at most 4,000 lines per traversal with a 20,000 visited-node work budget, 160-char attributes and a 256 KiB response cap), screenshots ~43–70ms with 0 burst timeouts. Current release: [v1.0.1](releases/v1.0.1/RELEASE_NOTES.md) (i18n/layout fix release on top of v1.0.0: zh-CN/en live switching layout and localization fixes across popup, builder, welcome, install, sidepanel, toolkit, user scripts, workflows, response viewer and injected overlays; same 52 tools with minimal/core/full profiles, standalone bridge, GM compatibility layer, record/replay, web toolkit / WebRTC / proxy pools; 152 extension test files / 1,646 passed + 1 skipped, 15 bridge suites / 362 passed, agent-guide 12/12)
 - 🧪 **Docs and security model**: generated [tool reference](docs/TOOLS.md), [SECURITY.md](SECURITY.md), [CHANGELOG.md](CHANGELOG.md)
 
 ## 🆚 Comparison with Similar Projects
@@ -68,7 +68,7 @@ ChromaBridge removes the global `mcp-chrome-bridge` install and native-messaging
 
 2. **Download the bridge**
 
-   Use `chromabridge-bridge-v1.0.0.mjs` from [`releases/`](releases/) (see [`releases/v1.0.0/`](releases/v1.0.0/)), or click “下载转发器” in the popup (the same file is embedded in the extension).
+   Use `chromabridge-bridge-v1.0.1.mjs` from [`releases/`](releases/) (see [`releases/v1.0.1/`](releases/v1.0.1/)), or click “下载转发器” in the popup (the same file is embedded in the extension).
 
 3. **Generate a pairing token**
 
@@ -115,7 +115,7 @@ ChromaBridge removes the global `mcp-chrome-bridge` install and native-messaging
 
 The same token protects both the extension↔bridge WebSocket and the local HTTP MCP endpoints (`/mcp`, `/sse`, `/messages`). Pass it only in the `Authorization: Bearer <token>` request header, never in the URL. Keep the listener bound to `127.0.0.1`.
 
-Full details: [STANDALONE.md](STANDALONE.md) and the [v1.0.0 installation guide](releases/v1.0.0/使用说明.md).
+Full details: [STANDALONE.md](STANDALONE.md) and the [v1.0.1 installation guide](releases/v1.0.1/使用说明.md).
 
 ### Background browser, extension path and fail-closed routing
 
