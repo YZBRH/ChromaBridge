@@ -70,6 +70,7 @@ CLAUDE.md
 .claude/
 # local workspace
 tmp/
+release-staging/
 
 # build artifact copied into the extension
 app/chrome-extension/public/bridge/*.mjs

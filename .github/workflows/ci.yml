@@ -151,11 +151,11 @@ jobs:
         run: |
           set -euo pipefail
           VERSION=$(node -p "require('./package.json').version")
-          rm -rf .release-staging
-          mkdir -p .release-staging
-          cp "app/chrome-extension/.output/chromabridge-extension-v${VERSION}.zip" .release-staging/
+          rm -rf release-staging
+          mkdir -p release-staging
+          cp "app/chrome-extension/.output/chromabridge-extension-v${VERSION}.zip" release-staging/
           cp app/native-server/dist-standalone/chromabridge-bridge.mjs \
-            ".release-staging/chromabridge-bridge-v${VERSION}.mjs"
+            "release-staging/chromabridge-bridge-v${VERSION}.mjs"
           docs=(
             "使用说明.md"
             "插件编写手册.md"
@@ -168,9 +168,9 @@ jobs:
             "LICENSES/GPL-3.0.txt"
             "LICENSES/MPL-2.0.txt"
           )
-          mkdir -p .release-staging/LICENSES
+          mkdir -p release-staging/LICENSES
           for f in "${docs[@]}"; do
-            cp "releases/v${VERSION}/${f}" ".release-staging/${f}"
+            cp "releases/v${VERSION}/${f}" "release-staging/${f}"
           done
           expected=(
             "chromabridge-extension-v${VERSION}.zip"
@@ -178,7 +178,7 @@ jobs:
             "${docs[@]}"
           )
           for f in "${expected[@]}"; do
-            if [ ! -s ".release-staging/${f}" ]; then
+            if [ ! -s "release-staging/${f}" ]; then
               echo "::error::missing expected release file: ${f}"
               exit 1
             fi
@@ -191,8 +191,8 @@ jobs:
         run: |
           set -euo pipefail
           VERSION=$(node -p "require('./package.json').version")
-          node scripts/release-checksums.mjs --dir .release-staging
-          cd .release-staging
+          node scripts/release-checksums.mjs --dir release-staging
+          cd release-staging
           expected=(
             "chromabridge-extension-v${VERSION}.zip"
             "chromabridge-bridge-v${VERSION}.mjs"
@@ -225,7 +225,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: chromabridge-release
-          path: .release-staging/
+          path: release-staging/
           if-no-files-found: error
           retention-days: 14
 
