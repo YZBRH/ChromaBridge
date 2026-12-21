@@ -18,6 +18,7 @@ import NetworkInterceptPanel from './NetworkInterceptPanel.vue';
 import SiteGroupsPanel from './SiteGroupsPanel.vue';
 import UaPresetPicker from './UaPresetPicker.vue';
 import WorkbenchPanel from './WorkbenchPanel.vue';
+import { localizeToolkitDataLabel, localizeToolkitMessage, useLiveText } from './toolkit-messages';
 import './toolkit-ui.css';
 
 const { t } = useUiLocale();
@@ -40,7 +41,7 @@ const subview = ref<SubView>(
     : 'rules',
 );
 watch(subview, (value) => localStorage.setItem(SUBVIEW_KEY, value));
-const notice = ref('');
+const notice = useLiveText();
 const uaPickerOpen = ref(false);
 const uaPickerOrigin = ref<'rules' | 'presets'>('rules');
 
@@ -147,7 +148,13 @@ function addProfile(): void {
 
 function removeProfile(): void {
   if (network.value.profiles.length <= 1 || !profile.value) return;
-  if (!confirm(t('toolkitNetwork.networkRules.deleteProfileConfirm', { name: profile.value.name })))
+  if (
+    !confirm(
+      t('toolkitNetwork.networkRules.deleteProfileConfirm', {
+        name: profileLabel(profile.value.name),
+      }),
+    )
+  )
     return;
   const id = profile.value.id;
   network.value.profiles = network.value.profiles.filter((item) => item.id !== id);
@@ -227,7 +234,7 @@ function applyUaPreset(preset: { label: string; ua: string }): void {
   // The presets page has no save button of its own; apply immediately like the
   // header presets. The rules page keeps it as a draft for review.
   if (uaPickerOrigin.value === 'presets') {
-    notice.value = t('toolkitNetwork.networkRules.uaPresetNotice', { label: preset.label });
+    notice.set('toolkitNetwork.networkRules.uaPresetNotice', { label: () => preset.label });
     emit('save', notice.value);
   }
 }
@@ -237,7 +244,7 @@ function removeUaHeader(): void {
   if (!current) return;
   current.request = current.request.filter((op) => op.name.trim().toLowerCase() !== 'user-agent');
   if (subview.value === 'presets') {
-    notice.value = t('toolkitNetwork.networkRules.uaHeaderRemoved');
+    notice.set('toolkitNetwork.networkRules.uaHeaderRemoved');
     emit('save', notice.value);
   }
 }
@@ -256,17 +263,36 @@ function applyPreset(presetId: string): void {
   if (!preset || !profile.value) return;
   const result = applyNetworkPreset(profile.value, preset);
   network.value.enabled = true;
-  notice.value = result.added
-    ? t('toolkitNetwork.networkRules.presetAppliedWithAdded', {
-        name: preset.name,
-        added: result.added,
-        skipped: result.skipped
+  if (result.added) {
+    notice.set('toolkitNetwork.networkRules.presetAppliedWithAdded', {
+      name: () => preset.name,
+      added: result.added,
+      skipped: () =>
+        result.skipped
           ? t('toolkitNetwork.networkRules.presetSkippedSuffix', { skipped: result.skipped })
           : '',
-      })
-    : t('toolkitNetwork.networkRules.presetAlreadyExists', { name: preset.name });
+    });
+  } else {
+    notice.set('toolkitNetwork.networkRules.presetAlreadyExists', { name: () => preset.name });
+  }
   emit('save', notice.value);
 }
+
+function profileLabel(name: string | undefined): string {
+  return localizeToolkitDataLabel(name || '', t);
+}
+
+function scopeGroupTitle(group: { name?: string; enabled: boolean }): string {
+  const name = profileLabel(group.name) || t('toolkitNetwork.common.unnamedGroup');
+  return group.enabled ? name : `${name} — ${t('toolkitNetwork.networkRules.groupDisabledTitle')}`;
+}
+
+const profileNameDisplay = computed({
+  get: () => profileLabel(profile.value?.name),
+  set: (value: string) => {
+    if (profile.value) profile.value.name = value;
+  },
+});
 
 function kindLabel(kind: string): string {
   if (kind === 'request') return t('toolkitNetwork.networkRules.kindRequest');
@@ -338,7 +364,7 @@ function kindLabel(kind: string): string {
               :aria-label="t('toolkitNetwork.networkRules.profileLabel')"
             >
               <option v-for="item in network.profiles" :key="item.id" :value="item.id">
-                {{ item.name }}
+                {{ profileLabel(item.name) }}
               </option>
             </select>
           </div>
@@ -359,7 +385,7 @@ function kindLabel(kind: string): string {
             <div class="tk-field">
               <label>{{ t('toolkitNetwork.networkRules.profileNameLabel') }}</label>
               <input
-                v-model.trim="profile.name"
+                v-model.trim="profileNameDisplay"
                 maxlength="80"
                 :aria-label="t('toolkitNetwork.networkRules.profileNameAria')"
               />
@@ -560,7 +586,10 @@ function kindLabel(kind: string): string {
             <div class="tk-field">
               <label>{{ t('toolkitNetwork.networkRules.applyToGroups') }}</label>
               <div class="tk-chips">
-                <label class="tk-chip scope-chip">
+                <label
+                  class="tk-chip scope-chip"
+                  :title="t('toolkitNetwork.networkRules.allSitesDefault')"
+                >
                   <input
                     :checked="scopeIsGlobal"
                     type="checkbox"
@@ -574,7 +603,7 @@ function kindLabel(kind: string): string {
                   :key="group.id"
                   class="tk-chip scope-chip"
                   :class="{ dim: !group.enabled }"
-                  :title="group.enabled ? '' : t('toolkitNetwork.networkRules.groupDisabledTitle')"
+                  :title="scopeGroupTitle(group)"
                 >
                   <input
                     :checked="profile.groupIds.includes(group.id)"
@@ -583,7 +612,7 @@ function kindLabel(kind: string): string {
                       toggleGroupScope(group.id, ($event.target as HTMLInputElement).checked)
                     "
                   />
-                  {{ group.name || t('toolkitNetwork.common.unnamedGroup') }}
+                  {{ profileLabel(group.name) || t('toolkitNetwork.common.unnamedGroup') }}
                 </label>
               </div>
               <p class="tk-hint">{{ t('toolkitNetwork.networkRules.scopeHint') }}</p>
@@ -636,7 +665,9 @@ function kindLabel(kind: string): string {
         </section>
 
         <div v-if="status?.network.errors.length" class="tk-warn">
-          <div v-for="error in status.network.errors" :key="error">{{ error }}</div>
+          <div v-for="error in status.network.errors" :key="error">
+            {{ localizeToolkitMessage(error, t) }}
+          </div>
         </div>
       </template>
 
@@ -663,7 +694,7 @@ function kindLabel(kind: string): string {
           <span class="tk-hint">
             {{
               t('toolkitNetwork.networkRules.presetsWriteTo', {
-                profile: profile?.name || t('toolkitNetwork.common.currentProfile'),
+                profile: profileLabel(profile?.name) || t('toolkitNetwork.common.currentProfile'),
               })
             }}
           </span>
@@ -700,7 +731,7 @@ function kindLabel(kind: string): string {
           <span class="tk-hint">
             {{
               t('toolkitNetwork.networkRules.presetsApplyTo', {
-                profile: profile?.name || t('toolkitNetwork.common.currentProfile'),
+                profile: profileLabel(profile?.name) || t('toolkitNetwork.common.currentProfile'),
               })
             }}
           </span>
@@ -734,7 +765,7 @@ function kindLabel(kind: string): string {
       :current-ua="uaHeader?.value || ''"
       :target-label="
         t('toolkitNetwork.networkRules.uaTargetLabel', {
-          profile: profile?.name || t('toolkitNetwork.common.currentProfile'),
+          profile: profileLabel(profile?.name) || t('toolkitNetwork.common.currentProfile'),
         })
       "
       @select="applyUaPreset"
@@ -756,34 +787,46 @@ function kindLabel(kind: string): string {
 }
 .preset-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  /* Single column in narrow side panels; two columns once each card keeps a
+     readable inner width (>= 240px). */
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
   gap: 10px;
-}
-@media (max-width: 360px) {
-  .preset-grid {
-    grid-template-columns: 1fr;
-  }
 }
 .preset-card {
   display: flex;
   flex-direction: column;
   gap: 4px;
   margin: 0;
+  min-width: 0;
 }
 .preset-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 10px;
+  gap: 6px 10px;
+  min-width: 0;
+}
+.preset-head > div:first-child {
+  flex: 1 1 150px;
+  min-width: 0;
 }
 .preset-head .tk-chip {
   flex: none;
   white-space: nowrap;
   align-self: flex-start;
+  max-width: 100%;
 }
 .preset-title {
   font-size: 13px;
   font-weight: 650;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.preset-head .tk-hint,
+.preset-card > .tk-hint {
+  overflow-wrap: anywhere;
+  line-height: 1.45;
 }
 .ua-inline {
   margin-top: 12px;
@@ -792,5 +835,12 @@ function kindLabel(kind: string): string {
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+/* Give the UA header field the full row before the action buttons wrap. */
+.ua-inline .tk-row > .tk-field {
+  flex: 1 1 200px;
+}
+.ua-inline .tk-row > .tk-btn {
+  flex: none;
 }
 </style>

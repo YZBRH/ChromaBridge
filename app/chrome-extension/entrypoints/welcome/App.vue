@@ -69,7 +69,9 @@ function openDocs(): void {
   <div class="agent-theme welcome-root" :data-agent-theme="agentTheme">
     <div class="min-h-screen flex flex-col">
       <header class="welcome-header flex-none px-6 py-5">
-        <div class="max-w-3xl mx-auto flex items-center justify-between gap-4">
+        <div
+          class="max-w-3xl mx-auto flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+        >
           <div class="flex items-center gap-3 min-w-0">
             <div class="welcome-icon flex items-center justify-center flex-shrink-0">
               <img
@@ -82,14 +84,14 @@ function openDocs(): void {
               />
             </div>
             <div class="min-w-0">
-              <h1 class="welcome-title text-lg font-medium tracking-tight truncate">
+              <h1 class="welcome-title text-lg font-medium tracking-tight">
                 {{ t('pages.welcome.title') }}
               </h1>
-              <p class="welcome-muted text-sm truncate">{{ t('pages.welcome.subtitle') }}</p>
+              <p class="welcome-muted text-sm">{{ t('pages.welcome.subtitle') }}</p>
             </div>
           </div>
 
-          <div class="flex items-center gap-2 flex-shrink-0">
+          <div class="flex flex-wrap items-center gap-2 sm:flex-shrink-0">
             <LanguageToggle />
             <button class="welcome-button px-3 py-2 text-xs font-medium ac-btn" @click="openDocs">
               {{ t('pages.welcome.docsButton') }}
@@ -186,7 +188,7 @@ function openDocs(): void {
                 <div class="welcome-title text-sm font-medium">
                   {{ t('pages.welcome.troubleshootingTitle') }}
                 </div>
-                <div class="welcome-muted text-xs truncate">
+                <div class="welcome-muted text-xs">
                   {{ t('pages.welcome.troubleshootingSummary') }}
                 </div>
               </div>
@@ -306,6 +308,8 @@ function openDocs(): void {
 
 .welcome-code {
   font-family: var(--ac-font-code);
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .welcome-button {

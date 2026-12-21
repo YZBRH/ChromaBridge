@@ -249,6 +249,7 @@
       // Timeline elements state
       this._timeline = null;
       this._count = 0;
+      this._displaySteps = [];
       this._timelineBox = null;
       this._collapsed = false;
       localeListeners.add(() => this._applyLocale());
@@ -265,10 +266,11 @@
         top: '10px',
         right: '10px',
         zIndex: 2147483646,
+        maxWidth: 'min(calc(100vw - 20px), calc(100% - 20px))',
         fontFamily: 'system-ui,-apple-system,Segoe UI,Roboto,Arial',
       });
       root.innerHTML = `
-        <div id="__rr_rec_panel" style="background: rgba(220,38,38,0.95); color: #fff; padding:8px 10px; border-radius:8px; display:flex; align-items:center; gap:8px; box-shadow:0 4px 16px rgba(0,0,0,0.2);">
+        <div id="__rr_rec_panel" style="box-sizing:border-box; max-width:100%; background: rgba(220,38,38,0.95); color: #fff; padding:8px 10px; border-radius:8px; display:flex; flex-wrap:wrap; align-items:center; column-gap:8px; row-gap:6px; box-shadow:0 4px 16px rgba(0,0,0,0.2);">
           <span id="__rr_badge" style="font-weight:600;">录制中</span>
           <label style="display:inline-flex; align-items:center; gap:4px; font-size:12px;">
             <input id="__rr_hide_values" type="checkbox" style="vertical-align:middle;" /><span data-i18n="5">隐藏输入值</span>
@@ -286,7 +288,9 @@
       timeline.id = '__rr_rec_timeline';
       Object.assign(timeline.style, {
         marginTop: '8px',
-        width: '360px',
+        boxSizing: 'border-box',
+        width: 'min(360px, calc(100vw - 20px))',
+        maxWidth: '100%',
         maxHeight: '220px',
         overflow: 'auto',
         background: 'rgba(17,24,39,0.85)',
@@ -368,7 +372,24 @@
       if (header) header.textContent = tr(9);
       const btnToggle = document.getElementById('__rr_toggle_timeline');
       if (btnToggle) btnToggle.textContent = this._collapsed ? tr(8) : tr(7);
+      this._refreshTimelineLocale();
       this.updateStatus();
+    }
+    _refreshTimelineLocale() {
+      const list = this._timeline || document.getElementById('__rr_rec_timeline_list') || null;
+      if (!list) return;
+      const items = list.children;
+      const steps = this._displaySteps || [];
+      const startIndex = Math.max(0, this._count - items.length);
+      for (let i = 0; i < items.length; i++) {
+        const step = steps[i];
+        if (!step) continue;
+        const textSpan = items[i].children[1];
+        if (!textSpan) continue;
+        const newText = this._formatStepText(step, startIndex + i + 1);
+        if (textSpan.textContent !== newText) textSpan.textContent = newText;
+        if (textSpan.title !== newText) textSpan.title = newText;
+      }
     }
     remove() {
       if (window === window.top) {
@@ -389,8 +410,29 @@
     // Reset the timeline list content
     resetTimeline() {
       this._count = 0;
+      this._displaySteps = [];
       const list = this._timeline || document.getElementById('__rr_rec_timeline_list') || null;
       if (list) list.innerHTML = '';
+    }
+
+    _createStepItem(step, displayIndex) {
+      const item = document.createElement('li');
+      const text = this._formatStepText(step, displayIndex);
+      item.setAttribute('data-step-id', step.id || '');
+      item.style.display = 'flex';
+      item.style.alignItems = 'flex-start';
+      item.style.gap = '6px';
+      item.style.minWidth = '0';
+      const num = document.createElement('span');
+      num.style.cssText = 'min-width:20px; text-align:right; opacity:0.8; flex:none;';
+      num.textContent = `${displayIndex}.`;
+      const textSpan = document.createElement('span');
+      textSpan.style.cssText =
+        'flex:1; min-width:0; max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;';
+      textSpan.textContent = text;
+      textSpan.title = text;
+      item.append(num, textSpan);
+      return item;
     }
 
     // Append a new recorded step into the timeline UI
@@ -398,19 +440,12 @@
       const list = this._timeline || document.getElementById('__rr_rec_timeline_list') || null;
       if (!list) return;
       this._count += 1;
-      const item = document.createElement('li');
-      const text = this._formatStepText(step, this._count);
-      item.setAttribute('data-step-id', step.id || '');
-      item.style.display = 'flex';
-      item.style.alignItems = 'flex-start';
-      item.style.gap = '6px';
-      item.innerHTML = `
-        <span style="min-width:20px; text-align:right; opacity:0.8;">${this._count}.</span>
-        <span style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:310px;">${text}</span>
-      `;
+      const item = this._createStepItem(step, this._count);
       list.appendChild(item);
+      this._displaySteps.push(step);
       while (list.children.length > CONFIG.UI_MAX_STEPS) {
         list.removeChild(list.firstChild);
+        this._displaySteps.shift();
       }
       const container = list.parentElement;
       if (container) container.scrollTop = container.scrollHeight;
@@ -473,6 +508,7 @@
             }
           }
         }
+        this._displaySteps = windowSteps.slice();
         this._count = total;
       } catch {}
     }
@@ -484,16 +520,7 @@
     _appendStepWithIndex(step, displayIndex) {
       const list = this._timeline || document.getElementById('__rr_rec_timeline_list') || null;
       if (!list) return;
-      const item = document.createElement('li');
-      const text = this._formatStepText(step, displayIndex);
-      item.setAttribute('data-step-id', step.id || '');
-      item.style.display = 'flex';
-      item.style.alignItems = 'flex-start';
-      item.style.gap = '6px';
-      item.innerHTML = `
-        <span style="min-width:20px; text-align:right; opacity:0.8;">${displayIndex}.</span>
-        <span style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:310px;">${text}</span>
-      `;
+      const item = this._createStepItem(step, displayIndex);
       list.appendChild(item);
       const container = list.parentElement;
       if (container) container.scrollTop = container.scrollHeight;

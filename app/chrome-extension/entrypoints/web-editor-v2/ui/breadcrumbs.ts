@@ -80,7 +80,7 @@ const ANCHOR_GAP_PX = 10;
 const SAFE_PADDING_PX = 8;
 
 /** Assumed property panel width for safe area calculation */
-const PROPERTY_PANEL_WIDTH = 320;
+const PROPERTY_PANEL_WIDTH = 280;
 
 // =============================================================================
 // Helpers
@@ -199,6 +199,19 @@ export function createBreadcrumbs(options: BreadcrumbsOptions): Breadcrumbs {
   options.container.append(root);
   disposer.add(() => root.remove());
 
+  // Re-measure when the viewport changes: CSS max-width is responsive and the
+  // cached bar dimensions would otherwise be stale after a resize.
+  disposer.listen(
+    window,
+    'resize',
+    () => {
+      if (!currentTarget) return;
+      measureBarDimensions();
+      updatePosition();
+    },
+    { passive: true },
+  );
+
   // ==========================================================================
   // Positioning Logic
   // ==========================================================================
@@ -241,8 +254,12 @@ export function createBreadcrumbs(options: BreadcrumbsOptions): Breadcrumbs {
     const viewportH = window.innerHeight;
     const safeRightX = getSafeRightX(viewportW);
 
-    // Prefer placing at the anchor's left edge, but clamp within safe area
-    const maxLeft = Math.min(viewportW - SAFE_PADDING_PX - barW, safeRightX - barW);
+    // Prefer placing at the anchor's left edge, but clamp within the viewport
+    // and (when there is room) to the left of the property panel.
+    const maxLeft = Math.min(
+      viewportW - SAFE_PADDING_PX - barW,
+      Math.max(SAFE_PADDING_PX, safeRightX - barW),
+    );
     const left = clampNumber(anchorRect.left, SAFE_PADDING_PX, maxLeft);
 
     // Prefer above-left; if not enough room, switch to below-left

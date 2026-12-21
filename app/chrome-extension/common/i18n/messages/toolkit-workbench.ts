@@ -317,6 +317,22 @@ export default defineMessages({
     'toolkitWorkbench.collectionsLoadFailed':
       '收藏集读取失败：{error}。为避免覆盖已有数据，保存已暂时禁用，请重试读取。',
     'toolkitWorkbench.unknownError': '未知错误',
+    'toolkitWorkbench.errors.urlScheme': 'URL 必须以 http:// 或 https:// 开头',
+    'toolkitWorkbench.errors.requestCancelled': '请求已取消',
+    'toolkitWorkbench.errors.timeout': '请求超时（{seconds}s）',
+    'toolkitWorkbench.errors.redirectBlocked':
+      '已阻止重定向：未能读取重定向信息，请开启「跟随重定向」后再试',
+    'toolkitWorkbench.errors.crossTabDenied': '拒绝跨标签页读取请求数据',
+    'toolkitWorkbench.errors.unauthorizedCaller': '未授权的调用来源',
+    // Response warnings produced by the background sender.
+    'toolkitWorkbench.warnings.forbiddenHeaders':
+      '浏览器禁止页面脚本设置 {names}，这些请求头会被忽略（Cookie 使用浏览器自身的 Cookie 存储）。',
+    'toolkitWorkbench.warnings.manualRedirect':
+      '已按「不跟随重定向」返回 {status}{location}；浏览器不暴露 3xx 响应体，响应头来自 webRequest。',
+    'toolkitWorkbench.warnings.unknownCharset': '无法识别响应字符集 {charset}，已按 UTF-8 显示。',
+    'toolkitWorkbench.warnings.missingCharset':
+      '响应头未声明字符集，已按页面声明的 {charset} 解码。',
+    'toolkitWorkbench.warnings.binaryBody': '响应包含二进制内容，正文按文本显示可能不完整。',
 
     // Workbench panel — template labels.
     'toolkitWorkbench.requestMethodAria': '请求方法',
@@ -800,6 +816,24 @@ export default defineMessages({
     'toolkitWorkbench.collectionsLoadFailed':
       'Failed to read collections: {error}. Saving is disabled to protect existing data; retry reading.',
     'toolkitWorkbench.unknownError': 'Unknown error',
+    'toolkitWorkbench.errors.urlScheme': 'URL must start with http:// or https://',
+    'toolkitWorkbench.errors.requestCancelled': 'Request cancelled',
+    'toolkitWorkbench.errors.timeout': 'Request timed out ({seconds}s)',
+    'toolkitWorkbench.errors.redirectBlocked':
+      'Redirect blocked: could not read redirect information; enable "Follow redirects" and try again',
+    'toolkitWorkbench.errors.crossTabDenied': 'Cross-tab reading of request data was denied',
+    'toolkitWorkbench.errors.unauthorizedCaller': 'Unauthorized caller',
+    // Response warnings produced by the background sender.
+    'toolkitWorkbench.warnings.forbiddenHeaders':
+      "Page scripts are not allowed to set {names}; these request headers will be ignored (cookies use the browser's own cookie store).",
+    'toolkitWorkbench.warnings.manualRedirect':
+      'Returned {status} with "Do not follow redirects"{location}; browsers do not expose 3xx response bodies, so response headers come from webRequest.',
+    'toolkitWorkbench.warnings.unknownCharset':
+      'Unrecognized response charset {charset}; displaying as UTF-8.',
+    'toolkitWorkbench.warnings.missingCharset':
+      'Response headers declare no charset; decoded as {charset} declared by the page.',
+    'toolkitWorkbench.warnings.binaryBody':
+      'Response contains binary content; text display may be incomplete.',
 
     // Workbench panel — template labels.
     'toolkitWorkbench.requestMethodAria': 'Request method',

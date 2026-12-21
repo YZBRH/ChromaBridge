@@ -83,10 +83,17 @@ async function onPick() {
   display: flex;
   gap: 8px;
   align-items: center;
+  min-width: 0;
+}
+.row .form-input {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 .btn-mini {
+  flex-shrink: 0;
+  white-space: nowrap;
   font-size: 12px;
-  padding: 2px 6px;
+  padding: 2px 8px;
   border: 1px solid var(--rr-border);
   border-radius: var(--rr-radius-inner, 8px);
 }

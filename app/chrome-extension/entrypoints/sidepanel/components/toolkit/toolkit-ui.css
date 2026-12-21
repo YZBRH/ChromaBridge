@@ -16,9 +16,10 @@
 }
 .tk-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px 10px;
   min-height: 32px;
 }
 .tk-row + .tk-row {
@@ -26,12 +27,26 @@
 }
 /* Labels describe a control and should stay on one line; the adjacent hint
    is the flexible item that wraps when space is tight. */
-.tk-row > .tk-switch {
+.tk-row > .tk-switch,
+.tk-row > .tk-btn {
   flex: none;
   white-space: nowrap;
 }
-.tk-row > .tk-hint {
+.tk-row > .tk-field {
+  flex: 1 1 160px;
+}
+.tk-row > h3 {
+  flex: 0 1 auto;
   min-width: 0;
+  white-space: nowrap;
+}
+.tk-row > .tk-hint {
+  flex: 1 1 140px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.tk-row > * {
+  max-width: 100%;
 }
 .tk-row-label {
   flex: none;
@@ -81,11 +96,25 @@
 }
 .tk-inline {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   align-items: flex-end;
 }
+/* Keep each field usable; if the row gets too narrow the second field (or
+   hint) wraps as a whole instead of squeezing the first to zero width. */
+.tk-inline > .tk-field {
+  flex: 1 1 130px;
+  min-width: 0;
+}
+.tk-inline > .tk-hint {
+  flex: 1 1 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .tk-seg {
   display: inline-flex;
+  flex-wrap: wrap;
+  max-width: 100%;
   padding: 2px;
   border-radius: var(--ac-radius-inner, 8px);
   background: var(--ac-surface-muted, #efebe3);
@@ -101,6 +130,7 @@
   font-size: 12px;
   cursor: pointer;
   min-height: 32px;
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -111,21 +141,21 @@
   box-shadow: var(--ac-shadow-segment, 0 1px 2px rgba(56, 45, 30, 0.12));
 }
 .tk-seg-wide {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2px;
   width: 100%;
 }
 .tk-seg-wide button {
-  flex: 1;
-  padding: 6px 10px;
+  min-width: 0;
+  padding: 6px 8px;
+  white-space: nowrap;
 }
-
-@media (max-width: 340px) {
-  .tk-seg {
-    flex-wrap: wrap;
-  }
-  .tk-seg button {
-    padding-inline: 6px;
-    white-space: nowrap;
+/* English tab labels are roughly twice as wide; use a 2x2 grid in narrow
+   side panels so whole buttons wrap with consistent heights. */
+@media (max-width: 480px) {
+  .tk-seg-wide {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 .tk-btn {
@@ -135,8 +165,13 @@
   border-radius: var(--ac-radius-button, 8px);
   padding: 7px 12px;
   font-size: 12px;
+  line-height: 1.25;
   cursor: pointer;
   min-height: 32px;
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .tk-btn.primary {
   border-color: var(--ac-accent, #ac4d2f);
@@ -194,9 +229,18 @@
 }
 .tk-actions {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-end;
-  gap: 8px;
+  gap: 6px 8px;
   margin-top: 4px;
+}
+.tk-actions > .tk-btn {
+  flex: none;
+}
+.tk-actions > .tk-hint {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .tk-hint {
   font-size: 11px;
@@ -226,6 +270,10 @@
   background: var(--ac-accent-subtle, #eef2ff);
   color: color-mix(in srgb, var(--ac-accent) 45%, var(--ac-text, #211f1b));
   font-size: 11px;
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .tk-table {
   display: flex;
@@ -234,7 +282,7 @@
 }
 .tk-table-row {
   display: grid;
-  grid-template-columns: 32px 1fr 1fr 64px 32px;
+  grid-template-columns: 32px minmax(0, 1fr) minmax(0, 1fr) minmax(84px, max-content) 32px;
   gap: 6px;
   align-items: center;
 }
@@ -245,7 +293,7 @@
    value onto a second line instead of squeezing both into ~60px. */
 @media (max-width: 370px) {
   .tk-table-row:not(.redirect) {
-    grid-template-columns: 32px minmax(0, 1fr) 64px 32px;
+    grid-template-columns: 32px minmax(0, 1fr) minmax(84px, max-content) 32px;
   }
   .tk-table-row:not(.redirect) > input.tk-value-input {
     grid-column: 2 / 4;
@@ -277,6 +325,10 @@
   background: var(--ac-surface-inset, #f4f1ea);
   color: var(--ac-text, #211f1b);
   font-size: 11px;
+}
+.tk-table-row select {
+  min-width: 84px;
+  padding-right: 4px;
 }
 .tk-icon-btn {
   border: 0;

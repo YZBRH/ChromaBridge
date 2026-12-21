@@ -104,15 +104,15 @@
           </div>
 
           <!-- Marker operation error -->
-          <div v-if="markerError" class="em-alert" role="alert">
+          <div v-if="markerErrorText" class="em-alert" role="alert">
             <span class="em-alert-text">{{
-              t('sidepanel.markers.actionFailed', { error: markerError })
+              t('sidepanel.markers.actionFailed', { error: markerErrorText })
             }}</span>
             <div class="em-alert-actions">
               <button class="em-alert-btn" type="button" @click="loadMarkers">
                 {{ t('sidepanel.markers.retry') }}
               </button>
-              <button class="em-alert-btn" type="button" @click="markerError = ''">
+              <button class="em-alert-btn" type="button" @click="markerError = null">
                 {{ t('sidepanel.markers.close') }}
               </button>
             </div>
@@ -442,7 +442,7 @@
           </div>
 
           <!-- Empty state -->
-          <div v-else-if="!markerLoading && !markerError" class="em-empty">
+          <div v-else-if="!markerLoading && !markerErrorText" class="em-empty">
             <p>{{ t('sidepanel.markers.empty') }}</p>
             <button class="em-btn em-btn-primary em-empty-btn" @click="openMarkerEditor()">
               {{ t('sidepanel.markers.add') }}
@@ -455,13 +455,13 @@
     <!-- Lightweight status toast for workflow actions -->
     <Transition name="sp-toast">
       <div
-        v-if="workflowNotice"
+        v-if="workflowNoticeText"
         class="sp-toast"
         :class="workflowNoticeKind"
         role="status"
         aria-live="polite"
       >
-        {{ workflowNotice }}
+        {{ workflowNoticeText }}
       </div>
     </Transition>
   </div>
@@ -472,6 +472,14 @@ import { computed, onMounted, ref, onUnmounted, watch, nextTick } from 'vue';
 import { BACKGROUND_MESSAGE_TYPES } from '@/common/message-types';
 import { STORAGE_KEYS } from '@/common/constants';
 import type { ElementMarker, UpsertMarkerRequest } from '@/common/element-marker-types';
+import {
+  msg,
+  rawMessage,
+  resolveLocalizedMessage,
+  type LocalizedMessage,
+  type LocalizedParam,
+} from '@/common/i18n/localized-message';
+import { workflowErrorMessage } from '@/common/i18n/workflow-errors';
 import SidepanelNavigator from './components/SidepanelNavigator.vue';
 import { WorkflowsView } from './components/workflows';
 import UserScriptsView from './components/userscripts/UserScriptsView.vue';
@@ -607,18 +615,23 @@ const openRunId = ref<string | null>(null);
 
 // Workflow action feedback (run/export/trigger failures). Local toast in the
 // same style as the toolkit and user-script panels.
-const workflowNotice = ref('');
+const workflowNotice = ref<LocalizedMessage | null>(null);
+const workflowNoticeText = computed(() => resolveLocalizedMessage(workflowNotice.value, t));
 const workflowNoticeKind = ref<'ok' | 'warn'>('warn');
 let workflowNoticeTimer: ReturnType<typeof setTimeout> | null = null;
 
-function flashWorkflowNotice(text: string, kind: 'ok' | 'warn' = 'warn'): void {
-  workflowNotice.value = text;
+function flashWorkflowNotice(message: LocalizedMessage, kind: 'ok' | 'warn' = 'warn'): void {
+  workflowNotice.value = message;
   workflowNoticeKind.value = kind;
   if (workflowNoticeTimer) clearTimeout(workflowNoticeTimer);
   workflowNoticeTimer = setTimeout(
-    () => (workflowNotice.value = ''),
+    () => (workflowNotice.value = null),
     kind === 'warn' ? 7000 : 4000,
   );
+}
+
+function workflowErrorParam(raw: unknown): LocalizedParam {
+  return workflowErrorMessage(raw, 'sidepanel.workflows.unknownReason');
 }
 
 onUnmounted(() => {
@@ -642,7 +655,8 @@ const expandedDomains = ref<Set<string>>(new Set());
 const markerSearch = ref('');
 const markerEditorOpen = ref(false);
 const markerLoading = ref(false);
-const markerError = ref('');
+const markerError = ref<LocalizedMessage | null>(null);
+const markerErrorText = computed(() => resolveLocalizedMessage(markerError.value, t));
 
 // Filter markers based on search term
 const filteredMarkers = computed(() => {
@@ -732,8 +746,8 @@ async function exportFlow(id: string) {
     const flowData = await workflowsV3.exportFlow(id);
     if (!flowData) {
       flashWorkflowNotice(
-        t('sidepanel.workflows.exportFailed', {
-          error: workflowsV3.error.value || t('sidepanel.workflows.unknownReason'),
+        msg('sidepanel.workflows.exportFailed', {
+          error: workflowErrorParam(workflowsV3.error.value),
         }),
       );
       return;
@@ -747,7 +761,9 @@ async function exportFlow(id: string) {
     URL.revokeObjectURL(url);
   } catch (e: any) {
     console.warn('Export failed:', e);
-    flashWorkflowNotice(t('sidepanel.workflows.exportFailed', { error: e?.message || String(e) }));
+    flashWorkflowNotice(
+      msg('sidepanel.workflows.exportFailed', { error: rawMessage(e?.message || String(e)) }),
+    );
   }
 }
 
@@ -778,8 +794,8 @@ async function removeTrigger(id: string) {
   const removed = await workflowsV3.deleteTrigger(id);
   if (!removed) {
     flashWorkflowNotice(
-      t('sidepanel.workflows.deleteTriggerFailed', {
-        error: workflowsV3.error.value || t('sidepanel.workflows.unknownReason'),
+      msg('sidepanel.workflows.deleteTriggerFailed', {
+        error: workflowErrorParam(workflowsV3.error.value),
       }),
     );
   }
@@ -792,9 +808,9 @@ function toggleRun(id: string) {
 async function pruneRuns() {
   const removed = await workflowsV3.pruneRuns(100);
   if (removed > 0) {
-    flashWorkflowNotice(t('sidepanel.workflows.prunedRuns', { count: removed }), 'ok');
+    flashWorkflowNotice(msg('sidepanel.workflows.prunedRuns', { count: removed }), 'ok');
   } else {
-    flashWorkflowNotice(t('sidepanel.workflows.noRunsToPrune'));
+    flashWorkflowNotice(msg('sidepanel.workflows.noRunsToPrune'));
   }
 }
 
@@ -803,13 +819,15 @@ async function run(id: string) {
     const result = await workflowsV3.runFlow(id);
     if (!result) {
       flashWorkflowNotice(
-        t('sidepanel.workflows.replayFailed', {
-          error: workflowsV3.error.value || t('sidepanel.workflows.unknownReason'),
+        msg('sidepanel.workflows.replayFailed', {
+          error: workflowErrorParam(workflowsV3.error.value),
         }),
       );
     }
   } catch (e: any) {
-    flashWorkflowNotice(t('sidepanel.workflows.replayFailed', { error: e?.message || String(e) }));
+    flashWorkflowNotice(
+      msg('sidepanel.workflows.replayFailed', { error: rawMessage(e?.message || String(e)) }),
+    );
   }
 }
 
@@ -829,15 +847,23 @@ async function remove(id: string) {
     // The backend refuses to delete a flow that still has triggers; without
     // this the menu just closes and nothing appears to happen.
     if (!deleted) {
-      const raw = workflowsV3.error.value || t('sidepanel.workflows.unknownReason');
+      const raw = workflowsV3.error.value ?? '';
+      const error = resolveLocalizedMessage(
+        workflowErrorMessage(raw, 'sidepanel.workflows.unknownReason'),
+        t,
+      );
       alert(
         /linked trigger/i.test(raw)
           ? t('sidepanel.workflows.deleteLinkedTrigger')
-          : t('sidepanel.workflows.deleteFailed', { error: raw }),
+          : t('sidepanel.workflows.deleteFailed', { error }),
       );
     }
   } catch (e: any) {
-    alert(t('sidepanel.workflows.deleteFailed', { error: e?.message || String(e) }));
+    alert(
+      t('sidepanel.workflows.deleteFailed', {
+        error: resolveLocalizedMessage(workflowErrorMessage(e?.message || String(e)), t),
+      }),
+    );
   }
 }
 
@@ -934,7 +960,7 @@ function resetForm() {
 
 async function loadMarkers() {
   markerLoading.value = true;
-  markerError.value = '';
+  markerError.value = null;
   try {
     const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
     const tab = tabs[0];
@@ -953,11 +979,13 @@ async function loadMarkers() {
     if (res?.success) {
       markers.value = res.markers || [];
     } else {
-      markerError.value = res?.error || t('sidepanel.markers.noBackendData');
+      markerError.value = res?.error
+        ? rawMessage(res.error)
+        : msg('sidepanel.markers.noBackendData');
     }
   } catch (e: any) {
     console.error('Failed to load markers:', e);
-    markerError.value = e?.message || String(e);
+    markerError.value = rawMessage(e?.message || String(e));
   } finally {
     markerLoading.value = false;
   }
@@ -1006,15 +1034,15 @@ async function saveMarker() {
     }
 
     if (res?.success) {
-      markerError.value = '';
+      markerError.value = null;
       closeMarkerEditor();
       await loadMarkers();
     } else {
-      markerError.value = res?.error || t('sidepanel.markers.saveFailed');
+      markerError.value = res?.error ? rawMessage(res.error) : msg('sidepanel.markers.saveFailed');
     }
   } catch (e: any) {
     console.error('Failed to save marker:', e);
-    markerError.value = e?.message || String(e);
+    markerError.value = rawMessage(e?.message || String(e));
   }
 }
 
@@ -1037,20 +1065,22 @@ async function deleteMarker(marker: ElementMarker) {
     });
 
     if (res?.success) {
-      markerError.value = '';
+      markerError.value = null;
       await loadMarkers();
     } else {
-      markerError.value = res?.error || t('sidepanel.markers.deleteFailed');
+      markerError.value = res?.error
+        ? rawMessage(res.error)
+        : msg('sidepanel.markers.deleteFailed');
     }
   } catch (e: any) {
     console.error('Failed to delete marker:', e);
-    markerError.value = e?.message || String(e);
+    markerError.value = rawMessage(e?.message || String(e));
   }
 }
 
 async function validateMarker(marker: ElementMarker) {
   try {
-    markerError.value = '';
+    markerError.value = null;
     const res: any = await chrome.runtime.sendMessage({
       type: BACKGROUND_MESSAGE_TYPES.ELEMENT_MARKER_VALIDATE,
       selector: marker.selector,
@@ -1060,8 +1090,8 @@ async function validateMarker(marker: ElementMarker) {
     } as any);
 
     if (res?.success === false) {
-      markerError.value = t('sidepanel.markers.validationFailed', {
-        error: res?.error || t('sidepanel.markers.selectorParseError'),
+      markerError.value = msg('sidepanel.markers.validationFailed', {
+        error: res?.error ? rawMessage(res.error) : msg('sidepanel.markers.selectorParseError'),
       });
       return;
     }
@@ -1070,13 +1100,15 @@ async function validateMarker(marker: ElementMarker) {
     if (res?.tool?.ok !== false) {
       await highlightInTab(marker);
     } else {
-      markerError.value = t('sidepanel.markers.validationFailed', {
-        error: res?.tool?.error || t('sidepanel.markers.elementNotFound'),
+      markerError.value = msg('sidepanel.markers.validationFailed', {
+        error: res?.tool?.error
+          ? rawMessage(res.tool.error)
+          : msg('sidepanel.markers.elementNotFound'),
       });
     }
   } catch (e: any) {
     console.error('Failed to validate marker:', e);
-    markerError.value = e?.message || String(e);
+    markerError.value = rawMessage(e?.message || String(e));
   }
 }
 

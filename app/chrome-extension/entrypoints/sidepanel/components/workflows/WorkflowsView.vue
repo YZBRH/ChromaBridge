@@ -2,9 +2,9 @@
   <div class="h-full flex flex-col" :style="containerStyle">
     <!-- Fixed Header: Search + Actions -->
     <div class="flex-shrink-0 px-4 py-3 border-b" :style="headerStyle">
-      <div class="flex items-center gap-2">
+      <div class="workflow-header-row flex items-center gap-2">
         <!-- Search Input -->
-        <div class="flex-1 relative">
+        <div class="flex-1 min-w-0 relative">
           <svg
             class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4"
             :style="{ color: 'var(--ac-text-subtle)' }"
@@ -24,7 +24,7 @@
             type="text"
             :placeholder="t('sidepanel.workflows.searchPlaceholder')"
             :aria-label="t('sidepanel.workflows.searchAria')"
-            class="w-full pl-9 pr-3 py-2 text-sm"
+            class="w-full min-w-0 pl-9 pr-3 py-2 text-sm"
             :style="inputStyle"
           />
         </div>
@@ -54,7 +54,7 @@
 
         <!-- New Workflow Button -->
         <button
-          class="flex-shrink-0 px-3 py-2 text-sm font-medium"
+          class="workflow-new-btn flex-shrink-0 px-3 py-2 text-sm font-medium whitespace-nowrap"
           :style="newButtonStyle"
           @click="$emit('create')"
         >
@@ -73,7 +73,7 @@
       </div>
 
       <!-- Filter Bar -->
-      <div class="flex items-center justify-between mt-3">
+      <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 mt-3">
         <label
           class="flex items-center gap-2 py-1.5 text-sm cursor-pointer"
           :style="{ color: 'var(--ac-text-muted)' }"
@@ -95,9 +95,9 @@
     <!-- Scrollable Content -->
     <div class="flex-1 overflow-y-auto ac-scroll workflow-scroll">
       <!-- Persistent load error -->
-      <div v-if="error" class="workflow-error" role="alert">
+      <div v-if="localizedError" class="workflow-error" role="alert">
         <span class="workflow-error-text">{{
-          t('sidepanel.workflows.loadFailed', { error })
+          t('sidepanel.workflows.loadFailed', { error: localizedError })
         }}</span>
         <button
           class="workflow-error-retry"
@@ -123,7 +123,7 @@
 
       <!-- Only-bound Empty State -->
       <div
-        v-else-if="!error && boundEmpty"
+        v-else-if="!localizedError && boundEmpty"
         class="flex flex-col items-center justify-center py-12 px-4"
       >
         <div
@@ -162,7 +162,7 @@
 
       <!-- Empty State -->
       <div
-        v-else-if="!error && filteredFlows.length === 0"
+        v-else-if="!localizedError && filteredFlows.length === 0"
         class="flex flex-col items-center justify-center py-12 px-4"
       >
         <div
@@ -445,10 +445,10 @@
                   class="trigger-item"
                   :style="triggerItemStyle"
                 >
-                  <div class="flex items-center justify-between">
-                    <div class="flex items-center gap-2">
+                  <div class="flex items-center justify-between trigger-row">
+                    <div class="flex items-center gap-2 trigger-main">
                       <span
-                        class="w-2 h-2 rounded-full"
+                        class="w-2 h-2 rounded-full flex-shrink-0"
                         :style="{
                           backgroundColor:
                             trigger.enabled !== false
@@ -456,14 +456,16 @@
                               : 'var(--ac-text-subtle)',
                         }"
                       ></span>
-                      <span class="text-sm font-medium" :style="{ color: 'var(--ac-text)' }">{{
-                        trigger.type
-                      }}</span>
-                      <span class="text-xs" :style="{ color: 'var(--ac-text-muted)' }">
+                      <span
+                        class="text-sm font-medium flex-shrink-0"
+                        :style="{ color: 'var(--ac-text)' }"
+                        >{{ trigger.type }}</span
+                      >
+                      <span class="text-xs trigger-flow" :style="{ color: 'var(--ac-text-muted)' }">
                         {{ getFlowName(trigger.flowId) }}
                       </span>
                     </div>
-                    <div class="flex items-center gap-1">
+                    <div class="flex items-center gap-1 flex-shrink-0">
                       <button
                         class="trigger-action"
                         :style="triggerActionStyle"
@@ -532,8 +534,9 @@
 import { ref, computed } from 'vue';
 import WorkflowListItem from './WorkflowListItem.vue';
 import { useUiLocale } from '@/entrypoints/shared/composables';
+import { localizeWorkflowError } from '@/common/i18n/workflow-errors';
 
-const { t } = useUiLocale();
+const { t, locale } = useUiLocale();
 
 interface FlowLite {
   id: string;
@@ -595,6 +598,7 @@ const emit = defineEmits<{
 // Local state
 const searchQuery = ref('');
 const expandedSections = ref<Set<string>>(new Set());
+const localizedError = computed(() => (props.error ? localizeWorkflowError(props.error, t) : ''));
 
 // Only-bound filtering happens before this component (App.vue), so an empty
 // list with the filter on is not the same thing as having no workflows at all.
@@ -670,7 +674,7 @@ function getRunStatusText(run: RunLite): string {
 
 function formatTime(dateStr: string): string {
   const date = new Date(dateStr);
-  return date.toLocaleString();
+  return date.toLocaleString(locale.value);
 }
 
 function toggleSection(section: string) {
@@ -759,6 +763,17 @@ const triggerActionDangerStyle = computed(() => ({
 </script>
 
 <style scoped>
+@media (max-width: 380px) {
+  .workflow-header-row {
+    gap: 6px;
+  }
+
+  .workflow-new-btn {
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+}
+
 .workflow-error {
   margin: 12px 16px 0;
   padding: 10px 12px;
@@ -947,6 +962,18 @@ const triggerActionDangerStyle = computed(() => ({
 
 .run-time {
   flex: none;
+  white-space: nowrap;
+}
+
+.trigger-main {
+  min-width: 0;
+  flex: 1;
+}
+
+.trigger-flow {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 

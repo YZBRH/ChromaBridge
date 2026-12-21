@@ -88,6 +88,8 @@ export default defineMessages({
 
     // Workflows
     'sidepanel.workflows.unknownReason': '未知原因',
+    'sidepanel.workflows.errorTriggerOnly':
+      '工作流没有可执行节点（只有触发器），请先添加动作节点再运行',
     'sidepanel.workflows.exportFailed': '导出失败：{error}',
     'sidepanel.workflows.triggerLabel': '「{type}」触发器',
     'sidepanel.workflows.thisTrigger': '该触发器',
@@ -170,6 +172,16 @@ export default defineMessages({
     'sidepanel.userscripts.allFrames': '所有 frame',
     'sidepanel.userscripts.topFrameOnly': '仅顶层 frame',
     'sidepanel.userscripts.warningLine': '警告：{warning}',
+    'sidepanel.userscripts.warnNoMetadata':
+      '没有找到 // ==UserScript== 元数据块；整段内容将作为脚本代码，默认仅手动运行。',
+    'sidepanel.userscripts.warnUnknownRule': '无法识别的 @{kind} 规则：{value}',
+    'sidepanel.userscripts.warnGrantUnsupported': '@grant {grant} 暂未实现，调用时会报错。',
+    'sidepanel.userscripts.warnGrantNotGm': '@grant {grant} 不是 GM_* API，已忽略。',
+    'sidepanel.userscripts.warnResourceMissingUrl': '@resource {name} 缺少 URL。',
+    'sidepanel.userscripts.warnIgnoredKey': '@{key} 已忽略：本扩展不自动更新第三方脚本。',
+    'sidepanel.userscripts.warnNoValidRule':
+      '没有有效的 @match/@include 规则；脚本不会自动运行，只能在管理页手动运行。',
+    'sidepanel.userscripts.warnMissingName': '缺少 @name，导入后请重命名。',
     'sidepanel.userscripts.importing': '导入中…',
     'sidepanel.userscripts.confirmImport': '确认导入',
     'sidepanel.userscripts.loadFailed': '加载用户脚本失败：{error}',
@@ -216,6 +228,39 @@ export default defineMessages({
     'sidepanel.userscripts.allFramesCheckbox': '在所有 frame 运行',
     'sidepanel.userscripts.compatNote':
       '当前为兼容模式，脚本仅在顶层 frame 运行；开启原生用户脚本接口后才支持子 frame。',
+    'sidepanel.userscripts.statusNoteUnavailable':
+      '原生用户脚本接口不可用，已使用调试器兼容模式运行。',
+    'sidepanel.userscripts.statusNoteNoApi':
+      '当前浏览器未开启原生用户脚本接口，脚本会以兼容模式运行（页面顶部可能出现调试提示）；子 frame 脚本需开启原生模式。',
+    'sidepanel.userscripts.statusNoteNoExecute':
+      '当前浏览器不支持 chrome.userScripts.execute，已使用调试器兼容模式运行（页面顶部可能出现调试提示）。',
+    'sidepanel.userscripts.statusNoteDisabled':
+      '原生用户脚本接口未启用（可能未在扩展详情页勾选“允许用户脚本”），已切换到兼容模式；子 frame 脚本需原生模式。',
+    'sidepanel.userscripts.statusNoteRegisterFailed': '注册自动用户脚本失败，已回退到调试器注入。',
+    'sidepanel.userscripts.statusNoteExecuteFailed':
+      'chrome.userScripts 执行失败，已回退到调试器注入。',
+    'sidepanel.userscripts.builtinCsdnName': 'CSDN 去广告与免登录',
+    'sidepanel.userscripts.builtinCsdnDescription':
+      '隐藏 CSDN 的广告位、登录弹窗与全文限制，并从 passport 登录页跳回博客页',
+    'sidepanel.userscripts.builtinCopyUnlockName': '网页复制限制解除',
+    'sidepanel.userscripts.builtinCopyUnlockDescription':
+      '解除网页的复制/选择限制，清理 copy 钩子与遮罩，并提供复制选中内容按钮',
+    'sidepanel.userscripts.backendErrorNotFound': '脚本不存在',
+    'sidepanel.userscripts.backendErrorDisabled': '脚本已停用',
+    'sidepanel.userscripts.backendErrorDisabledRun': '脚本已停用，请先启用后再运行',
+    'sidepanel.userscripts.backendErrorNoTab': '没有可用的活动标签页',
+    'sidepanel.userscripts.backendErrorBuiltinDelete':
+      '内置脚本为只读，无法删除；可以将其停用以禁用。',
+    'sidepanel.userscripts.backendErrorInvalidScript': '无效的用户脚本',
+    'sidepanel.userscripts.backendErrorNameRequired': '请填写脚本名称',
+    'sidepanel.userscripts.backendErrorCodeRequired': '脚本代码不能为空',
+    'sidepanel.userscripts.backendErrorTriggerRequired': '请填写触发条件',
+    'sidepanel.userscripts.backendErrorQuota':
+      '存储空间不足，无法保存用户脚本。请删除不再需要的脚本，或在用户脚本页清除依赖缓存后重试。',
+    'sidepanel.userscripts.backendErrorSavePrefix': '保存用户脚本失败：{error}',
+    'sidepanel.userscripts.backendErrorUnsupportedPage':
+      '只能在此类页面运行用户脚本（http/https/file），当前标签页不支持。',
+    'sidepanel.userscripts.backendErrorNotInitialized': '用户脚本模块尚未初始化',
     'sidepanel.userscripts.codeLabelGm':
       '代码（在页面 MAIN world 执行，可用 await；脚本声明 @grant 后可使用 GM_getValue / GM_setValue / GM_xmlhttpRequest 等 GM API）',
     'sidepanel.userscripts.codeLabel': '代码（在页面 MAIN world 执行，可用 await）',
@@ -390,6 +435,8 @@ export default defineMessages({
 
     // Workflows
     'sidepanel.workflows.unknownReason': 'Unknown reason',
+    'sidepanel.workflows.errorTriggerOnly':
+      'This workflow has no executable nodes (only a trigger). Add an action node before running.',
     'sidepanel.workflows.exportFailed': 'Export failed: {error}',
     'sidepanel.workflows.triggerLabel': '"{type}" trigger',
     'sidepanel.workflows.thisTrigger': 'this trigger',
@@ -474,6 +521,18 @@ export default defineMessages({
     'sidepanel.userscripts.allFrames': 'All frames',
     'sidepanel.userscripts.topFrameOnly': 'Top frame only',
     'sidepanel.userscripts.warningLine': 'Warning: {warning}',
+    'sidepanel.userscripts.warnNoMetadata':
+      'No // ==UserScript== metadata block found; the whole text will be used as script code and defaults to manual-only.',
+    'sidepanel.userscripts.warnUnknownRule': 'Unrecognized @{kind} rule: {value}',
+    'sidepanel.userscripts.warnGrantUnsupported':
+      '@grant {grant} is not implemented yet; calling it will throw.',
+    'sidepanel.userscripts.warnGrantNotGm': '@grant {grant} is not a GM_* API and was ignored.',
+    'sidepanel.userscripts.warnResourceMissingUrl': '@resource {name} is missing a URL.',
+    'sidepanel.userscripts.warnIgnoredKey':
+      '@{key} ignored: this extension does not auto-update third-party scripts.',
+    'sidepanel.userscripts.warnNoValidRule':
+      'No valid @match/@include rules; the script will not run automatically and can only be run manually from the manager page.',
+    'sidepanel.userscripts.warnMissingName': 'Missing @name; rename the script after import.',
     'sidepanel.userscripts.importing': 'Importing…',
     'sidepanel.userscripts.confirmImport': 'Confirm import',
     'sidepanel.userscripts.loadFailed': 'Failed to load user scripts: {error}',
@@ -522,6 +581,41 @@ export default defineMessages({
     'sidepanel.userscripts.allFramesCheckbox': 'Run in all frames',
     'sidepanel.userscripts.compatNote':
       'Compatibility mode runs scripts only in the top frame; enable the native User Scripts API to support subframes.',
+    'sidepanel.userscripts.statusNoteUnavailable':
+      'The native User Scripts API is unavailable; running in debugger compatibility mode.',
+    'sidepanel.userscripts.statusNoteNoApi':
+      'This browser has not enabled the native User Scripts API; scripts run in compatibility mode (a debugger banner may appear at the top of pages); subframe scripts require native mode.',
+    'sidepanel.userscripts.statusNoteNoExecute':
+      'This browser does not support chrome.userScripts.execute; running in debugger compatibility mode (a debugger banner may appear at the top of pages).',
+    'sidepanel.userscripts.statusNoteDisabled':
+      'The native User Scripts API is not enabled (check "Allow User Scripts" on the extension details page); switched to compatibility mode. Subframe scripts require native mode.',
+    'sidepanel.userscripts.statusNoteRegisterFailed':
+      'Failed to register automatic user scripts; fell back to debugger injection.',
+    'sidepanel.userscripts.statusNoteExecuteFailed':
+      'chrome.userScripts execution failed; fell back to debugger injection.',
+    'sidepanel.userscripts.builtinCsdnName': 'CSDN: Ad Block & No-Login',
+    'sidepanel.userscripts.builtinCsdnDescription':
+      'Hide CSDN ads, login popups, and read-more limits; redirect passport login back to the article',
+    'sidepanel.userscripts.builtinCopyUnlockName': 'Web Copy Unlock',
+    'sidepanel.userscripts.builtinCopyUnlockDescription':
+      'Remove copy/selection restrictions, clear copy hooks and overlays, and add a button to copy selected content',
+    'sidepanel.userscripts.backendErrorNotFound': 'Script not found',
+    'sidepanel.userscripts.backendErrorDisabled': 'Script is disabled',
+    'sidepanel.userscripts.backendErrorDisabledRun': 'Script is disabled; enable it before running',
+    'sidepanel.userscripts.backendErrorNoTab': 'No active tab available',
+    'sidepanel.userscripts.backendErrorBuiltinDelete':
+      'Built-in scripts are read-only and cannot be deleted; disable them instead.',
+    'sidepanel.userscripts.backendErrorInvalidScript': 'Invalid user script',
+    'sidepanel.userscripts.backendErrorNameRequired': 'Enter a script name',
+    'sidepanel.userscripts.backendErrorCodeRequired': 'Script code cannot be empty',
+    'sidepanel.userscripts.backendErrorTriggerRequired': 'Enter a trigger condition',
+    'sidepanel.userscripts.backendErrorQuota':
+      'Storage is full and the user script cannot be saved. Delete scripts you no longer need or clear the dependency cache on the User Scripts page, then retry.',
+    'sidepanel.userscripts.backendErrorSavePrefix': 'Failed to save user script: {error}',
+    'sidepanel.userscripts.backendErrorUnsupportedPage':
+      'User scripts can only run on http/https/file pages; the current tab is not supported.',
+    'sidepanel.userscripts.backendErrorNotInitialized':
+      'User scripts module is not initialized yet',
     'sidepanel.userscripts.codeLabelGm':
       'Code (runs in the page MAIN world; await is available; after declaring @grant, GM APIs such as GM_getValue / GM_setValue / GM_xmlhttpRequest are available)',
     'sidepanel.userscripts.codeLabel': 'Code (runs in the page MAIN world; await is available)',

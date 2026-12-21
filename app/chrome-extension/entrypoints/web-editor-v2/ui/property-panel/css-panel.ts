@@ -457,7 +457,7 @@ function createRuleBlock(
   const selector = document.createElement('span');
   selector.className = 'we-css-rule-selector';
   selector.textContent = rule.matchedSelector ?? rule.selector;
-  selector.title = rule.selector;
+  selector.title = selector.textContent;
 
   header.append(selector);
 
@@ -466,9 +466,7 @@ function createRuleBlock(
     const source = document.createElement('span');
     source.className = 'we-css-rule-source';
     source.textContent = rule.source.label;
-    if (rule.source.url) {
-      source.title = rule.source.url;
-    }
+    source.title = rule.source.url || rule.source.label;
     header.append(source);
   }
 
@@ -509,6 +507,7 @@ function createDeclaration(decl: CssDeclView): HTMLElement {
   const name = document.createElement('span');
   name.className = 'we-css-decl-name';
   name.textContent = decl.name;
+  name.title = decl.name;
 
   // Colon
   const colon = document.createElement('span');
@@ -523,6 +522,7 @@ function createDeclaration(decl: CssDeclView): HTMLElement {
   const value = document.createElement('span');
   value.className = 'we-css-decl-value';
   value.textContent = decl.value;
+  value.title = decl.value;
   valueContainer.append(value);
 
   // Important badge (separate element to avoid truncation)

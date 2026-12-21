@@ -75,8 +75,11 @@ function handleToggle(): void {
 
 .language-toggle-label {
   display: inline-block;
-  min-width: 2ch;
+  /* Fixed slot wide enough for two CJK glyphs ("中文") so the button keeps
+     the same width across 中文/EN and never shifts adjacent controls. */
+  width: 2.25em;
   text-align: center;
+  white-space: nowrap;
 }
 
 @media (max-width: 360px) {

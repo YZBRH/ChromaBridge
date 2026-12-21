@@ -18,11 +18,15 @@ import type {
 } from '@/common/web-editor-types';
 import { BACKGROUND_MESSAGE_TYPES } from '@/common/message-types';
 import { WEB_EDITOR_V2_VERSION, WEB_EDITOR_V2_LOG_PREFIX } from '../constants';
-import { initEditorLocale } from '../utils/i18n';
+import { initEditorLocale, onEditorLocaleChanged } from '../utils/i18n';
 import { mountShadowHost, type ShadowHostManager } from '../ui/shadow-host';
 import { createToolbar, type Toolbar } from '../ui/toolbar';
 import { createBreadcrumbs, type Breadcrumbs } from '../ui/breadcrumbs';
-import { createPropertyPanel, type PropertyPanel } from '../ui/property-panel';
+import {
+  createPropertyPanel,
+  type PropertyPanel,
+  type PropertyPanelTab,
+} from '../ui/property-panel';
 import { createPropsBridge, type PropsBridge } from './props-bridge';
 import { createCanvasOverlay, type CanvasOverlay } from '../overlay/canvas-overlay';
 import { createHandlesController, type HandlesController } from '../overlay/handles-controller';
@@ -107,6 +111,10 @@ interface EditorInternalState {
   propertyPanelPosition: { left: number; top: number } | null;
   /** Cleanup for window resize clamping (floating UI) */
   uiResizeCleanup: (() => void) | null;
+  /** Cleanup for live locale subscription */
+  localeCleanup: (() => void) | null;
+  /** Last tracked selection/hover rects (used to re-anchor breadcrumbs after UI rebuild) */
+  lastTrackedRects: TrackedRects | null;
 }
 
 // =============================================================================
@@ -149,6 +157,8 @@ export function createWebEditorV2(): WebEditorV2Api {
     toolbarPosition: null,
     propertyPanelPosition: null,
     uiResizeCleanup: null,
+    localeCleanup: null,
+    lastTrackedRects: null,
   };
 
   /** Default modifiers for programmatic selection (e.g., from breadcrumbs) */
@@ -405,6 +415,7 @@ export function createWebEditorV2(): WebEditorV2Api {
    * Handle position updates from PositionTracker (scroll/resize sync)
    */
   function handlePositionUpdate(rects: TrackedRects): void {
+    state.lastTrackedRects = rects;
     // Anchor breadcrumbs to the selection rect (viewport coordinates)
     state.breadcrumbs?.setAnchorRect(rects.selection);
 
@@ -1044,6 +1055,153 @@ export function createWebEditorV2(): WebEditorV2Api {
     console.error(`${WEB_EDITOR_V2_LOG_PREFIX} Transaction apply error:`, error);
   }
 
+  // ===========================================================================
+  // UI Component Factories (reused for live locale switches)
+  // ===========================================================================
+
+  function createToolbarFor(container: HTMLElement): Toolbar {
+    return createToolbar({
+      container,
+      dock: 'top',
+      initialPosition: state.toolbarPosition,
+      onPositionChange: (position) => {
+        state.toolbarPosition = position;
+      },
+      getApplyBlockReason: () => {
+        const tm = state.transactionManager;
+        if (!tm) return undefined;
+
+        const undoStack = tm.getUndoStack();
+        if (undoStack.length === 0) return undefined;
+
+        // Check all transactions for unsupported types (Phase 1.4)
+        // NOTE: We only do O(n) type checking here, NOT aggregation.
+        // Full net effect check happens in applyAllTransactions() to avoid
+        // performance issues during frequent merge events.
+        for (const tx of undoStack) {
+          if (tx.type === 'move') {
+            return 'Apply does not support reorder operations yet';
+          }
+          if (tx.type === 'structure') {
+            return 'Apply does not support structure operations yet';
+          }
+          if (tx.type !== 'style' && tx.type !== 'text' && tx.type !== 'class') {
+            return `Apply does not support "${tx.type}" transactions`;
+          }
+        }
+
+        return undefined;
+      },
+      getSelectedElement: () => state.selectedElement,
+      onStructure: (data) => {
+        const target = state.selectedElement;
+        if (!target) return;
+
+        const tm = state.transactionManager;
+        if (!tm) return;
+
+        const tx = tm.applyStructure(target, data);
+        if (!tx) return;
+
+        // Update selection based on action type
+        // For wrap/stack: select the new wrapper
+        // For unwrap: select the unwrapped child
+        // For duplicate: select the clone
+        // For delete: deselect
+        if (data.action === 'delete') {
+          handleDeselect();
+        } else {
+          // The transaction's targetLocator points to the new selection target
+          // For wrap/stack: wrapper
+          // For unwrap: child
+          // For duplicate: clone
+          const newTarget = locateElement(tx.targetLocator);
+          if (newTarget && newTarget.isConnected) {
+            handleSelect(newTarget, DEFAULT_MODIFIERS);
+          }
+        }
+      },
+      onApply: applyAllTransactions,
+      onUndo: () => state.transactionManager?.undo(),
+      onRedo: () => state.transactionManager?.redo(),
+      onRequestClose: () => stop(),
+    });
+  }
+
+  function createBreadcrumbsFor(container: HTMLElement): Breadcrumbs {
+    return createBreadcrumbs({
+      container,
+      dock: 'top',
+      onSelect: (element) => {
+        // When a breadcrumb is clicked, select that ancestor element
+        if (element.isConnected) {
+          handleSelect(element, DEFAULT_MODIFIERS);
+        }
+      },
+    });
+  }
+
+  function createPropertyPanelFor(
+    container: HTMLElement,
+    defaultTab: PropertyPanelTab = 'design',
+  ): PropertyPanel {
+    return createPropertyPanel({
+      container,
+      transactionManager: state.transactionManager!,
+      propsBridge: state.propsBridge!,
+      tokensService: state.tokensService ?? undefined,
+      initialPosition: state.propertyPanelPosition,
+      onPositionChange: (position) => {
+        state.propertyPanelPosition = position;
+      },
+      defaultTab,
+      onSelectElement: (element) => {
+        // When an element is selected from Components tree
+        if (element.isConnected) {
+          handleSelect(element, DEFAULT_MODIFIERS);
+        }
+      },
+      onRequestClose: () => stop(),
+    });
+  }
+
+  /**
+   * Rebuild Shadow DOM UI labels after a live locale switch while keeping the
+   * editor session, selection, active tab, and floating positions intact.
+   */
+  function rebuildUiForLocale(): void {
+    if (!state.active) return;
+    const elements = state.shadowHost?.getElements();
+    const uiRoot = elements?.uiRoot;
+    if (!uiRoot) return;
+
+    const selected = state.selectedElement;
+    const activeTab = state.propertyPanel?.getTab() ?? 'design';
+    const lastRects = state.lastTrackedRects;
+
+    state.propertyPanel?.dispose();
+    state.propertyPanel = null;
+    state.breadcrumbs?.dispose();
+    state.breadcrumbs = null;
+    state.toolbar?.dispose();
+    state.toolbar = null;
+
+    state.toolbar = createToolbarFor(uiRoot);
+    state.toolbar.setHistory(
+      state.transactionManager?.getUndoStack().length ?? 0,
+      state.transactionManager?.getRedoStack().length ?? 0,
+    );
+
+    state.breadcrumbs = createBreadcrumbsFor(uiRoot);
+    state.breadcrumbs.setTarget(selected);
+    if (lastRects) {
+      state.breadcrumbs.setAnchorRect(lastRects.selection);
+    }
+
+    state.propertyPanel = createPropertyPanelFor(uiRoot, activeTab);
+    state.propertyPanel.setTarget(selected);
+  }
+
   /**
    * Start the editor
    */
@@ -1218,72 +1376,7 @@ export function createWebEditorV2(): WebEditorV2Api {
       });
 
       // Initialize Toolbar UI
-      state.toolbar = createToolbar({
-        container: elements.uiRoot,
-        dock: 'top',
-        initialPosition: state.toolbarPosition,
-        onPositionChange: (position) => {
-          state.toolbarPosition = position;
-        },
-        getApplyBlockReason: () => {
-          const tm = state.transactionManager;
-          if (!tm) return undefined;
-
-          const undoStack = tm.getUndoStack();
-          if (undoStack.length === 0) return undefined;
-
-          // Check all transactions for unsupported types (Phase 1.4)
-          // NOTE: We only do O(n) type checking here, NOT aggregation.
-          // Full net effect check happens in applyAllTransactions() to avoid
-          // performance issues during frequent merge events.
-          for (const tx of undoStack) {
-            if (tx.type === 'move') {
-              return 'Apply does not support reorder operations yet';
-            }
-            if (tx.type === 'structure') {
-              return 'Apply does not support structure operations yet';
-            }
-            if (tx.type !== 'style' && tx.type !== 'text' && tx.type !== 'class') {
-              return `Apply does not support "${tx.type}" transactions`;
-            }
-          }
-
-          return undefined;
-        },
-        getSelectedElement: () => state.selectedElement,
-        onStructure: (data) => {
-          const target = state.selectedElement;
-          if (!target) return;
-
-          const tm = state.transactionManager;
-          if (!tm) return;
-
-          const tx = tm.applyStructure(target, data);
-          if (!tx) return;
-
-          // Update selection based on action type
-          // For wrap/stack: select the new wrapper
-          // For unwrap: select the unwrapped child
-          // For duplicate: select the clone
-          // For delete: deselect
-          if (data.action === 'delete') {
-            handleDeselect();
-          } else {
-            // The transaction's targetLocator points to the new selection target
-            // For wrap/stack: wrapper
-            // For unwrap: child
-            // For duplicate: clone
-            const newTarget = locateElement(tx.targetLocator);
-            if (newTarget && newTarget.isConnected) {
-              handleSelect(newTarget, DEFAULT_MODIFIERS);
-            }
-          }
-        },
-        onApply: applyAllTransactions,
-        onUndo: () => state.transactionManager?.undo(),
-        onRedo: () => state.transactionManager?.redo(),
-        onRequestClose: () => stop(),
-      });
+      state.toolbar = createToolbarFor(elements.uiRoot);
 
       // Initialize toolbar history display
       state.toolbar.setHistory(
@@ -1292,16 +1385,7 @@ export function createWebEditorV2(): WebEditorV2Api {
       );
 
       // Initialize Breadcrumbs UI (shows selected element ancestry)
-      state.breadcrumbs = createBreadcrumbs({
-        container: elements.uiRoot,
-        dock: 'top',
-        onSelect: (element) => {
-          // When a breadcrumb is clicked, select that ancestor element
-          if (element.isConnected) {
-            handleSelect(element, DEFAULT_MODIFIERS);
-          }
-        },
-      });
+      state.breadcrumbs = createBreadcrumbsFor(elements.uiRoot);
 
       // Initialize Props Bridge (Phase 7)
       state.propsBridge = createPropsBridge({});
@@ -1310,24 +1394,7 @@ export function createWebEditorV2(): WebEditorV2Api {
       state.tokensService = createDesignTokensService();
 
       // Initialize Property Panel (Phase 3)
-      state.propertyPanel = createPropertyPanel({
-        container: elements.uiRoot,
-        transactionManager: state.transactionManager,
-        propsBridge: state.propsBridge,
-        tokensService: state.tokensService,
-        initialPosition: state.propertyPanelPosition,
-        onPositionChange: (position) => {
-          state.propertyPanelPosition = position;
-        },
-        defaultTab: 'design',
-        onSelectElement: (element) => {
-          // When an element is selected from Components tree
-          if (element.isConnected) {
-            handleSelect(element, DEFAULT_MODIFIERS);
-          }
-        },
-        onRequestClose: () => stop(),
-      });
+      state.propertyPanel = createPropertyPanelFor(elements.uiRoot, 'design');
 
       // Clamp floating UI positions on window resize (session-only persistence)
       let uiResizeRafId: number | null = null;
@@ -1366,6 +1433,10 @@ export function createWebEditorV2(): WebEditorV2Api {
       clampFloatingUi();
 
       state.active = true;
+      state.localeCleanup?.();
+      state.localeCleanup = onEditorLocaleChanged(() => {
+        rebuildUiForLocale();
+      });
       try {
         window.dispatchEvent(
           new CustomEvent('mcp-overlay-layout', { detail: { editorActive: true } }),
@@ -1374,6 +1445,8 @@ export function createWebEditorV2(): WebEditorV2Api {
       console.log(`${WEB_EDITOR_V2_LOG_PREFIX} Started`);
     } catch (error) {
       // Cleanup on failure (reverse order)
+      state.localeCleanup?.();
+      state.localeCleanup = null;
       state.uiResizeCleanup?.();
       state.uiResizeCleanup = null;
       state.propertyPanel?.dispose();
@@ -1444,6 +1517,10 @@ export function createWebEditorV2(): WebEditorV2Api {
       if (editSession) {
         commitEdit();
       }
+
+      // Cleanup live locale listener
+      state.localeCleanup?.();
+      state.localeCleanup = null;
 
       // Cleanup resize listener for floating UI
       state.uiResizeCleanup?.();
@@ -1542,6 +1619,8 @@ export function createWebEditorV2(): WebEditorV2Api {
       state.hoveredElement = null;
       state.selectedElement = null;
       state.applyingSnapshot = null;
+      state.localeCleanup = null;
+      state.lastTrackedRects = null;
     } finally {
       // Always broadcast clear state to sidepanel (removes chips)
       broadcastEditorCleared();

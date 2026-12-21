@@ -7,6 +7,12 @@ import TechPanel from './TechPanel.vue';
 import ProxyPanel from './ProxyPanel.vue';
 import PrivacyPanel from './PrivacyPanel.vue';
 import { useUiLocale } from '@/entrypoints/shared/composables';
+import {
+  liveSegment,
+  localizeToolkitDataLabel,
+  useLiveText,
+  type LiveSegment,
+} from './toolkit-messages';
 
 type ViewKey = 'network' | 'tech' | 'proxy' | 'privacy';
 const props = withDefaults(
@@ -14,7 +20,7 @@ const props = withDefaults(
   { requestedView: 'network' },
 );
 
-const { t } = useUiLocale();
+const { t, locale } = useUiLocale();
 const view = ref<ViewKey>(props.requestedView || 'network');
 watch(
   () => props.requestedView,
@@ -26,17 +32,29 @@ const settings = ref<WebToolkitSettings | null>(null);
 const status = ref<ToolkitStatus | null>(null);
 const savedSnapshot = ref('');
 const loading = ref(true);
-const loadError = ref('');
+const loadError = useLiveText();
 const saving = ref(false);
-const message = ref('');
+const message = useLiveText();
 const messageKind = ref<'ok' | 'warn'>('ok');
 let messageTimer: ReturnType<typeof setTimeout> | null = null;
 
-function flash(text: string, kind: 'ok' | 'warn' = 'ok'): void {
-  message.value = text;
+// Toasts from child panels arrive already rendered in the locale that was
+// active when the action ran; drop the toast on a locale switch instead of
+// leaving a mixed-language banner on screen.
+watch(locale, () => {
+  if (messageTimer) {
+    clearTimeout(messageTimer);
+    messageTimer = null;
+  }
+  message.clear();
+});
+
+function flash(text: string | LiveSegment, kind: 'ok' | 'warn' = 'ok'): void {
+  if (typeof text === 'string') message.setRaw(text);
+  else message.set(text.key, text.params);
   messageKind.value = kind;
   if (messageTimer) clearTimeout(messageTimer);
-  messageTimer = setTimeout(() => (message.value = ''), kind === 'warn' ? 7000 : 4000);
+  messageTimer = setTimeout(() => message.clear(), kind === 'warn' ? 7000 : 4000);
 }
 
 async function send(payload: Record<string, unknown>): Promise<any> {
@@ -48,14 +66,16 @@ async function send(payload: Record<string, unknown>): Promise<any> {
 
 async function load(): Promise<void> {
   loading.value = true;
-  loadError.value = '';
+  loadError.clear();
   try {
     const reply = await send({ type: 'tk_get_settings' });
     settings.value = reply.settings;
     savedSnapshot.value = JSON.stringify(reply.settings);
     status.value = reply.status;
   } catch (error: any) {
-    loadError.value = String(error?.message || error || t('toolkitNetwork.view.loadFailed'));
+    const detail = error?.message || error;
+    if (detail) loadError.setRaw(detail);
+    else loadError.set('toolkitNetwork.view.loadFailed');
     flash(loadError.value, 'warn');
   } finally {
     loading.value = false;
@@ -80,7 +100,10 @@ async function save(text?: string, kind: 'ok' | 'warn' | 'blocked' = 'ok'): Prom
       : [];
     if (ruleErrors.length) {
       flash(
-        t('toolkitNetwork.view.savedWithRuleError', { text: messageText, error: ruleErrors[0] }),
+        liveSegment('toolkitNetwork.view.savedWithRuleError', {
+          text: messageText,
+          error: ruleErrors[0],
+        }),
         'warn',
       );
     } else {
@@ -136,7 +159,9 @@ const cards = computed(() => {
       state: networkParts.length
         ? t('toolkitNetwork.view.networkStateOn', { parts: networkParts.join(' · ') })
         : st?.network.activeProfileName
-          ? t('toolkitNetwork.view.networkStateOffNamed', { name: st.network.activeProfileName })
+          ? t('toolkitNetwork.view.networkStateOffNamed', {
+              name: localizeToolkitDataLabel(st.network.activeProfileName, t),
+            })
           : t('toolkitNetwork.common.off'),
       on: s.network.enabled || s.ua.enabled,
     },
@@ -299,6 +324,7 @@ onMounted(() => {
 }
 .tk-pause {
   flex: none;
+  white-space: nowrap;
   border: 1px solid var(--ac-border, #e2ddd2);
   background: var(--ac-surface, #fffefb);
   color: var(--ac-text, #211f1b);

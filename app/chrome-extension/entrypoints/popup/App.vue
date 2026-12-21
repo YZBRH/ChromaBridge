@@ -52,8 +52,8 @@
 
     <main class="content">
       <!-- sidePanel.open failures surface here so the click is not a silent no-op -->
-      <p v-if="sidePanelError" class="hint warn sidepanel-error" role="alert">
-        {{ sidePanelError }}
+      <p v-if="sidePanelErrorText" class="hint warn sidepanel-error" role="alert">
+        {{ sidePanelErrorText }}
       </p>
       <!-- 连接与 MCP 接入（连接后自动折叠） -->
       <section class="card connection-card">
@@ -154,22 +154,22 @@
 
               <Transition name="fade-slide">
                 <p
-                  v-if="pairMessage"
+                  v-if="pairMessageText"
                   :class="['hint', pairMessageKind]"
                   role="status"
                   aria-live="polite"
                 >
-                  {{ pairMessage }}
+                  {{ pairMessageText }}
                 </p>
               </Transition>
               <Transition name="fade-slide">
-                <p v-if="refreshMessage" class="hint ok" role="status" aria-live="polite">
-                  {{ refreshMessage }}
+                <p v-if="refreshMessageText" class="hint ok" role="status" aria-live="polite">
+                  {{ refreshMessageText }}
                 </p>
               </Transition>
               <Transition name="fade-slide">
-                <p v-if="portMessage" class="hint warn" role="status" aria-live="polite">
-                  {{ portMessage }}
+                <p v-if="portMessageText" class="hint warn" role="status" aria-live="polite">
+                  {{ portMessageText }}
                 </p>
               </Transition>
 
@@ -194,8 +194,8 @@
                   />
                 </label>
                 <Transition name="fade-slide">
-                  <p v-if="instanceMessage" class="hint ok" role="status" aria-live="polite">
-                    {{ instanceMessage }}
+                  <p v-if="instanceMessageText" class="hint ok" role="status" aria-live="polite">
+                    {{ instanceMessageText }}
                   </p>
                 </Transition>
               </div>
@@ -239,11 +239,11 @@
                     {{ t('popup.connection.downloadBridge') }}
                   </button>
                 </div>
-                <p v-if="copyMessage" class="hint warn" role="status" aria-live="polite">
-                  {{ copyMessage }}
+                <p v-if="copyMessageText" class="hint warn" role="status" aria-live="polite">
+                  {{ copyMessageText }}
                 </p>
-                <p v-if="downloadMessage" class="hint" role="status" aria-live="polite">
-                  {{ downloadMessage }}
+                <p v-if="downloadMessageText" class="hint" role="status" aria-live="polite">
+                  {{ downloadMessageText }}
                 </p>
 
                 <p class="hint">
@@ -270,7 +270,7 @@
 
         <p class="hint">{{ t('popup.recording.hint') }}</p>
 
-        <div class="row">
+        <div class="row recording-actions">
           <button class="btn primary" :disabled="recording || busy" @click="startRecording">
             {{ t('popup.recording.start') }}
           </button>
@@ -284,12 +284,12 @@
 
         <Transition name="fade-slide">
           <p
-            v-if="recordMessage"
+            v-if="recordMessageText"
             :class="['hint', recordMessageKind]"
             role="status"
             aria-live="polite"
           >
-            {{ recordMessage }}
+            {{ recordMessageText }}
           </p>
         </Transition>
       </section>
@@ -349,10 +349,12 @@
           </button>
         </div>
         <span class="sr-only" role="status" aria-live="polite" aria-atomic="true">
-          {{ toolReorderAnnouncement }}
+          {{ toolReorderAnnouncementText }}
         </span>
         <Transition name="fade-slide">
-          <p v-if="toolMessage" class="hint" role="status" aria-live="polite">{{ toolMessage }}</p>
+          <p v-if="toolMessageText" class="hint" role="status" aria-live="polite">
+            {{ toolMessageText }}
+          </p>
         </Transition>
       </section>
     </main>
@@ -378,11 +380,17 @@ import {
 import { useAgentTheme } from '../sidepanel/composables/useAgentTheme';
 import { handleRovingKeydown } from '@/common/toolkit/roving';
 import { mergeToolkitSlots, normalizeOrderList, sameOrder } from '@/common/toolkit/ui-sync';
+import {
+  msg,
+  rawMessage,
+  resolveLocalizedMessage,
+  type LocalizedMessage,
+} from '@/common/i18n/localized-message';
 import { BoltIcon, RefreshIcon } from './components/icons';
 import { useDocumentTitle, useUiLocale } from '@/entrypoints/shared/composables';
 import LanguageToggle from '@/entrypoints/shared/components/LanguageToggle.vue';
 
-const { t } = useUiLocale();
+const { t, locale } = useUiLocale();
 useDocumentTitle(() => t('popup.documentTitle'));
 
 const {
@@ -478,6 +486,16 @@ const TOOLKIT_TOOLS = computed<PopupToolItem[]>(() => [
   },
 ]);
 const TOOL_ITEMS = computed<PopupToolItem[]>(() => [...QUICK_TOOLS.value, ...TOOLKIT_TOOLS.value]);
+const TOOL_TITLE_KEYS: Record<PopupToolKey, string> = {
+  edit: 'popup.tools.edit',
+  marker: 'popup.tools.marker',
+  manage: 'popup.tools.manage',
+  script: 'popup.tools.script',
+  network: 'popup.tools.network',
+  tech: 'popup.tools.tech',
+  proxy: 'popup.tools.proxy',
+  privacy: 'popup.tools.privacy',
+};
 const DEFAULT_TOOL_ORDER: PopupToolKey[] = TOOL_ITEMS.value.map((item) => item.key);
 const DEFAULT_TOOLKIT_ORDER: ToolkitViewKey[] = ['network', 'tech', 'proxy', 'privacy'];
 
@@ -512,7 +530,10 @@ let dragStartToolkit = '';
 let toolDropped = false;
 let pendingToolkitOrder: ToolkitViewKey[] | null = null;
 let pendingToolOrder: PopupToolKey[] | null = null;
-const toolReorderAnnouncement = ref('');
+const toolReorderAnnouncement = ref<LocalizedMessage | null>(null);
+const toolReorderAnnouncementText = computed(() =>
+  resolveLocalizedMessage(toolReorderAnnouncement.value, t),
+);
 
 const toolkitSettings = ref<WebToolkitSettings | null>(null);
 const editorActive = ref(false);
@@ -704,9 +725,8 @@ function onToolKeydown(key: PopupToolKey, event: KeyboardEvent): void {
   next.splice(to, 0, key);
   toolOrder.value = next;
   persistToolOrder(baseline);
-  const label = TOOL_ITEMS.value.find((item) => item.key === key)?.title ?? key;
-  toolReorderAnnouncement.value = t('popup.tools.reorderAnnouncement', {
-    label,
+  toolReorderAnnouncement.value = msg('popup.tools.reorderAnnouncement', {
+    label: msg(TOOL_TITLE_KEYS[key]),
     index: to + 1,
     total: toolOrder.value.length,
   });
@@ -962,11 +982,11 @@ watch(connected, (value) => {
 const connecting = ref(false);
 const serverRunning = ref(false);
 const activePort = ref<number | null>(null);
-const portMessage = ref('');
-const downloadMessage = ref('');
-const copyMessage = ref('');
-const sidePanelError = ref('');
-const refreshMessage = ref('');
+const portMessage = ref<LocalizedMessage | null>(null);
+const downloadMessage = ref<LocalizedMessage | null>(null);
+const copyMessage = ref<LocalizedMessage | null>(null);
+const sidePanelError = ref<LocalizedMessage | null>(null);
+const refreshMessage = ref<LocalizedMessage | null>(null);
 const refreshing = ref(false);
 const port = ref(12307);
 const hasPortPreference = ref(false);
@@ -975,11 +995,11 @@ const copied = ref(false);
 
 const recording = ref(false);
 const busy = ref(false);
-const recordMessage = ref('');
+const recordMessage = ref<LocalizedMessage | null>(null);
 const recordMessageKind = ref<'ok' | 'warn'>('ok');
-const toolMessage = ref('');
+const toolMessage = ref<LocalizedMessage | null>(null);
 const pairToken = ref('');
-const pairMessage = ref('');
+const pairMessage = ref<LocalizedMessage | null>(null);
 const pairMessageKind = ref<'ok' | 'warn'>('ok');
 const hasToken = ref(true);
 const storedPairToken = ref('');
@@ -987,7 +1007,17 @@ const authError = ref('');
 
 const instanceId = ref('');
 const instanceAlias = ref('');
-const instanceMessage = ref('');
+const instanceMessage = ref<LocalizedMessage | null>(null);
+
+const sidePanelErrorText = computed(() => resolveLocalizedMessage(sidePanelError.value, t));
+const pairMessageText = computed(() => resolveLocalizedMessage(pairMessage.value, t));
+const refreshMessageText = computed(() => resolveLocalizedMessage(refreshMessage.value, t));
+const portMessageText = computed(() => resolveLocalizedMessage(portMessage.value, t));
+const instanceMessageText = computed(() => resolveLocalizedMessage(instanceMessage.value, t));
+const copyMessageText = computed(() => resolveLocalizedMessage(copyMessage.value, t));
+const downloadMessageText = computed(() => resolveLocalizedMessage(downloadMessage.value, t));
+const recordMessageText = computed(() => resolveLocalizedMessage(recordMessage.value, t));
+const toolMessageText = computed(() => resolveLocalizedMessage(toolMessage.value, t));
 
 let statusTimer: ReturnType<typeof setInterval> | null = null;
 let currentWindowId: number | null = null;
@@ -1002,12 +1032,20 @@ const AUTH_ERROR_KEYS: Record<string, string> = {
   missing_pair_token: 'popup.auth.missingPairToken',
 };
 
+function authErrorParam(reason: string): LocalizedMessage {
+  const key = AUTH_ERROR_KEYS[reason];
+  return key ? msg(key) : rawMessage(reason);
+}
+
 const authErrorText = computed(() => {
   const reason = authError.value;
   if (!reason) return '';
-  const key = AUTH_ERROR_KEYS[reason];
-  return key ? t(key) : reason;
+  return resolveLocalizedMessage(authErrorParam(reason), t);
 });
+
+function thrownErrorParam(error: any): LocalizedMessage {
+  return rawMessage(error?.message || String(error));
+}
 
 const statusClass = computed(() => {
   if (!statusChecked.value) return 'pill-amber';
@@ -1116,9 +1154,11 @@ async function savePort() {
   hasPortPreference.value = true;
   await chrome.storage.local.set({ nativeServerPort: value });
   if (connected.value && activePort.value !== null && activePort.value !== value) {
-    portMessage.value = t('popup.connection.portSavedReconnect', { port: activePort.value });
+    portMessage.value = msg('popup.connection.portSavedReconnect', {
+      port: activePort.value,
+    });
   } else {
-    portMessage.value = '';
+    portMessage.value = null;
   }
 }
 
@@ -1136,15 +1176,15 @@ async function saveInstanceAlias() {
   try {
     const saved = await setInstanceAlias(instanceAlias.value);
     instanceAlias.value = saved;
-    const message = saved ? t('popup.connection.aliasSaved') : t('popup.connection.aliasCleared');
+    const message = msg(saved ? 'popup.connection.aliasSaved' : 'popup.connection.aliasCleared');
     instanceMessage.value = message;
     setTimeout(() => {
       if (instanceMessage.value === message) {
-        instanceMessage.value = '';
+        instanceMessage.value = null;
       }
     }, 2000);
   } catch {
-    instanceMessage.value = t('popup.connection.saveFailed');
+    instanceMessage.value = msg('popup.connection.saveFailed');
   }
 }
 
@@ -1152,9 +1192,9 @@ async function copyInstanceId() {
   if (!instanceId.value) return;
   try {
     await navigator.clipboard.writeText(instanceId.value);
-    instanceMessage.value = t('popup.connection.instanceIdCopied');
+    instanceMessage.value = msg('popup.connection.instanceIdCopied');
   } catch {
-    instanceMessage.value = t('popup.connection.copyFailedManual');
+    instanceMessage.value = msg('popup.connection.copyFailedManual');
   }
 }
 
@@ -1163,7 +1203,7 @@ async function savePairTokenDraft() {
 
   if (!normalized) return;
   if (!/^[0-9a-f]{32,}$/.test(normalized)) {
-    pairMessage.value = t('popup.connection.invalidPairFormat');
+    pairMessage.value = msg('popup.connection.invalidPairFormat');
     pairMessageKind.value = 'warn';
     return;
   }
@@ -1171,11 +1211,11 @@ async function savePairTokenDraft() {
   storedPairToken.value = normalized;
   hasToken.value = true;
   await chrome.storage.local.set({ nativePairToken: normalized });
-  const savedMessage = t('popup.connection.pairSaved');
+  const savedMessage = msg('popup.connection.pairSaved');
   pairMessage.value = savedMessage;
   pairMessageKind.value = 'ok';
   setTimeout(() => {
-    if (pairMessage.value === savedMessage) pairMessage.value = '';
+    if (pairMessage.value === savedMessage) pairMessage.value = null;
   }, 2000);
 }
 
@@ -1211,7 +1251,7 @@ async function refreshStatus() {
     authError.value = typeof res?.authError === 'string' ? res.authError : '';
     // A transient failure banner must not sit next to a green "已连接" pill.
     if (connected.value && pairMessageKind.value === 'warn') {
-      pairMessage.value = '';
+      pairMessage.value = null;
     }
   } catch {
     // background may be waking up; retry via timer
@@ -1223,7 +1263,7 @@ async function refreshStatus() {
 async function handleConnect() {
   if (connecting.value) return;
   connecting.value = true;
-  pairMessage.value = '';
+  pairMessage.value = null;
   try {
     if (connected.value) {
       await chrome.runtime.sendMessage({ type: 'disconnect_native' });
@@ -1246,11 +1286,11 @@ async function handleConnect() {
     authError.value = typeof res?.authError === 'string' ? res.authError : '';
 
     if (connected.value) {
-      pairMessage.value = token
-        ? t('popup.connection.pairSuccess')
-        : t('popup.connection.reconnected');
+      pairMessage.value = msg(
+        token ? 'popup.connection.pairSuccess' : 'popup.connection.reconnected',
+      );
       pairMessageKind.value = 'ok';
-      portMessage.value = '';
+      portMessage.value = null;
       const normalized = token ? normalizePairTokenInput(token) : storedPairToken.value;
       if (normalized) {
         storedPairToken.value = normalized;
@@ -1259,19 +1299,25 @@ async function handleConnect() {
       hasPortPreference.value = true;
       await chrome.storage.local.set({ nativeServerPort: port.value });
     } else {
-      pairMessage.value = token
-        ? t('popup.connection.pairFailed', {
-            reason: res?.error || authErrorText.value || t('popup.connection.pairFailedFallback'),
-          })
-        : t('popup.connection.connectFailed', {
-            reason: authErrorText.value || t('popup.connection.connectFailedFallback'),
-          });
+      if (token) {
+        const reason = res?.error
+          ? rawMessage(res.error)
+          : authError.value
+            ? authErrorParam(authError.value)
+            : msg('popup.connection.pairFailedFallback');
+        pairMessage.value = msg('popup.connection.pairFailed', { reason });
+      } else {
+        const reason = authError.value
+          ? authErrorParam(authError.value)
+          : msg('popup.connection.connectFailedFallback');
+        pairMessage.value = msg('popup.connection.connectFailed', { reason });
+      }
       pairMessageKind.value = 'warn';
     }
     await refreshStatus();
   } catch (e: any) {
-    pairMessage.value = t('popup.connection.connectFailed', {
-      reason: e?.message || String(e),
+    pairMessage.value = msg('popup.connection.connectFailed', {
+      reason: thrownErrorParam(e),
     });
     pairMessageKind.value = 'warn';
   } finally {
@@ -1283,28 +1329,30 @@ async function copyConfig() {
   try {
     await navigator.clipboard.writeText(configText.value);
     copied.value = true;
-    copyMessage.value = '';
+    copyMessage.value = null;
     setTimeout(() => (copied.value = false), 1500);
   } catch (error: any) {
     copied.value = false;
-    copyMessage.value = t('popup.connection.copyConfigFailed', {
-      reason: error?.message || t('popup.connection.clipboardUnavailable'),
+    copyMessage.value = msg('popup.connection.copyConfigFailed', {
+      reason: error?.message
+        ? rawMessage(error.message)
+        : msg('popup.connection.clipboardUnavailable'),
     });
   }
 }
 
 async function downloadBridge() {
-  downloadMessage.value = '';
+  downloadMessage.value = null;
   try {
     await chrome.downloads.download({
       url: chrome.runtime.getURL('bridge/chromabridge-bridge.mjs'),
       filename: 'chromabridge-bridge.mjs',
       saveAs: false,
     });
-    downloadMessage.value = t('popup.connection.downloadStarted');
+    downloadMessage.value = msg('popup.connection.downloadStarted');
   } catch (error: any) {
-    downloadMessage.value = t('popup.connection.downloadFailed', {
-      reason: error?.message || String(error),
+    downloadMessage.value = msg('popup.connection.downloadFailed', {
+      reason: thrownErrorParam(error),
     });
   }
 }
@@ -1312,15 +1360,17 @@ async function downloadBridge() {
 async function manualRefresh() {
   if (refreshing.value) return;
   refreshing.value = true;
-  refreshMessage.value = '';
+  refreshMessage.value = null;
   try {
     await refreshStatus();
-    refreshMessage.value = connected.value
-      ? t('popup.connection.statusRefreshed')
-      : t('popup.connection.statusRefreshedStillDisconnected');
+    refreshMessage.value = msg(
+      connected.value
+        ? 'popup.connection.statusRefreshed'
+        : 'popup.connection.statusRefreshedStillDisconnected',
+    );
   } finally {
     refreshing.value = false;
-    setTimeout(() => (refreshMessage.value = ''), 1800);
+    setTimeout(() => (refreshMessage.value = null), 1800);
   }
 }
 
@@ -1338,25 +1388,27 @@ async function refreshRecording() {
 async function startRecording() {
   if (busy.value || recording.value) return;
   busy.value = true;
-  recordMessage.value = '';
+  recordMessage.value = null;
   try {
     const res = await chrome.runtime.sendMessage({
       type: BACKGROUND_MESSAGE_TYPES.RR_START_RECORDING,
-      meta: { name: t('popup.recording.flowName', { time: new Date().toLocaleString() }) },
+      meta: {
+        name: t('popup.recording.flowName', { time: new Date().toLocaleString(locale.value) }),
+      },
     });
     if (res?.success) {
       recording.value = true;
-      recordMessage.value = t('popup.recording.started');
+      recordMessage.value = msg('popup.recording.started');
       recordMessageKind.value = 'ok';
     } else {
-      recordMessage.value = t('popup.recording.startFailed', {
-        reason: res?.error || t('popup.recording.startFailedFallback'),
+      recordMessage.value = msg('popup.recording.startFailed', {
+        reason: res?.error ? rawMessage(res.error) : msg('popup.recording.startFailedFallback'),
       });
       recordMessageKind.value = 'warn';
     }
   } catch (error: any) {
-    recordMessage.value = t('popup.recording.startFailed', {
-      reason: error?.message || String(error),
+    recordMessage.value = msg('popup.recording.startFailed', {
+      reason: thrownErrorParam(error),
     });
     recordMessageKind.value = 'warn';
   } finally {
@@ -1374,23 +1426,23 @@ async function stopRecording() {
     recording.value = false;
     if (res?.success) {
       if (res.v3Saved) {
-        recordMessage.value = t('popup.recording.saved');
+        recordMessage.value = msg('popup.recording.saved');
         recordMessageKind.value = 'ok';
       } else {
-        recordMessage.value = t('popup.recording.syncFailed', {
-          reason: res.v3Error || t('popup.common.unknownReason'),
+        recordMessage.value = msg('popup.recording.syncFailed', {
+          reason: res.v3Error ? rawMessage(res.v3Error) : msg('popup.common.unknownReason'),
         });
         recordMessageKind.value = 'warn';
       }
     } else {
-      recordMessage.value = t('popup.recording.stopFailed', {
-        reason: res?.error || t('popup.common.unknownReason'),
+      recordMessage.value = msg('popup.recording.stopFailed', {
+        reason: res?.error ? rawMessage(res.error) : msg('popup.common.unknownReason'),
       });
       recordMessageKind.value = 'warn';
     }
   } catch (error: any) {
-    recordMessage.value = t('popup.recording.stopFailed', {
-      reason: error?.message || String(error),
+    recordMessage.value = msg('popup.recording.stopFailed', {
+      reason: thrownErrorParam(error),
     });
     recordMessageKind.value = 'warn';
   } finally {
@@ -1401,7 +1453,7 @@ async function stopRecording() {
 function reportSidePanelOpenFailure(error: any): void {
   const message = error?.message || String(error);
   console.warn('打开侧边栏失败:', error);
-  sidePanelError.value = t('popup.sidePanel.openFailed', { reason: message });
+  sidePanelError.value = msg('popup.sidePanel.openFailed', { reason: rawMessage(message) });
   // The popup stays open on failure; drop the pending request so a later
   // sidepanel open does not jump to a tab the user never actually reached.
   void chrome.storage.local
@@ -1424,7 +1476,7 @@ function openSidepanel(
   // Persist the request atomically; the sequence key makes the sidepanel react
   // even when tab/view already hold the requested values (identical writes do
   // not emit storage.onChanged).
-  sidePanelError.value = '';
+  sidePanelError.value = null;
   const request: Record<string, unknown> = {
     [STORAGE_KEYS.SIDEPANEL_ACTIVE_TAB]: tab,
     [STORAGE_KEYS.SIDEPANEL_REQUEST_SEQ]: crypto.randomUUID(),
@@ -1495,8 +1547,8 @@ async function toggleWebEditor() {
     // can interact with it without closing the extension UI manually.
     closeExtensionUi();
   } catch (error: any) {
-    toolMessage.value = t('popup.tools.toggleFailed', {
-      reason: error?.message || String(error),
+    toolMessage.value = msg('popup.tools.toggleFailed', {
+      reason: thrownErrorParam(error),
     });
   }
 }
@@ -1505,7 +1557,7 @@ async function toggleElementMarker() {
   try {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     if (!tab?.id) {
-      toolMessage.value = t('popup.tools.noActiveTab');
+      toolMessage.value = msg('popup.tools.noActiveTab');
       return;
     }
     await chrome.runtime.sendMessage({
@@ -1516,8 +1568,8 @@ async function toggleElementMarker() {
     // is running on the page.
     closeExtensionUi();
   } catch (error: any) {
-    toolMessage.value = t('popup.tools.enableFailed', {
-      reason: error?.message || String(error),
+    toolMessage.value = msg('popup.tools.enableFailed', {
+      reason: thrownErrorParam(error),
     });
   }
 }
@@ -1635,6 +1687,7 @@ onUnmounted(() => {
   overflow: hidden;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   color: var(--ac-text, #211f1b);
+  container-type: inline-size;
 }
 
 .header {
@@ -1642,6 +1695,7 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   padding: 16px 20px 8px;
 }
 
@@ -1649,6 +1703,7 @@ onUnmounted(() => {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  flex-shrink: 0;
 }
 
 .theme-toggle {
@@ -1691,6 +1746,7 @@ onUnmounted(() => {
   align-items: center;
   gap: 8px;
   min-width: 0;
+  flex: 1 1 auto;
 }
 
 .brand-logo {
@@ -1705,6 +1761,7 @@ onUnmounted(() => {
   align-items: baseline;
   gap: 8px;
   min-width: 0;
+  flex: 1 1 auto;
 }
 
 .header-title {
@@ -1712,11 +1769,34 @@ onUnmounted(() => {
   font-size: 24px;
   font-weight: 700;
   color: var(--ac-text, #211f1b);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
 }
 
 .version {
   font-size: 12px;
   color: var(--ac-text-muted, #5d574d);
+  white-space: nowrap;
+  flex: none;
+}
+
+/* The popup canvas is always 400px wide; container queries keep the header
+   layout correct regardless of the viewport the page is opened in. The
+   version is already shown in the footer, so drop it here to give the English
+   brand + three controls room to breathe without clipping. */
+@container (max-width: 420px) {
+  .header {
+    padding: 16px 14px 8px;
+    gap: 6px;
+  }
+  .header-actions {
+    gap: 3px;
+  }
+  .version {
+    display: none;
+  }
 }
 
 .icon-button {
@@ -1982,6 +2062,18 @@ onUnmounted(() => {
 .btn.ghost:hover:not(:disabled) {
   background: var(--ac-hover-bg, #ece8df);
   color: var(--ac-text, #211f1b);
+}
+
+/* Keep the three recording actions on one row for both locales: tighter
+   inline padding plus grow-to-fill avoids a lone wrapped third button. Wrap
+   stays enabled as a safety net for unusually wide fonts. */
+.recording-actions {
+  gap: 6px;
+}
+.recording-actions .btn {
+  flex: 1 1 auto;
+  padding-inline: 8px;
+  white-space: nowrap;
 }
 
 .segmented {
@@ -2270,6 +2362,7 @@ onUnmounted(() => {
 .tools {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
   gap: 5px;
   margin-top: 0;
 }
@@ -2287,7 +2380,9 @@ onUnmounted(() => {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 54px;
+  /* Tall enough for a two-line English label so tile/card height stays
+     identical across locales. */
+  min-height: 58px;
   padding: 4px 1px;
   border: none;
   border-radius: var(--ac-radius-button, 8px);

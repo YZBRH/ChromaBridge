@@ -371,8 +371,10 @@ const ArrayField = defineComponent({
   margin-bottom: 6px;
 }
 .btn-mini {
+  flex-shrink: 0;
+  white-space: nowrap;
   font-size: 12px;
-  padding: 2px 6px;
+  padding: 2px 8px;
   border: 1px solid var(--rr-border);
   border-radius: var(--rr-radius-inner, 8px);
 }

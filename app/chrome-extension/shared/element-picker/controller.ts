@@ -267,25 +267,33 @@ const ELEMENT_PICKER_STYLES = /* css */ `
   .ep-actions {
     margin-top: 8px;
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
   }
 
   /* Footer */
   .ep-footer {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 10px;
+    min-width: 0;
   }
 
   .ep-footer-left {
+    min-width: 0;
     font-size: 11px;
     color: var(--ac-text-muted);
+    overflow-wrap: anywhere;
   }
 
   .ep-footer-right {
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
+    min-width: 0;
+    margin-left: auto;
   }
 `;
 
@@ -556,6 +564,7 @@ export function createElementPickerController(
       const textEl = document.createElement('div');
       textEl.className = 'ep-picked-text';
       textEl.textContent = `"${truncate(picked.text, 80)}"`;
+      textEl.title = picked.text;
       pickedEl.append(textEl);
     }
 
@@ -581,6 +590,7 @@ export function createElementPickerController(
     const selectorEl = document.createElement('div');
     const selectorCode = document.createElement('code');
     selectorCode.textContent = truncate(picked.selector || '', 100);
+    selectorCode.title = picked.selector || '';
     selectorEl.append(selectorCode);
     pickedEl.append(selectorEl);
 
@@ -602,6 +612,7 @@ export function createElementPickerController(
     const titleEl = document.createElement('div');
     titleEl.className = 'ep-item-title';
     titleEl.textContent = req.name;
+    titleEl.title = req.name;
 
     const badge = document.createElement('div');
     badge.className = 'ep-badge';

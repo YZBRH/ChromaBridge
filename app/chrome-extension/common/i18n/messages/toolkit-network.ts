@@ -349,6 +349,8 @@ export default defineMessages({
       '查询后会自动串行测活最多 {count} 个新代理。\n\n测活会通过 chrome.proxy 接管整个浏览器：所有标签页和扩展请求的流量都会依次经过这些来自 FOFA 的未知代理，它们可能记录、篡改或劫持数据（包括当前登录会话）。请避免在敏感操作期间执行。\n\n继续？',
     'toolkitNetwork.proxyPool.fofaQuerying': '正在查询 FOFA…',
     'toolkitNetwork.proxyPool.fofaQueryFailed': '查询失败',
+    'toolkitNetwork.proxyPool.fofaRateLimited':
+      'FOFA 请求过于频繁（免费账号有限流），请稍等几十秒再拉取；本次未推进分页游标，重试仍从同一页开始。',
     'toolkitNetwork.proxyPool.fofaAllExisting':
       '第 {start} 页起的 {returned} 条均已在池中；游标已推进到第 {next} 页，请再次点击继续拉取新代理。',
     'toolkitNetwork.proxyPool.fofaSaveFailedSuffix': '；保存失败：{error}',
@@ -420,6 +422,16 @@ export default defineMessages({
     'toolkitNetwork.proxy.exitIpResult': '出口 IP：{ip}（{elapsed}ms）{route}',
     'toolkitNetwork.proxy.exitIpUnknown': '未知',
     'toolkitNetwork.proxy.exitRouteNote': ' · {note}',
+    'toolkitNetwork.proxy.routeDisabled': '代理当前未启用，测到的是直连出口。',
+    'toolkitNetwork.proxy.routeLocalhost':
+      '测试地址是本地回环，代理规则始终直连它，测到的是直连出口。',
+    'toolkitNetwork.proxy.routeNoServer':
+      '代理已启用但没有可用的代理服务器或代理池，浏览器仍为直连，测到的是直连出口。',
+    'toolkitNetwork.proxy.routeNoRuleMatch':
+      '测试地址未命中任何分流规则（默认直连），测到的是直连出口；请把测试端点加进代理规则。',
+    'toolkitNetwork.proxy.routeDirectRule': '测试地址命中直连规则「{name}」，测到的是直连出口。',
+    'toolkitNetwork.proxy.routeBrokenRule':
+      '测试地址命中的规则「{name}」代理目标不可用，请求会被阻断。',
     'toolkitNetwork.proxy.testFailureResult': '失败：{reason}{route}',
     'toolkitNetwork.proxy.addServerFirst': '请先添加至少一个代理服务器。',
     'toolkitNetwork.proxy.serverHostError': '代理服务器「{name}」{error}',
@@ -730,7 +742,7 @@ export default defineMessages({
     'toolkitNetwork.intercept.batchDropConfirm': '丢弃队列中的 {count} 条请求？',
     'toolkitNetwork.intercept.batchDropPartial': '已丢弃 {dropped} 条，{failed} 条已失效。',
     'toolkitNetwork.intercept.batchDropAll': '已丢弃 {count} 条暂停请求。',
-    'toolkitNetwork.intercept.hexPreviewTruncated': '\\n…（仅显示前 4 KB）',
+    'toolkitNetwork.intercept.hexPreviewTruncated': '\n…（仅显示前 4 KB）',
     'toolkitNetwork.intercept.stoppedStale': '上次拦截状态已失效（扩展后台重启），请重新启动拦截。',
     'toolkitNetwork.intercept.startedNotice':
       '拦截已启动：目标页面会出现调试提示，暂停的请求会显示在左侧列表中。',
@@ -776,8 +788,78 @@ export default defineMessages({
     'toolkitNetwork.tech.saveSettings': '保存设置',
     'toolkitNetwork.tech.settingsSaved': '技术栈设置已保存',
     'toolkitNetwork.tech.cannotStartScan': '无法启动扫描',
+    'toolkitNetwork.tech.paused': '工具集已暂停',
+    'toolkitNetwork.tech.disabled': '技术识别已关闭',
+    'toolkitNetwork.tech.disabledOrExcluded': '技术识别已关闭或站点已排除',
+    'toolkitNetwork.tech.onlyHttpPage': '仅支持 http/https 页面',
+    'toolkitNetwork.tech.siteExcluded': '该站点已被排除',
     'toolkitNetwork.tech.tryAgainLater': '暂时没有识别结果，可稍后重试。',
     'toolkitNetwork.tech.uncategorized': '未分类',
+    'toolkitNetwork.dataLabel.defaultProfile': '默认配置',
+    'toolkitNetwork.dataLabel.localProxy': '本地代理',
+    'toolkitNetwork.dataLabel.newUaGroup': '新分组',
+    'toolkitNetwork.dataLabel.newRule': '新规则',
+    'toolkitNetwork.dataLabel.proxyChain': '代理链',
+    'toolkitNetwork.dataLabel.newProxyPool': '新代理池',
+    'toolkitNetwork.dataLabel.directList': '直连列表',
+    'toolkitNetwork.dataLabel.proxyList': '代理列表',
+    'toolkitNetwork.dataLabel.legacyDirectList': '旧版直连列表',
+    'toolkitNetwork.dataLabel.legacySiteRule': '旧版按站点规则 {index}',
+    'toolkitNetwork.dataLabel.newEnvironment': '新环境',
+    'toolkitNetwork.errors.parseRequestLine': '无法解析请求行，应为 METHOD URL HTTP/1.1',
+    'toolkitNetwork.errors.parseRequestHeaders':
+      '请求头与包体之间缺少空行：请在不属于 “名称: 值” 的行之前插入一个空行，或检查该行格式。',
+    'toolkitNetwork.errors.parseRequestMissingHost':
+      '请求行只有路径，缺少 Host 请求头，无法拼接完整 URL',
+    'toolkitNetwork.errors.parseRequestUrl': '请求行中的 URL 必须是完整地址或以 / 开头的路径',
+    'toolkitNetwork.errors.parseResponseLine': '无法解析状态行，应为 HTTP/1.1 200 OK',
+    'toolkitNetwork.errors.parseResponseStatus': '响应状态码需为 100–599 的整数',
+    'toolkitNetwork.errors.parseResponseHeaders': '响应头与包体之间缺少空行，或响应头格式不正确',
+    'toolkitNetwork.errors.requestNotQueued': '请求已不在队列中（可能已超时或拦截已停止）',
+    'toolkitNetwork.errors.unknownInterceptAction': '未知的拦截动作：{action}',
+    'toolkitNetwork.errors.onlyHttpPage': '只支持 http/https 页面',
+    'toolkitNetwork.errors.invalidProxyAddress': '代理地址无效',
+    'toolkitNetwork.errors.socksRelayTest':
+      '认证 SOCKS 经转发器中继生效，Chrome 无法直接测活；保留原测活状态。',
+    'toolkitNetwork.errors.proxyApiUnavailable': '代理 API 不可用',
+    'toolkitNetwork.errors.proxyUncontrollable': '代理设置不可控',
+    'toolkitNetwork.errors.fofaQueryFailed': 'FOFA 查询失败',
+    'toolkitNetwork.errors.hostResolveFailed': '无法解析主机名',
+    'toolkitNetwork.errors.envLimitReached': '环境数量超过上限（最多 {max} 个）。',
+    'toolkitNetwork.errors.envVarLimitExceeded': '环境「{name}」的变量超过上限（最多 {max} 个）。',
+    'toolkitNetwork.errors.envTotalTooLarge': '环境变量总大小超过上限（{kb} KB）。',
+    'toolkitNetwork.errors.envSaveFailed': '环境变量保存失败，可能超出扩展存储配额：{detail}',
+    'toolkitNetwork.errors.dnrReadFailed': '读取动态规则失败：{detail}',
+    'toolkitNetwork.errors.dnrClearFailed': '清理规则失败：{detail}',
+    'toolkitNetwork.errors.dnrHeaderRejected': '请求头 {headers} 被拒绝：{detail}',
+    'toolkitNetwork.errors.dnrRedirectRejected': '重定向 {pattern} 被拒绝：{detail}',
+    'toolkitNetwork.errors.dnrRuleRejected': '规则 {id} 被拒绝：{detail}',
+    'toolkitNetwork.errors.proxySettingsControlled':
+      '代理设置由其他扩展或系统策略控制，当前切换可能不生效。',
+    'toolkitNetwork.errors.proxySettingsControlledEnabled':
+      '代理设置已启用但由其他扩展或系统策略控制，当前切换可能不生效。',
+    'toolkitNetwork.errors.proxyPoolSocksRelayNote':
+      '当前代理池成员使用 SOCKS 用户名/密码；正在通过转发器中继，未连接转发器时已熔断。',
+    'toolkitNetwork.errors.proxySocksRelayNote':
+      '当前默认服务器使用 SOCKS 用户名/密码；Chrome 不支持 SOCKS 认证，正在通过转发器中继，未连接转发器时已熔断。',
+    'toolkitNetwork.errors.egressBlockedNote':
+      '规则「{names}」{more}的代理目标不可用，这些请求已被阻断（直连熔断），不会泄露真实 IP。',
+    'toolkitNetwork.errors.chainPairingRequired':
+      '链式代理需要先完成转发器配对；未配对时引用它的规则会熔断阻断，不会退回直连。',
+    'toolkitNetwork.errors.chainNodesUnavailable':
+      '代理链「{names}」的节点不可用或存在循环引用，已熔断。',
+    'toolkitNetwork.errors.chainRelayStartFailedWithBroken':
+      '链式代理中继启动失败：{detail} 代理链「{names}」的节点不可用或存在循环引用，已熔断。',
+    'toolkitNetwork.errors.chainRelayStartFailed': '链式代理中继启动失败：{detail}',
+    'toolkitNetwork.errors.chainRelayIdentityFailed':
+      '无法验证转发器身份（/ping 证明校验失败），已阻止发送配对令牌，链式代理暂不可用。',
+    'toolkitNetwork.errors.chainRelayConnectFailed':
+      '无法连接转发器，链式代理暂不可用（{detail}）。',
+    'toolkitNetwork.errors.sessionWriteFailed': '会话存储写入失败',
+    'toolkitNetwork.errors.sessionWriteFailedDetail': '会话存储写入失败：{detail}',
+    'toolkitNetwork.errors.sessionReadFailedDetail': '会话存储读取失败：{detail}',
+    'toolkitNetwork.errors.invalidTab': '无效的标签页',
+    'toolkitNetwork.errors.unknownToolkitMessage': '未知的 Web 工具集消息：{type}',
     'toolkitNetwork.tech.confidence': '置信度 {percent}%',
     'toolkitNetwork.tech.showDescription': '查看官方简介（英文原文）',
     'toolkitNetwork.tech.openWebsite': '打开官网 ↗',
@@ -1148,6 +1230,8 @@ export default defineMessages({
       'After fetching, up to {count} new proxies will be tested sequentially.\n\nLiveness testing takes over the whole browser via chrome.proxy: all tab and extension traffic passes through these unknown proxies from FOFA in turn, and they may log, tamper with, or hijack data (including active login sessions). Avoid running this during sensitive activity.\n\nContinue?',
     'toolkitNetwork.proxyPool.fofaQuerying': 'Querying FOFA…',
     'toolkitNetwork.proxyPool.fofaQueryFailed': 'Query failed',
+    'toolkitNetwork.proxyPool.fofaRateLimited':
+      'FOFA requests are too frequent (free accounts are rate-limited); wait a few tens of seconds and try again. The pagination cursor was not advanced, so a retry starts from the same page.',
     'toolkitNetwork.proxyPool.fofaAllExisting':
       'All {returned} results from page {start} are already in the pool; the cursor advanced to page {next}. Click again to fetch new proxies.',
     'toolkitNetwork.proxyPool.fofaSaveFailedSuffix': '; saving failed: {error}',
@@ -1220,6 +1304,17 @@ export default defineMessages({
     'toolkitNetwork.proxy.exitIpResult': 'Exit IP: {ip} ({elapsed}ms){route}',
     'toolkitNetwork.proxy.exitIpUnknown': 'Unknown',
     'toolkitNetwork.proxy.exitRouteNote': ' · {note}',
+    'toolkitNetwork.proxy.routeDisabled': 'Proxy is disabled; the test used the direct connection.',
+    'toolkitNetwork.proxy.routeLocalhost':
+      'The test address is loopback; proxy rules always connect directly to it, so the test used the direct connection.',
+    'toolkitNetwork.proxy.routeNoServer':
+      'Proxy is enabled but no proxy server or pool is available; the browser still connects directly, so the test used the direct connection.',
+    'toolkitNetwork.proxy.routeNoRuleMatch':
+      'The test address does not match any routing rule (direct by default), so the test used the direct connection; add the test endpoint to a proxy rule.',
+    'toolkitNetwork.proxy.routeDirectRule':
+      'The test address matched direct rule "{name}"; the test used the direct connection.',
+    'toolkitNetwork.proxy.routeBrokenRule':
+      'The rule "{name}" matched by the test address has an unavailable proxy target; requests will be blocked.',
     'toolkitNetwork.proxy.testFailureResult': 'Failed: {reason}{route}',
     'toolkitNetwork.proxy.addServerFirst': 'Add at least one proxy server first.',
     'toolkitNetwork.proxy.serverHostError': 'Proxy server "{name}": {error}',
@@ -1543,7 +1638,7 @@ export default defineMessages({
     'toolkitNetwork.intercept.batchDropConfirm': 'Drop {count} queued requests?',
     'toolkitNetwork.intercept.batchDropPartial': 'Dropped {dropped}; {failed} had expired.',
     'toolkitNetwork.intercept.batchDropAll': 'Dropped {count} paused requests.',
-    'toolkitNetwork.intercept.hexPreviewTruncated': '\\n… (showing first 4 KB only)',
+    'toolkitNetwork.intercept.hexPreviewTruncated': '\n… (showing first 4 KB only)',
     'toolkitNetwork.intercept.stoppedStale':
       'The previous interception state expired (extension background restarted); start interception again.',
     'toolkitNetwork.intercept.startedNotice':
@@ -1596,8 +1691,88 @@ export default defineMessages({
     'toolkitNetwork.tech.saveSettings': 'Save settings',
     'toolkitNetwork.tech.settingsSaved': 'Tech stack settings saved',
     'toolkitNetwork.tech.cannotStartScan': 'Could not start scan',
+    'toolkitNetwork.tech.paused': 'Toolkit is paused',
+    'toolkitNetwork.tech.disabled': 'Tech detection is disabled',
+    'toolkitNetwork.tech.disabledOrExcluded': 'Tech detection is disabled or the site is excluded',
+    'toolkitNetwork.tech.onlyHttpPage': 'Only http/https pages are supported',
+    'toolkitNetwork.tech.siteExcluded': 'This site is excluded',
     'toolkitNetwork.tech.tryAgainLater': 'No results yet; try again later.',
     'toolkitNetwork.tech.uncategorized': 'Uncategorized',
+    'toolkitNetwork.dataLabel.defaultProfile': 'Default profile',
+    'toolkitNetwork.dataLabel.localProxy': 'Local proxy',
+    'toolkitNetwork.dataLabel.newUaGroup': 'New group',
+    'toolkitNetwork.dataLabel.newRule': 'New rule',
+    'toolkitNetwork.dataLabel.proxyChain': 'Proxy chain',
+    'toolkitNetwork.dataLabel.newProxyPool': 'New proxy pool',
+    'toolkitNetwork.dataLabel.directList': 'Direct list',
+    'toolkitNetwork.dataLabel.proxyList': 'Proxy list',
+    'toolkitNetwork.dataLabel.legacyDirectList': 'Legacy direct list',
+    'toolkitNetwork.dataLabel.legacySiteRule': 'Legacy per-site rule {index}',
+    'toolkitNetwork.dataLabel.newEnvironment': 'New environment',
+    'toolkitNetwork.errors.parseRequestLine':
+      'Cannot parse the request line; expected METHOD URL HTTP/1.1',
+    'toolkitNetwork.errors.parseRequestHeaders':
+      'Missing blank line between request headers and body: insert a blank line before lines that are not "Name: Value", or check the line format.',
+    'toolkitNetwork.errors.parseRequestMissingHost':
+      'The request line has only a path and no Host header; cannot build a full URL',
+    'toolkitNetwork.errors.parseRequestUrl':
+      'The URL in the request line must be absolute or a path starting with /',
+    'toolkitNetwork.errors.parseResponseLine':
+      'Cannot parse the status line; expected HTTP/1.1 200 OK',
+    'toolkitNetwork.errors.parseResponseStatus':
+      'The status code must be an integer between 100 and 599',
+    'toolkitNetwork.errors.parseResponseHeaders':
+      'Missing blank line between response headers and body, or a response header is malformed',
+    'toolkitNetwork.errors.requestNotQueued':
+      'The request is no longer queued (it may have expired or interception stopped)',
+    'toolkitNetwork.errors.unknownInterceptAction': 'Unknown intercept action: {action}',
+    'toolkitNetwork.errors.onlyHttpPage': 'Only http/https pages are supported',
+    'toolkitNetwork.errors.invalidProxyAddress': 'Invalid proxy address',
+    'toolkitNetwork.errors.socksRelayTest':
+      'Authenticated SOCKS works through the relay; Chrome cannot test it directly, so the previous test state is kept.',
+    'toolkitNetwork.errors.proxyApiUnavailable': 'Proxy API unavailable',
+    'toolkitNetwork.errors.proxyUncontrollable': 'Proxy settings cannot be controlled',
+    'toolkitNetwork.errors.fofaQueryFailed': 'FOFA query failed',
+    'toolkitNetwork.errors.hostResolveFailed': 'Could not resolve hostname',
+    'toolkitNetwork.errors.envLimitReached': 'Too many environments (max {max}).',
+    'toolkitNetwork.errors.envVarLimitExceeded':
+      'Environment "{name}" has too many variables (max {max}).',
+    'toolkitNetwork.errors.envTotalTooLarge':
+      'Environment variables exceed the total size limit ({kb} KB).',
+    'toolkitNetwork.errors.envSaveFailed':
+      'Failed to save environment variables; storage quota may be exceeded: {detail}',
+    'toolkitNetwork.errors.dnrReadFailed': 'Failed to read dynamic rules: {detail}',
+    'toolkitNetwork.errors.dnrClearFailed': 'Failed to clear rules: {detail}',
+    'toolkitNetwork.errors.dnrHeaderRejected': 'Request header {headers} rejected: {detail}',
+    'toolkitNetwork.errors.dnrRedirectRejected': 'Redirect {pattern} rejected: {detail}',
+    'toolkitNetwork.errors.dnrRuleRejected': 'Rule {id} rejected: {detail}',
+    'toolkitNetwork.errors.proxySettingsControlled':
+      'Proxy settings are controlled by another extension or system policy; changes may not take effect.',
+    'toolkitNetwork.errors.proxySettingsControlledEnabled':
+      'Proxy is enabled, but its settings are controlled by another extension or system policy; changes may not take effect.',
+    'toolkitNetwork.errors.proxyPoolSocksRelayNote':
+      'The active pool member uses SOCKS with username/password; traffic is relayed through the forwarder and fails closed while it is disconnected.',
+    'toolkitNetwork.errors.proxySocksRelayNote':
+      'The active default server uses SOCKS with username/password; Chrome does not support SOCKS auth, so traffic is relayed through the forwarder and fails closed while it is disconnected.',
+    'toolkitNetwork.errors.egressBlockedNote':
+      'Proxy targets for rule(s) "{names}"{more} are unavailable; these requests are blocked (fail-closed) so your real IP is not exposed.',
+    'toolkitNetwork.errors.chainPairingRequired':
+      'Proxy chains require forwarder pairing first; until paired, rules referencing them fail closed and do not fall back to direct.',
+    'toolkitNetwork.errors.chainNodesUnavailable':
+      'Proxy chain(s) "{names}" have unavailable nodes or circular references and were failed closed.',
+    'toolkitNetwork.errors.chainRelayStartFailedWithBroken':
+      'Failed to start the proxy chain relay: {detail} Proxy chain(s) "{names}" have unavailable nodes or circular references and were failed closed.',
+    'toolkitNetwork.errors.chainRelayStartFailed':
+      'Failed to start the proxy chain relay: {detail}',
+    'toolkitNetwork.errors.chainRelayIdentityFailed':
+      'Could not verify the forwarder identity (/ping proof check failed); the pairing token was not sent and proxy chains are unavailable.',
+    'toolkitNetwork.errors.chainRelayConnectFailed':
+      'Could not connect to the forwarder; proxy chains are unavailable ({detail}).',
+    'toolkitNetwork.errors.sessionWriteFailed': 'Failed to write session storage',
+    'toolkitNetwork.errors.sessionWriteFailedDetail': 'Failed to write session storage: {detail}',
+    'toolkitNetwork.errors.sessionReadFailedDetail': 'Failed to read session storage: {detail}',
+    'toolkitNetwork.errors.invalidTab': 'Invalid tab',
+    'toolkitNetwork.errors.unknownToolkitMessage': 'Unknown toolkit message: {type}',
     'toolkitNetwork.tech.confidence': 'Confidence {percent}%',
     'toolkitNetwork.tech.showDescription': 'View official description (English original)',
     'toolkitNetwork.tech.openWebsite': 'Open website ↗',

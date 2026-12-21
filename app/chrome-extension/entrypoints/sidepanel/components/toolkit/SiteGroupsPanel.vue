@@ -8,9 +8,14 @@ import {
   type WebToolkitSettings,
 } from 'chromabridge-shared';
 import { useUiLocale } from '@/entrypoints/shared/composables';
+import { localizeToolkitDataLabel } from './toolkit-messages';
 import './toolkit-ui.css';
 
 const { t } = useUiLocale();
+
+function label(name: string | undefined): string {
+  return localizeToolkitDataLabel(name || '', t);
+}
 const props = defineProps<{ settings: WebToolkitSettings }>();
 
 const host = ref('');
@@ -100,7 +105,7 @@ function removeGroup(group: UaGroup): void {
   if (
     !confirm(
       t('toolkitNetwork.siteGroups.removeConfirm', {
-        name: group.name || t('toolkitNetwork.common.unnamedGroup'),
+        name: label(group.name) || t('toolkitNetwork.common.unnamedGroup'),
         note: referenceNote,
       }),
     )
@@ -186,12 +191,14 @@ onUnmounted(() => {
             <input
               v-model="group.enabled"
               type="checkbox"
-              :aria-label="t('toolkitNetwork.siteGroups.toggleGroupAria', { name: group.name })"
+              :aria-label="
+                t('toolkitNetwork.siteGroups.toggleGroupAria', { name: label(group.name) })
+              "
             />
           </label>
           <div class="group-summary">
-            <span class="group-name" :title="group.name">{{
-              group.name || t('toolkitNetwork.common.unnamedGroup')
+            <span class="group-name" :title="label(group.name)">{{
+              label(group.name) || t('toolkitNetwork.common.unnamedGroup')
             }}</span>
             <span class="group-preview" :title="group.targets.join('\n')">
               {{ groupPreview(group) }}
@@ -218,10 +225,11 @@ onUnmounted(() => {
           <div class="tk-field">
             <label>{{ t('toolkitNetwork.siteGroups.nameLabel') }}</label>
             <input
-              v-model.trim="group.name"
+              :value="label(group.name)"
               maxlength="80"
               :placeholder="t('toolkitNetwork.siteGroups.nameLabel')"
               :aria-label="t('toolkitNetwork.siteGroups.nameLabel')"
+              @change="group.name = ($event.target as HTMLInputElement).value.trim().slice(0, 80)"
             />
           </div>
           <div class="tk-field">
@@ -284,6 +292,12 @@ onUnmounted(() => {
   gap: 6px;
   flex-wrap: wrap;
   justify-content: flex-end;
+  margin-left: auto;
+  min-width: 0;
+  max-width: 100%;
+}
+.group-actions .tk-btn {
+  flex: none;
 }
 .ua-switches {
   display: flex;

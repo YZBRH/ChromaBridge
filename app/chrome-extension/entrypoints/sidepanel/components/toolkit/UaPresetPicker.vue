@@ -12,6 +12,7 @@ import {
 } from '@/common/toolkit/ua-groups';
 import { handleRovingKeydown } from '@/common/toolkit/roving';
 import { useUiLocale } from '@/entrypoints/shared/composables';
+import { useLiveText } from './toolkit-messages';
 import './toolkit-ui.css';
 
 const { t } = useUiLocale();
@@ -39,7 +40,10 @@ const emit = defineEmits<{
 
 const presets = ref<UaPreset[]>([]);
 const loading = ref(false);
-const loadError = ref('');
+const loadError = useLiveText();
+function loadErrorText(): string {
+  return loadError.value;
+}
 const query = ref('');
 const family = ref<UaFamilyKey | 'all'>('all');
 const platform = ref<UaPlatformKey | 'all'>('all');
@@ -63,16 +67,23 @@ const truncated = computed(() => filtered.value.length > visible.value.length);
 
 async function loadPresets(): Promise<void> {
   loading.value = true;
-  loadError.value = '';
+  loadError.clear();
   try {
     const response = await fetch(chrome.runtime.getURL('toolkit/ua/catalog.json'));
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const list = (await response.json()) as UaPreset[];
-    if (!Array.isArray(list)) throw new Error(t('toolkitNetwork.uaPicker.invalidCatalog'));
+    if (!Array.isArray(list)) {
+      loadError.set('toolkitNetwork.uaPicker.invalidCatalog');
+      throw new Error('invalid-catalog');
+    }
     presets.value = list;
   } catch (error: any) {
     presets.value = [];
-    loadError.value = String(error?.message || error || t('toolkitNetwork.uaPicker.loadFailed'));
+    if (!loadError.value) {
+      const detail = error?.message || error;
+      if (detail) loadError.setRaw(detail);
+      else loadError.set('toolkitNetwork.uaPicker.loadFailed');
+    }
   } finally {
     loading.value = false;
   }
@@ -246,7 +257,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
           </div>
           <div v-else-if="loadError" class="ua-load-error" role="alert">
             <p class="tk-warn">
-              {{ t('toolkitNetwork.uaPicker.loadError', { error: loadError }) }}
+              {{ t('toolkitNetwork.uaPicker.loadError', { error: loadErrorText() }) }}
             </p>
             <button class="tk-btn small" type="button" @click="loadPresets">
               {{ t('toolkitNetwork.common.retry') }}
@@ -343,11 +354,17 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
 }
 .ua-picker-row {
   display: flex;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 8px 10px;
   align-items: center;
 }
 .ua-picker-row select {
-  flex: 1;
+  flex: 1 1 140px;
+  min-width: 0;
+}
+.ua-picker-row .tk-switch {
+  flex: none;
+  white-space: nowrap;
 }
 .ua-picker-list {
   flex: 1;

@@ -49,7 +49,7 @@
     </header>
 
     <main class="content">
-      <p v-if="status.note" class="banner">{{ status.note }}</p>
+      <p v-if="statusNote" class="banner">{{ statusNote }}</p>
 
       <div v-if="pasteOpen" class="paste-panel">
         <textarea
@@ -81,13 +81,13 @@
         <ul class="preview-list">
           <li v-for="(item, index) in importPreview" :key="index" class="preview-item">
             <div class="preview-title">
-              <span class="preview-name">{{
-                item.parsed.meta.name || t('sidepanel.userscripts.unnamedScript')
-              }}</span>
+              <span class="preview-name">{{ displayParsedName(item.parsed.meta.name) }}</span>
               <span v-if="item.parsed.meta.version" class="chip version">
                 {{ versionLabel(item.parsed.meta.version) }}
               </span>
-              <span class="preview-file">{{ item.fileName }}</span>
+              <span class="preview-file">{{
+                item.fileNameKey ? t(item.fileNameKey) : item.fileName
+              }}</span>
             </div>
             <div class="preview-rows">
               <span class="preview-key">@match</span>
@@ -115,7 +115,11 @@
                 :key="wIndex"
                 class="preview-warning"
               >
-                {{ t('sidepanel.userscripts.warningLine', { warning }) }}
+                {{
+                  t('sidepanel.userscripts.warningLine', {
+                    warning: localizeParserWarning(warning, t, 'sidepanel.userscripts'),
+                  })
+                }}
               </div>
             </div>
           </li>
@@ -134,10 +138,8 @@
         </div>
       </section>
 
-      <div v-if="loadError" class="load-error" role="alert">
-        <span class="load-error-text">{{
-          t('sidepanel.userscripts.loadFailed', { error: loadError })
-        }}</span>
+      <div v-if="loadErrorText" class="load-error" role="alert">
+        <span class="load-error-text">{{ loadErrorText }}</span>
         <button class="btn small" @click="load">{{ t('sidepanel.userscripts.retry') }}</button>
       </div>
       <div v-else-if="loading && !scripts.length" class="empty" role="status" aria-live="polite">
@@ -161,7 +163,9 @@
                 :title="t('sidepanel.userscripts.dragTitle')"
                 role="button"
                 tabindex="0"
-                :aria-label="t('sidepanel.userscripts.dragAria', { name: script.name })"
+                :aria-label="
+                  t('sidepanel.userscripts.dragAria', { name: displayScriptName(script) })
+                "
                 @keydown.up.prevent="moveScript(index, -1)"
                 @keydown.down.prevent="moveScript(index, 1)"
                 >⠿</span
@@ -172,13 +176,22 @@
             <div class="meta">
               <div class="name-line">
                 <img
-                  v-if="script.icon"
+                  v-if="scriptIconSrc(script)"
                   class="script-icon"
-                  :src="script.icon"
+                  :src="scriptIconSrc(script)"
                   alt=""
                   referrerpolicy="no-referrer"
+                  @error="markScriptIconFailed(script)"
                 />
-                <span class="name" :title="script.name">{{ script.name }}</span>
+                <span
+                  v-else-if="script.icon"
+                  class="script-icon script-icon-fallback"
+                  aria-hidden="true"
+                  >{{ scriptIconInitial(script) }}</span
+                >
+                <span class="name" :title="displayScriptTitle(script)">{{
+                  displayScriptName(script)
+                }}</span>
                 <span class="chips">
                   <span v-if="script.version" class="chip version">{{
                     versionLabel(script.version)
@@ -223,8 +236,12 @@
                 :checked="script.enabled"
                 :aria-label="
                   script.enabled
-                    ? t('sidepanel.userscripts.disableScriptAria', { name: script.name })
-                    : t('sidepanel.userscripts.enableScriptAria', { name: script.name })
+                    ? t('sidepanel.userscripts.disableScriptAria', {
+                        name: displayScriptName(script),
+                      })
+                    : t('sidepanel.userscripts.enableScriptAria', {
+                        name: displayScriptName(script),
+                      })
                 "
                 @change="toggleEnabled(script)"
               />
@@ -250,14 +267,18 @@
               <div class="row-actions">
                 <button
                   class="btn small"
-                  :aria-label="t('sidepanel.userscripts.runScriptAria', { name: script.name })"
+                  :aria-label="
+                    t('sidepanel.userscripts.runScriptAria', { name: displayScriptName(script) })
+                  "
                   @click="run(script)"
                 >
                   {{ t('sidepanel.userscripts.run') }}
                 </button>
                 <button
                   class="btn small ghost"
-                  :aria-label="t('sidepanel.userscripts.exportScriptAria', { name: script.name })"
+                  :aria-label="
+                    t('sidepanel.userscripts.exportScriptAria', { name: displayScriptName(script) })
+                  "
                   @click="exportScript(script)"
                 >
                   {{ t('sidepanel.userscripts.export') }}
@@ -265,7 +286,9 @@
                 <button
                   v-if="!script.builtin"
                   class="btn small ghost"
-                  :aria-label="t('sidepanel.userscripts.editScriptAria', { name: script.name })"
+                  :aria-label="
+                    t('sidepanel.userscripts.editScriptAria', { name: displayScriptName(script) })
+                  "
                   @click="edit(script)"
                 >
                   {{ t('sidepanel.userscripts.edit') }}
@@ -273,7 +296,9 @@
                 <button
                   v-if="!script.builtin"
                   class="btn small danger"
-                  :aria-label="t('sidepanel.userscripts.deleteScriptAria', { name: script.name })"
+                  :aria-label="
+                    t('sidepanel.userscripts.deleteScriptAria', { name: displayScriptName(script) })
+                  "
                   @click="remove(script)"
                 >
                   {{ t('sidepanel.userscripts.delete') }}
@@ -413,21 +438,29 @@
     </main>
 
     <Transition name="fade">
-      <div v-if="message" class="toast" :class="messageKind" role="status" aria-live="polite">
-        {{ message }}
+      <div v-if="toastMessage" class="toast" :class="messageKind" role="status" aria-live="polite">
+        {{ toastText }}
       </div>
     </Transition>
   </div>
 </template>
 
 <script lang="ts" setup>
-import { computed, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
 import { parseUserScriptFile } from 'chromabridge-shared';
 import type { ParsedUserScriptFile, UserScript, UserScriptRunAt } from 'chromabridge-shared';
 import { STORAGE_KEYS } from '@/common/constants';
+import {
+  msg,
+  rawMessage,
+  resolveLocalizedMessage,
+  type LocalizedMessage,
+  type LocalizedParam,
+} from '@/common/i18n/localized-message';
+import { localizeParserWarning } from '@/common/i18n/parser-warnings';
 import { useUiLocale } from '@/entrypoints/shared/composables';
 
-const { t } = useUiLocale();
+const { t, locale } = useUiLocale();
 
 interface GmMenuCommand {
   id: string;
@@ -437,6 +470,7 @@ interface GmMenuCommand {
 
 interface ImportPreviewItem {
   fileName: string;
+  fileNameKey?: string;
   text: string;
   parsed: ParsedUserScriptFile;
 }
@@ -444,6 +478,152 @@ interface ImportPreviewItem {
 const scripts = ref<UserScript[]>([]);
 const gmMenus = ref<Record<string, GmMenuCommand[]>>({});
 const status = reactive({ backend: 'debugger' as 'userScripts' | 'debugger', note: '', count: 0 });
+
+/** Background notes are stored as zh-CN strings; map known ones to i18n keys. */
+const STATUS_NOTE_KEYS: Readonly<Record<string, string>> = {
+  '原生用户脚本接口不可用，已使用调试器兼容模式运行。':
+    'sidepanel.userscripts.statusNoteUnavailable',
+  '当前浏览器未开启原生用户脚本接口，脚本会以兼容模式运行（页面顶部可能出现调试提示）；子 frame 脚本需开启原生模式。':
+    'sidepanel.userscripts.statusNoteNoApi',
+  '当前浏览器不支持 chrome.userScripts.execute，已使用调试器兼容模式运行（页面顶部可能出现调试提示）。':
+    'sidepanel.userscripts.statusNoteNoExecute',
+  '原生用户脚本接口未启用（可能未在扩展详情页勾选“允许用户脚本”），已切换到兼容模式；子 frame 脚本需原生模式。':
+    'sidepanel.userscripts.statusNoteDisabled',
+  '注册自动用户脚本失败，已回退到调试器注入。': 'sidepanel.userscripts.statusNoteRegisterFailed',
+  'chrome.userScripts 执行失败，已回退到调试器注入。':
+    'sidepanel.userscripts.statusNoteExecuteFailed',
+};
+
+const statusNote = computed(() => {
+  const note = status.note;
+  if (!note) return '';
+  const key = STATUS_NOTE_KEYS[note];
+  return key ? t(key) : note;
+});
+
+/** Built-in script metadata is authored in zh-CN; localize it for display only. */
+const BUILTIN_SCRIPT_DISPLAY_KEYS: Readonly<Record<string, { name: string; description: string }>> =
+  {
+    'builtin-csdn-clean': {
+      name: 'sidepanel.userscripts.builtinCsdnName',
+      description: 'sidepanel.userscripts.builtinCsdnDescription',
+    },
+    'builtin-copy-unlock': {
+      name: 'sidepanel.userscripts.builtinCopyUnlockName',
+      description: 'sidepanel.userscripts.builtinCopyUnlockDescription',
+    },
+  };
+
+const BUILTIN_SCRIPT_DISPLAY_KEYS_BY_NAME: Readonly<
+  Record<string, { name: string; description: string }>
+> = {
+  'CSDN 去广告与免登录': BUILTIN_SCRIPT_DISPLAY_KEYS['builtin-csdn-clean'],
+  网页复制限制解除: BUILTIN_SCRIPT_DISPLAY_KEYS['builtin-copy-unlock'],
+};
+
+function builtinDisplayKeys(script: UserScript): { name: string; description: string } | undefined {
+  if (!script.builtin) return undefined;
+  return BUILTIN_SCRIPT_DISPLAY_KEYS[script.id] ?? BUILTIN_SCRIPT_DISPLAY_KEYS_BY_NAME[script.name];
+}
+
+const UNNAMED_PLACEHOLDER = '(未命名脚本)';
+
+function displayParsedName(name: string | undefined): string {
+  if (!name || name === UNNAMED_PLACEHOLDER) return t('sidepanel.userscripts.unnamedScript');
+  return name;
+}
+
+function displayScriptName(script: UserScript): string {
+  const keys = builtinDisplayKeys(script);
+  if (keys) return t(keys.name);
+  if (script.name === UNNAMED_PLACEHOLDER) return t('sidepanel.userscripts.unnamedScript');
+  return script.name;
+}
+
+function displayScriptDescription(script: UserScript): string {
+  const keys = builtinDisplayKeys(script);
+  return keys ? t(keys.description) : script.description || '';
+}
+
+const failedScriptIcons = ref<Record<string, string>>({});
+
+/** Avoid broken images for icons blocked by CSP or that fail to load. */
+function scriptIconSrc(script: UserScript): string {
+  const icon = script.icon ?? '';
+  if (!icon || failedScriptIcons.value[script.id] === icon) return '';
+  return /^(https:|data:|blob:)/i.test(icon) ? icon : '';
+}
+
+function markScriptIconFailed(script: UserScript) {
+  failedScriptIcons.value = { ...failedScriptIcons.value, [script.id]: script.icon ?? '' };
+}
+
+function scriptIconInitial(script: UserScript): string {
+  const name = displayScriptName(script).trim();
+  if (!name || /^[（(]/.test(name)) return 'JS';
+  const letter = Array.from(name).find((character) => /[\p{L}\p{N}]/u.test(character));
+  return letter ? letter.toLocaleUpperCase() : 'JS';
+}
+
+function displayScriptTitle(script: UserScript): string {
+  if (!script.builtin) return displayScriptName(script);
+  return displayScriptDescription(script) || displayScriptName(script);
+}
+
+/** Keep script names semantic in cached messages so they translate live. */
+function scriptNameParam(script: UserScript): LocalizedParam {
+  const keys = builtinDisplayKeys(script);
+  if (keys) return msg(keys.name);
+  if (script.name === UNNAMED_PLACEHOLDER) return msg('sidepanel.userscripts.unnamedScript');
+  return script.name;
+}
+
+/** Background manager errors are zh-CN strings; map known ones at display time. */
+const BACKEND_ERROR_KEYS: Readonly<Record<string, string>> = {
+  脚本不存在: 'sidepanel.userscripts.backendErrorNotFound',
+  脚本已停用: 'sidepanel.userscripts.backendErrorDisabled',
+  '脚本已停用，请先启用后再运行': 'sidepanel.userscripts.backendErrorDisabledRun',
+  没有可用的活动标签页: 'sidepanel.userscripts.backendErrorNoTab',
+  '内置脚本为只读，无法删除；可以将其停用以禁用。':
+    'sidepanel.userscripts.backendErrorBuiltinDelete',
+  无效的用户脚本: 'sidepanel.userscripts.backendErrorInvalidScript',
+  请填写脚本名称: 'sidepanel.userscripts.backendErrorNameRequired',
+  脚本代码不能为空: 'sidepanel.userscripts.backendErrorCodeRequired',
+  请填写触发条件: 'sidepanel.userscripts.backendErrorTriggerRequired',
+  '存储空间不足，无法保存用户脚本。请删除不再需要的脚本，或在用户脚本页清除依赖缓存后重试。':
+    'sidepanel.userscripts.backendErrorQuota',
+  '只能在此类页面运行用户脚本（http/https/file），当前标签页不支持。':
+    'sidepanel.userscripts.backendErrorUnsupportedPage',
+  用户脚本模块尚未初始化: 'sidepanel.userscripts.backendErrorNotInitialized',
+};
+
+const SAVE_ERROR_PREFIX = '保存用户脚本失败：';
+
+class BackendRequestError extends Error {
+  constructor(readonly raw: string) {
+    super(raw);
+  }
+}
+
+function backendErrorMessage(raw: unknown): LocalizedMessage {
+  const text = typeof raw === 'string' ? raw : String(raw ?? '');
+  if (!text) return msg('sidepanel.userscripts.operationFailed');
+  const key = BACKEND_ERROR_KEYS[text];
+  if (key) return msg(key);
+  if (text.startsWith(SAVE_ERROR_PREFIX)) {
+    return msg('sidepanel.userscripts.backendErrorSavePrefix', {
+      error: rawMessage(text.slice(SAVE_ERROR_PREFIX.length)),
+    });
+  }
+  return rawMessage(text);
+}
+
+function errorMessage(error: unknown): LocalizedMessage {
+  if (error instanceof BackendRequestError) return backendErrorMessage(error.raw);
+  const raw = (error as any)?.message || String(error);
+  return backendErrorMessage(raw);
+}
+
 const silent = ref(false);
 const listRef = ref<HTMLElement | null>(null);
 const editorRef = ref<HTMLElement | null>(null);
@@ -451,7 +631,8 @@ const draggingId = ref<string | null>(null);
 const draft = ref<UserScript | null>(null);
 const isNew = ref(false);
 const saving = ref(false);
-const message = ref('');
+const toastMessage = ref<LocalizedMessage | null>(null);
+const toastText = computed(() => resolveLocalizedMessage(toastMessage.value, t));
 const messageKind = ref<'ok' | 'warn'>('ok');
 const fileInputRef = ref<HTMLInputElement | null>(null);
 const importPreview = ref<ImportPreviewItem[]>([]);
@@ -461,14 +642,21 @@ const pasteOpen = ref(false);
 const pasteText = ref('');
 const exportingAll = ref(false);
 const loading = ref(true);
-const loadError = ref('');
+const loadError = ref<LocalizedMessage | null>(null);
+const loadErrorText = computed(() =>
+  loadError.value
+    ? t('sidepanel.userscripts.loadFailed', {
+        error: resolveLocalizedMessage(loadError.value, t),
+      })
+    : '',
+);
 let messageTimer: ReturnType<typeof setTimeout> | null = null;
 
-function flash(text: string, kind: 'ok' | 'warn' = 'ok') {
-  message.value = text;
+function flash(next: LocalizedMessage, kind: 'ok' | 'warn' = 'ok') {
+  toastMessage.value = next;
   messageKind.value = kind;
   if (messageTimer) clearTimeout(messageTimer);
-  messageTimer = setTimeout(() => (message.value = ''), kind === 'warn' ? 7000 : 4000);
+  messageTimer = setTimeout(() => (toastMessage.value = null), kind === 'warn' ? 7000 : 4000);
 }
 
 function focusEditorField(selector: string): void {
@@ -480,7 +668,9 @@ function focusEditorField(selector: string): void {
 async function send(message: Record<string, unknown>): Promise<any> {
   const res = await chrome.runtime.sendMessage(message);
   if (!res || res.success === false) {
-    throw new Error(res?.error || t('sidepanel.userscripts.operationFailed'));
+    throw new BackendRequestError(
+      res?.error == null ? '' : typeof res.error === 'string' ? res.error : String(res.error),
+    );
   }
   return res;
 }
@@ -507,10 +697,10 @@ async function load() {
     gmMenus.value = res.gmMenus && typeof res.gmMenus === 'object' ? res.gmMenus : {};
     Object.assign(status, res.status || {});
     if (typeof res.status?.silent === 'boolean') silent.value = res.status.silent;
-    loadError.value = '';
+    loadError.value = null;
   } catch (error: any) {
     if (seq !== loadSeq) return;
-    loadError.value = error?.message || String(error);
+    loadError.value = errorMessage(error);
   } finally {
     if (seq === loadSeq) loading.value = false;
   }
@@ -548,12 +738,12 @@ async function onFileInputChange(event: Event) {
   input.value = '';
   if (!files.length) return;
   if (files.length > MAX_IMPORT_FILES) {
-    flash(t('sidepanel.userscripts.tooManyFiles', { max: MAX_IMPORT_FILES }), 'warn');
+    flash(msg('sidepanel.userscripts.tooManyFiles', { max: MAX_IMPORT_FILES }), 'warn');
     return;
   }
   const oversized = files.find((file) => file.size > MAX_IMPORT_BYTES);
   if (oversized) {
-    flash(t('sidepanel.userscripts.fileTooLarge', { name: oversized.name }), 'warn');
+    flash(msg('sidepanel.userscripts.fileTooLarge', { name: oversized.name }), 'warn');
     return;
   }
   try {
@@ -567,10 +757,7 @@ async function onFileInputChange(event: Event) {
     importPreview.value = items;
     pasteOpen.value = false;
   } catch (error: any) {
-    flash(
-      t('sidepanel.userscripts.readFileFailed', { error: error?.message || String(error) }),
-      'warn',
-    );
+    flash(msg('sidepanel.userscripts.readFileFailed', { error: errorMessage(error) }), 'warn');
   }
 }
 
@@ -585,13 +772,14 @@ function togglePaste() {
 function parsePaste() {
   const text = pasteText.value;
   if (!text.trim()) {
-    flash(t('sidepanel.userscripts.pasteEmpty'), 'warn');
+    flash(msg('sidepanel.userscripts.pasteEmpty'), 'warn');
     return;
   }
   importMode.value = 'paste';
   importPreview.value = [
     {
-      fileName: t('sidepanel.userscripts.pastedContent'),
+      fileName: '',
+      fileNameKey: 'sidepanel.userscripts.pastedContent',
       text,
       parsed: parseUserScriptFile(text),
     },
@@ -624,17 +812,14 @@ async function confirmImport() {
     pasteOpen.value = false;
     pasteText.value = '';
     if (added === 0) {
-      flash(t('sidepanel.userscripts.importUpdatedOnly', { count: updated }));
+      flash(msg('sidepanel.userscripts.importUpdatedOnly', { count: updated }));
     } else if (updated > 0) {
-      flash(t('sidepanel.userscripts.importMixed', { added, updated }));
+      flash(msg('sidepanel.userscripts.importMixed', { added, updated }));
     } else {
-      flash(t('sidepanel.userscripts.importedCount', { count: added }));
+      flash(msg('sidepanel.userscripts.importedCount', { count: added }));
     }
   } catch (error: any) {
-    flash(
-      t('sidepanel.userscripts.importFailed', { error: error?.message || String(error) }),
-      'warn',
-    );
+    flash(msg('sidepanel.userscripts.importFailed', { error: errorMessage(error) }), 'warn');
   } finally {
     importing.value = false;
   }
@@ -656,12 +841,9 @@ async function exportScript(script: UserScript) {
   try {
     const res = await send({ type: 'us_export', id: script.id });
     downloadScript(res.content, res.fileName || `${script.name || script.id}.user.js`);
-    flash(t('sidepanel.userscripts.exportedScript', { name: script.name }));
+    flash(msg('sidepanel.userscripts.exportedScript', { name: scriptNameParam(script) }));
   } catch (error: any) {
-    flash(
-      t('sidepanel.userscripts.exportFailed', { error: error?.message || String(error) }),
-      'warn',
-    );
+    flash(msg('sidepanel.userscripts.exportFailed', { error: errorMessage(error) }), 'warn');
   }
 }
 
@@ -694,16 +876,16 @@ async function exportAll() {
         exported += 1;
       } catch (error: any) {
         flash(
-          t('sidepanel.userscripts.exportScriptFailed', {
-            name: script.name,
-            error: error?.message || String(error),
+          msg('sidepanel.userscripts.exportScriptFailed', {
+            name: scriptNameParam(script),
+            error: errorMessage(error),
           }),
           'warn',
         );
       }
       if (index < list.length - 1) await sleep(150);
     }
-    flash(t('sidepanel.userscripts.exportedCount', { count: exported }));
+    flash(msg('sidepanel.userscripts.exportedCount', { count: exported }));
   } finally {
     exportingAll.value = false;
   }
@@ -712,12 +894,9 @@ async function exportAll() {
 async function runGmCommand(script: UserScript, command: GmMenuCommand) {
   try {
     await send({ type: 'us_gm_command', scriptId: script.id, commandId: command.id });
-    flash(t('sidepanel.userscripts.commandSent', { name: command.name }));
+    flash(msg('sidepanel.userscripts.commandSent', { name: command.name }));
   } catch (error: any) {
-    flash(
-      t('sidepanel.userscripts.executionFailed', { error: error?.message || String(error) }),
-      'warn',
-    );
+    flash(msg('sidepanel.userscripts.executionFailed', { error: errorMessage(error) }), 'warn');
   }
 }
 
@@ -733,15 +912,10 @@ const codeLabel = computed(() => {
 async function saveSilent() {
   try {
     await chrome.storage.local.set({ [STORAGE_KEYS.USER_SCRIPTS_SILENT]: silent.value });
-    flash(
-      silent.value ? t('sidepanel.userscripts.silentOn') : t('sidepanel.userscripts.silentOff'),
-    );
+    flash(msg(silent.value ? 'sidepanel.userscripts.silentOn' : 'sidepanel.userscripts.silentOff'));
   } catch (error: any) {
     silent.value = !silent.value;
-    flash(
-      t('sidepanel.userscripts.saveFailed', { error: error?.message || String(error) }),
-      'warn',
-    );
+    flash(msg('sidepanel.userscripts.saveFailed', { error: errorMessage(error) }), 'warn');
   }
 }
 
@@ -760,9 +934,33 @@ function scrollToEditor() {
   });
 }
 
+let newScriptDefaultCode = '';
+
+watch(locale, () => {
+  if (!isNew.value || !draft.value || !newScriptDefaultCode) return;
+  if (draft.value.code !== newScriptDefaultCode) {
+    newScriptDefaultCode = '';
+    return;
+  }
+  const next = t('sidepanel.userscripts.newScriptCode');
+  if (next === newScriptDefaultCode) return;
+  draft.value.code = next;
+  try {
+    const baseline = JSON.parse(draftBaseline);
+    if (baseline && baseline.code === newScriptDefaultCode) {
+      baseline.code = next;
+      draftBaseline = JSON.stringify(baseline);
+    }
+  } catch {
+    // Keep the existing dirty baseline if it cannot be parsed.
+  }
+  newScriptDefaultCode = next;
+});
+
 function createNew() {
   if (!confirmDiscardDraft()) return;
   isNew.value = true;
+  newScriptDefaultCode = t('sidepanel.userscripts.newScriptCode');
   draft.value = {
     id: '',
     name: '',
@@ -771,7 +969,7 @@ function createNew() {
     runAt: 'document_idle',
     matchType: 'pattern',
     matchValue: '*://*/*',
-    code: t('sidepanel.userscripts.newScriptCode'),
+    code: newScriptDefaultCode,
     source: 'user',
   };
   draftBaseline = JSON.stringify(draft.value);
@@ -780,7 +978,7 @@ function createNew() {
 
 function edit(script: UserScript) {
   if (script.builtin) {
-    flash(t('sidepanel.userscripts.builtinReadonly'), 'warn');
+    flash(msg('sidepanel.userscripts.builtinReadonly'), 'warn');
     return;
   }
   if (draft.value?.id === script.id && !isNew.value) {
@@ -789,6 +987,7 @@ function edit(script: UserScript) {
   }
   if (!confirmDiscardDraft()) return;
   isNew.value = false;
+  newScriptDefaultCode = '';
   draft.value = { ...script };
   draftBaseline = JSON.stringify(draft.value);
   scrollToEditor();
@@ -798,17 +997,18 @@ function cancelEdit() {
   if (!confirmDiscardDraft()) return;
   draft.value = null;
   draftBaseline = '';
+  newScriptDefaultCode = '';
 }
 
 async function save() {
   if (!draft.value) return;
   if (!draft.value.name.trim()) {
-    flash(t('sidepanel.userscripts.nameRequired'), 'warn');
+    flash(msg('sidepanel.userscripts.nameRequired'), 'warn');
     focusEditorField('input[type="text"]');
     return;
   }
   if (!draft.value.code.trim()) {
-    flash(t('sidepanel.userscripts.codeRequired'), 'warn');
+    flash(msg('sidepanel.userscripts.codeRequired'), 'warn');
     focusEditorField('textarea');
     return;
   }
@@ -821,13 +1021,11 @@ async function save() {
     });
     draft.value = null;
     draftBaseline = '';
+    newScriptDefaultCode = '';
     await load();
-    flash(t('sidepanel.userscripts.saved'));
+    flash(msg('sidepanel.userscripts.saved'));
   } catch (error: any) {
-    flash(
-      t('sidepanel.userscripts.saveFailed', { error: error?.message || String(error) }),
-      'warn',
-    );
+    flash(msg('sidepanel.userscripts.saveFailed', { error: errorMessage(error) }), 'warn');
   } finally {
     saving.value = false;
   }
@@ -849,16 +1047,19 @@ function onRowBeforeLeave(el: Element) {
 
 async function remove(script: UserScript) {
   if (script.builtin) {
-    flash(t('sidepanel.userscripts.builtinDelete'), 'warn');
+    flash(msg('sidepanel.userscripts.builtinDelete'), 'warn');
     return;
   }
-  if (!confirm(t('sidepanel.userscripts.confirmDelete', { name: script.name }))) return;
+  if (!confirm(t('sidepanel.userscripts.confirmDelete', { name: displayScriptName(script) }))) {
+    return;
+  }
   const index = scripts.value.findIndex((item) => item.id === script.id);
   try {
     await send({ type: 'us_delete', id: script.id });
     if (draft.value?.id === script.id) {
       draft.value = null;
       draftBaseline = '';
+      newScriptDefaultCode = '';
     }
     await load();
     await nextTick();
@@ -874,12 +1075,9 @@ async function remove(script: UserScript) {
       nextRow?.querySelector<HTMLElement>('.row-actions button:nth-child(3)') ??
       document.querySelector<HTMLElement>('.header-buttons .btn.primary');
     target?.focus({ preventScroll: true });
-    flash(t('sidepanel.userscripts.deleted'));
+    flash(msg('sidepanel.userscripts.deleted'));
   } catch (error: any) {
-    flash(
-      t('sidepanel.userscripts.deleteFailed', { error: error?.message || String(error) }),
-      'warn',
-    );
+    flash(msg('sidepanel.userscripts.deleteFailed', { error: errorMessage(error) }), 'warn');
   }
 }
 
@@ -888,10 +1086,7 @@ async function toggleEnabled(script: UserScript) {
     await send({ type: 'us_save', id: script.id, script: { ...script, enabled: !script.enabled } });
     await load();
   } catch (error: any) {
-    flash(
-      t('sidepanel.userscripts.updateFailed', { error: error?.message || String(error) }),
-      'warn',
-    );
+    flash(msg('sidepanel.userscripts.updateFailed', { error: errorMessage(error) }), 'warn');
     await load();
   }
 }
@@ -1094,12 +1289,9 @@ async function finishRowDrag() {
   try {
     await send({ type: 'us_reorder', ids });
     await load();
-    flash(t('sidepanel.userscripts.orderUpdated'));
+    flash(msg('sidepanel.userscripts.orderUpdated'));
   } catch (error: any) {
-    flash(
-      t('sidepanel.userscripts.reorderFailed', { error: error?.message || String(error) }),
-      'warn',
-    );
+    flash(msg('sidepanel.userscripts.reorderFailed', { error: errorMessage(error) }), 'warn');
     await load();
   }
 }
@@ -1117,15 +1309,12 @@ async function moveScript(index: number, delta: number) {
   try {
     await send({ type: 'us_reorder', ids });
     await load();
-    flash(t('sidepanel.userscripts.orderUpdated'));
+    flash(msg('sidepanel.userscripts.orderUpdated'));
     await nextTick();
     const selector = `.row[data-script-id="${CSS.escape(moved.id)}"] .drag-handle`;
     document.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true });
   } catch (error: any) {
-    flash(
-      t('sidepanel.userscripts.reorderFailed', { error: error?.message || String(error) }),
-      'warn',
-    );
+    flash(msg('sidepanel.userscripts.reorderFailed', { error: errorMessage(error) }), 'warn');
     await load();
   }
 }
@@ -1147,9 +1336,14 @@ function cleanupRowDrag() {
 async function run(script: UserScript) {
   try {
     const res = await send({ type: 'us_run', id: script.id });
-    flash(t('sidepanel.userscripts.ranScript', { name: script.name, tabId: res.tabId }));
+    flash(
+      msg('sidepanel.userscripts.ranScript', {
+        name: scriptNameParam(script),
+        tabId: res.tabId,
+      }),
+    );
   } catch (error: any) {
-    flash(t('sidepanel.userscripts.runFailed', { error: error?.message || String(error) }), 'warn');
+    flash(msg('sidepanel.userscripts.runFailed', { error: errorMessage(error) }), 'warn');
   }
 }
 
@@ -1537,6 +1731,20 @@ h1 {
   object-fit: cover;
 }
 
+.script-icon-fallback {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  border: 1px solid var(--ac-border, #e2ddd2);
+  background: var(--ac-surface-muted, #efebe3);
+  color: var(--ac-text-muted, #5d574d);
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 1;
+  user-select: none;
+}
+
 .chips {
   display: flex;
   flex-wrap: wrap;
@@ -1721,6 +1929,7 @@ h1 {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  min-width: 0;
   font-size: 13px;
   color: var(--ac-text-muted, #5d574d);
 }
@@ -1728,6 +1937,8 @@ h1 {
 .field input,
 .field select,
 .field textarea {
+  box-sizing: border-box;
+  min-width: 0;
   font: inherit;
   color: var(--ac-text, #211f1b);
   background: var(--ac-surface-muted, #efebe3);
@@ -1759,6 +1970,7 @@ h1 {
 
 .editor-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
   margin-top: 14px;
@@ -1957,6 +2169,7 @@ h1 {
 
 .preview-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
   margin-top: 12px;

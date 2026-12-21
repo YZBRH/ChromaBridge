@@ -17,6 +17,13 @@ import {
 import type { ToolkitStatus } from '@/entrypoints/background/toolkit';
 import { handleRovingKeydown } from '@/common/toolkit/roving';
 import { useUiLocale } from '@/entrypoints/shared/composables';
+import {
+  liveSegment,
+  localizeToolkitDataLabel,
+  localizeToolkitMessage,
+  useLiveText,
+  type LiveSegment,
+} from './toolkit-messages';
 const { t } = useUiLocale();
 const PROFILE_RELAY_PREFIX = '__cmp_profile__:';
 function profileNeedsRelay(profile: { type: string; username?: string }): boolean {
@@ -48,8 +55,8 @@ interface SaveOutcome {
 type SubView = 'servers' | 'chains' | 'pool' | 'rules';
 const subview = ref<SubView>('servers');
 const testing = ref(false);
-const testResult = ref('');
-const proxyError = ref('');
+const testResult = useLiveText();
+const proxyError = useLiveText();
 const editingId = ref('');
 const editingRuleId = ref('');
 const editingChainId = ref('');
@@ -78,15 +85,15 @@ const statusText = computed(() => {
   if (!proxy.value.enabled) return t('toolkitNetwork.proxy.statusDisabledSystem');
   const pool = proxy.value.pools.find((item) => item.id === proxy.value.activePoolId);
   const primary = proxy.value.profiles.find((item) => item.id === proxy.value.activeProfileId);
-  const suffix = pool ? t('toolkitNetwork.proxy.statusPoolSuffix', { name: pool.name }) : '';
+  const suffix = pool ? t('toolkitNetwork.proxy.statusPoolSuffix', { name: label(pool.name) }) : '';
   if (enabledRuleCount.value) {
     return t('toolkitNetwork.proxy.statusRules', {
       count: enabledRuleCount.value,
       suffix,
     });
   }
-  if (pool) return t('toolkitNetwork.proxy.statusPoolAll', { name: pool.name });
-  if (primary) return t('toolkitNetwork.proxy.statusDefaultAll', { name: primary.name });
+  if (pool) return t('toolkitNetwork.proxy.statusPoolAll', { name: label(pool.name) });
+  if (primary) return t('toolkitNetwork.proxy.statusDefaultAll', { name: label(primary.name) });
   return t('toolkitNetwork.proxy.statusNoRulesDirect');
 });
 /** Chrome reports proxy modes as English enum values; translate before display. */
@@ -101,6 +108,21 @@ const proxyModeLabel = computed(() => {
   return mode;
 });
 const targetText = reactive<Record<string, string>>({});
+
+function label(name: string | undefined): string {
+  return localizeToolkitDataLabel(name || '', t);
+}
+
+function profileMetaText(item: ProxyProfile): string {
+  const auth = item.username ? ` · ${t('toolkitNetwork.common.auth')}` : '';
+  return `${item.type.toUpperCase()} · ${item.host}:${item.port}${auth}`;
+}
+
+function ruleActionText(rule: ProxyRule): string {
+  return rule.action === 'direct'
+    ? t('toolkitNetwork.proxy.actionDirect')
+    : t('toolkitNetwork.proxy.actionProxyChip', { server: ruleServerLabel(rule) });
+}
 
 function clip(text: string, max = 48): string {
   return text.length > max ? `${text.slice(0, max)}…` : text;
@@ -180,7 +202,7 @@ function chainIssue(chain: ProxyChain): string {
       if (!pool) return t('toolkitNetwork.proxy.chainPoolMissing');
       if (!pool.members.length) {
         return t('toolkitNetwork.proxy.chainPoolEmpty', {
-          name: pool.name || t('toolkitNetwork.common.unnamed'),
+          name: label(pool.name) || t('toolkitNetwork.common.unnamed'),
         });
       }
     }
@@ -227,7 +249,7 @@ const proxyWarnings = computed<string[]>(() => {
     if (!issue) continue;
     warnings.push(
       t('toolkitNetwork.proxy.chainWarning', {
-        name: chain.name || t('toolkitNetwork.common.unnamed'),
+        name: label(chain.name) || t('toolkitNetwork.common.unnamed'),
         issue,
       }),
     );
@@ -253,25 +275,25 @@ function addProfile(): void {
   proxy.value.profiles.push(next);
   if (!proxy.value.activeProfileId) proxy.value.activeProfileId = next.id;
   editingId.value = next.id;
-  proxyError.value = '';
+  proxyError.clear();
 }
 
 function removeProfile(profile: ProxyProfile): void {
   if (proxy.value.profiles.length <= 1) {
-    proxyError.value = t('toolkitNetwork.proxy.keepOneServer');
+    proxyError.set('toolkitNetwork.proxy.keepOneServer');
     return;
   }
   const fallback = proxy.value.profiles.find((item) => item.id !== profile.id);
   const activeNote =
     proxy.value.activeProfileId === profile.id
       ? fallback
-        ? t('toolkitNetwork.proxy.removeActiveWithFallback', { name: fallback.name })
+        ? t('toolkitNetwork.proxy.removeActiveWithFallback', { name: label(fallback.name) })
         : t('toolkitNetwork.proxy.removeActiveNoFallback')
       : '';
   if (
     !confirm(
       t('toolkitNetwork.proxy.removeServerConfirm', {
-        name: profile.name,
+        name: label(profile.name),
         activeNote,
       }),
     )
@@ -283,7 +305,7 @@ function removeProfile(profile: ProxyProfile): void {
     proxy.value.activeProfileId = proxy.value.profiles[0]?.id ?? null;
   }
   if (editingId.value === profile.id) editingId.value = proxy.value.profiles[0]?.id ?? '';
-  proxyError.value = '';
+  proxyError.clear();
 }
 
 function setDefault(profile: ProxyProfile): void {
@@ -391,26 +413,26 @@ function setRuleEgress(rule: ProxyRule, value: string): void {
 function ruleServerLabel(rule: ProxyRule): string {
   if (rule.targetKind === 'server' && rule.targetId) {
     return (
-      proxy.value.profiles.find((item) => item.id === rule.targetId)?.name ??
+      label(proxy.value.profiles.find((item) => item.id === rule.targetId)?.name) ||
       t('toolkitNetwork.proxy.serverDeleted')
     );
   }
   if (rule.targetKind === 'chain' && rule.targetId) {
     return (
-      proxy.value.chains.find((item) => item.id === rule.targetId)?.name ??
+      label(proxy.value.chains.find((item) => item.id === rule.targetId)?.name) ||
       t('toolkitNetwork.proxy.chainDeleted')
     );
   }
   if (rule.targetKind === 'pool' && rule.targetId) {
     return (
-      proxy.value.pools.find((item) => item.id === rule.targetId)?.name ??
+      label(proxy.value.pools.find((item) => item.id === rule.targetId)?.name) ||
       t('toolkitNetwork.proxy.poolDeleted')
     );
   }
   const pool = proxy.value.pools.find((item) => item.id === proxy.value.activePoolId);
-  if (pool) return t('toolkitNetwork.proxy.defaultPoolServer', { name: pool.name });
+  if (pool) return t('toolkitNetwork.proxy.defaultPoolServer', { name: label(pool.name) });
   return activeProfile.value
-    ? t('toolkitNetwork.proxy.defaultProfileServer', { name: activeProfile.value.name })
+    ? t('toolkitNetwork.proxy.defaultProfileServer', { name: label(activeProfile.value.name) })
     : t('toolkitNetwork.proxy.defaultProxy');
 }
 
@@ -426,7 +448,7 @@ function addChain(): void {
 function removeChain(id: string): void {
   const chain = proxy.value.chains.find((item) => item.id === id);
   if (!chain) return;
-  if (!confirm(t('toolkitNetwork.proxy.removeChainConfirm', { name: chain.name }))) {
+  if (!confirm(t('toolkitNetwork.proxy.removeChainConfirm', { name: label(chain.name) }))) {
     return;
   }
   proxy.value.chains = proxy.value.chains.filter((item) => item.id !== id);
@@ -459,7 +481,7 @@ function hopTargetOptions(chainId: string, source: string): Array<{ id: string; 
     return proxy.value.profiles.map((profile) => ({
       id: profile.id,
       label: t('toolkitNetwork.proxy.hopServerOption', {
-        name: profile.name || t('toolkitNetwork.common.unnamed'),
+        name: label(profile.name) || t('toolkitNetwork.common.unnamed'),
         type: profile.type,
         host: profile.host,
         port: profile.port,
@@ -470,7 +492,7 @@ function hopTargetOptions(chainId: string, source: string): Array<{ id: string; 
     return proxy.value.pools.map((pool) => ({
       id: pool.id,
       label: t('toolkitNetwork.proxy.hopPoolOption', {
-        name: pool.name || t('toolkitNetwork.common.unnamed'),
+        name: label(pool.name) || t('toolkitNetwork.common.unnamed'),
         count: pool.members.length,
       }),
     }));
@@ -479,7 +501,7 @@ function hopTargetOptions(chainId: string, source: string): Array<{ id: string; 
     .filter((item) => item.id !== chainId)
     .map((item) => ({
       id: item.id,
-      label: item.name || t('toolkitNetwork.common.unnamedChain'),
+      label: label(item.name) || t('toolkitNetwork.common.unnamedChain'),
     }));
 }
 
@@ -551,46 +573,51 @@ function updateTargets(rule: ProxyRule, event: Event): void {
 async function testExit(): Promise<void> {
   if (testing.value) return;
   testing.value = true;
-  testResult.value = t('toolkitNetwork.common.testing');
+  testResult.set('toolkitNetwork.common.testing');
   try {
     const reply = await chrome.runtime.sendMessage({ type: 'tk_proxy_test' });
     const result = reply?.result;
     if (!result) throw new Error(reply?.error || t('toolkitNetwork.proxy.testFailed'));
-    const route = result.routeNote
-      ? t('toolkitNetwork.proxy.exitRouteNote', { note: result.routeNote })
-      : '';
-    testResult.value = result.ok
-      ? t('toolkitNetwork.proxy.exitIpResult', {
-          ip: result.ip || t('toolkitNetwork.proxy.exitIpUnknown'),
-          elapsed: result.elapsedMs ?? '?',
-          route,
-        })
-      : t('toolkitNetwork.proxy.testFailureResult', {
-          reason: result.error || result.status || t('toolkitNetwork.common.unknownError'),
-          route,
-        });
+    const route = () =>
+      result.routeNote
+        ? t('toolkitNetwork.proxy.exitRouteNote', {
+            note: localizeToolkitMessage(result.routeNote, t),
+          })
+        : '';
+    if (result.ok) {
+      testResult.set('toolkitNetwork.proxy.exitIpResult', {
+        ip: () => result.ip || t('toolkitNetwork.proxy.exitIpUnknown'),
+        elapsed: result.elapsedMs ?? '?',
+        route,
+      });
+    } else {
+      testResult.set('toolkitNetwork.proxy.testFailureResult', {
+        reason: result.error || result.status || (() => t('toolkitNetwork.common.unknownError')),
+        route,
+      });
+    }
   } catch (error: any) {
-    testResult.value = String(error?.message || error);
+    testResult.setRaw(error?.message || error);
   } finally {
     testing.value = false;
   }
 }
 
-function validate(): string {
+function validate(): LiveSegment | null {
   if (proxy.value.enabled && !proxy.value.profiles.length) {
-    return t('toolkitNetwork.proxy.addServerFirst');
+    return liveSegment('toolkitNetwork.proxy.addServerFirst');
   }
   for (const profile of proxy.value.profiles) {
     const hostError = profileHostError(profile);
     if (hostError) {
-      return t('toolkitNetwork.proxy.serverHostError', {
-        name: profile.name || t('toolkitNetwork.common.unnamed'),
-        error: hostError,
+      return liveSegment('toolkitNetwork.proxy.serverHostError', {
+        name: () => label(profile.name) || t('toolkitNetwork.common.unnamed'),
+        error: () => profileHostError(profile),
       });
     }
     if (!Number.isInteger(profile.port) || profile.port < 1 || profile.port > 65535) {
-      return t('toolkitNetwork.proxy.serverPortError', {
-        name: profile.name || t('toolkitNetwork.common.unnamed'),
+      return liveSegment('toolkitNetwork.proxy.serverPortError', {
+        name: () => label(profile.name) || t('toolkitNetwork.common.unnamed'),
       });
     }
   }
@@ -602,14 +629,14 @@ function validate(): string {
     if (!rule.enabled || rule.targets.length) continue;
     const invalid = invalidTargetInputs(rule);
     if (invalid.length) {
-      return t('toolkitNetwork.proxy.ruleInvalidTargets', {
-        name: rule.name || t('toolkitNetwork.common.unnamedRule'),
+      return liveSegment('toolkitNetwork.proxy.ruleInvalidTargets', {
+        name: () => label(rule.name) || t('toolkitNetwork.common.unnamedRule'),
         count: invalid.length,
         sample: clip(invalid[0]),
       });
     }
-    return t('toolkitNetwork.proxy.ruleNoTargets', {
-      name: rule.name || t('toolkitNetwork.common.unnamedRule'),
+    return liveSegment('toolkitNetwork.proxy.ruleNoTargets', {
+      name: () => label(rule.name) || t('toolkitNetwork.common.unnamedRule'),
     });
   }
 
@@ -620,8 +647,8 @@ function validate(): string {
     const reachable = reachableChains.has(chain.id);
     if (!chain.enabled) {
       if (reachable) {
-        return t('toolkitNetwork.proxy.chainDisabledReachable', {
-          name: chain.name || t('toolkitNetwork.common.unnamed'),
+        return liveSegment('toolkitNetwork.proxy.chainDisabledReachable', {
+          name: () => label(chain.name) || t('toolkitNetwork.common.unnamed'),
         });
       }
       continue;
@@ -629,22 +656,26 @@ function validate(): string {
     if (!reachable) continue;
     const issue = chainIssue(chain);
     if (issue) {
-      return t('toolkitNetwork.proxy.chainIssueSentence', {
-        name: chain.name || t('toolkitNetwork.common.unnamed'),
-        issue,
+      return liveSegment('toolkitNetwork.proxy.chainIssueSentence', {
+        name: () => label(chain.name) || t('toolkitNetwork.common.unnamed'),
+        issue: () => chainIssue(chain),
       });
     }
   }
   if (chainHasCycle(reachableChains)) {
-    return t('toolkitNetwork.proxy.chainCycle');
+    return liveSegment('toolkitNetwork.proxy.chainCycle');
   }
-  return '';
+  return null;
 }
 
 async function save(text?: string): Promise<SaveOutcome> {
   const messageText = text ?? t('toolkitNetwork.proxy.settingsApplied');
-  proxyError.value = validate();
-  if (proxyError.value) return { ok: false, error: proxyError.value };
+  const validation = validate();
+  if (validation) {
+    proxyError.set(validation.key, validation.params);
+    return { ok: false, error: proxyError.value };
+  }
+  proxyError.clear();
   for (const profile of proxy.value.profiles) {
     profile.name = (profile.name || t('toolkitNetwork.proxy.unnamedServer')).slice(0, 80);
     const normalizedHost = normalizeProxyHost(profile.host);
@@ -670,7 +701,7 @@ async function save(text?: string): Promise<SaveOutcome> {
         ? { ok: false, error: t('toolkitNetwork.proxy.saveOrApplyFailed') }
         : { ok: true };
     } catch (error: any) {
-      proxyError.value = String(error?.message || error || t('toolkitNetwork.common.saveFailed'));
+      proxyError.setRaw(error?.message || error || t('toolkitNetwork.common.saveFailed'));
       return { ok: false, error: proxyError.value };
     }
   }
@@ -724,7 +755,9 @@ async function save(text?: string): Promise<SaveOutcome> {
             {{ t('toolkitNetwork.proxy.actualMode', { mode: proxyModeLabel }) }}
           </template>
           <template v-if="proxy.enabled && activeProfile">
-            {{ t('toolkitNetwork.proxy.defaultProfileSuffix', { name: activeProfile.name }) }}
+            {{
+              t('toolkitNetwork.proxy.defaultProfileSuffix', { name: label(activeProfile.name) })
+            }}
           </template>
         </span>
       </div>
@@ -732,7 +765,9 @@ async function save(text?: string): Promise<SaveOutcome> {
       <p v-if="proxyWarnings.length" class="tk-warn" role="status">
         {{ proxyWarnings.join(t('toolkitNetwork.common.semicolonSeparator')) }}
       </p>
-      <p v-if="status?.proxy.note" class="tk-warn">{{ status.proxy.note }}</p>
+      <p v-if="status?.proxy.note" class="tk-warn">
+        {{ localizeToolkitMessage(status.proxy.note, t) }}
+      </p>
     </section>
 
     <template v-if="subview === 'servers'">
@@ -757,15 +792,16 @@ async function save(text?: string): Promise<SaveOutcome> {
                 type="radio"
                 name="proxy-server-edit"
                 :checked="editingProfile?.id === item.id"
-                :aria-label="t('toolkitNetwork.proxy.editServerAria', { name: item.name })"
+                :aria-label="t('toolkitNetwork.proxy.editServerAria', { name: label(item.name) })"
                 @change="editingId = item.id"
               />
               <span class="proxy-server-main">
-                <span class="proxy-server-name">{{ item.name }}</span>
-                <span class="proxy-server-meta">
-                  {{ item.type.toUpperCase() }} · {{ item.host }}:{{ item.port }}
-                  <template v-if="item.username"> · {{ t('toolkitNetwork.common.auth') }}</template>
-                </span>
+                <span class="proxy-server-name" :title="label(item.name)">{{
+                  label(item.name)
+                }}</span>
+                <span class="proxy-server-meta" :title="profileMetaText(item)">{{
+                  profileMetaText(item)
+                }}</span>
               </span>
             </label>
             <div class="proxy-server-actions">
@@ -790,14 +826,17 @@ async function save(text?: string): Promise<SaveOutcome> {
       <section v-if="editingProfile" class="tk-section">
         <div class="tk-row">
           <h3>{{ t('toolkitNetwork.proxy.editServer') }}</h3>
-          <span class="tk-hint">{{ editingProfile.name }}</span>
+          <span class="tk-hint">{{ label(editingProfile.name) }}</span>
         </div>
         <div class="tk-inline">
           <div class="tk-field">
             <label>{{ t('toolkitNetwork.proxy.nameLabel') }}</label>
             <input
-              v-model.trim="editingProfile.name"
+              :value="label(editingProfile.name)"
               maxlength="80"
+              @change="
+                editingProfile.name = ($event.target as HTMLInputElement).value.trim().slice(0, 80)
+              "
               :aria-label="t('toolkitNetwork.proxy.nameAria')"
             />
           </div>
@@ -897,7 +936,9 @@ async function save(text?: string): Promise<SaveOutcome> {
                 {{ t('toolkitNetwork.common.enable') }}
               </label>
               <div class="proxy-rule-summary">
-                <span class="proxy-rule-summary-name" :title="chain.name">{{ chain.name }}</span>
+                <span class="proxy-rule-summary-name" :title="label(chain.name)">{{
+                  label(chain.name)
+                }}</span>
                 <span class="proxy-rule-meta">
                   <span class="tk-chip">{{
                     t('toolkitNetwork.proxy.chainHopCount', { count: chain.hops.length })
@@ -924,8 +965,11 @@ async function save(text?: string): Promise<SaveOutcome> {
               <div class="tk-field">
                 <label>{{ t('toolkitNetwork.proxy.nameLabel') }}</label>
                 <input
-                  v-model.trim="chain.name"
+                  :value="label(chain.name)"
                   maxlength="80"
+                  @change="
+                    chain.name = ($event.target as HTMLInputElement).value.trim().slice(0, 80)
+                  "
                   :aria-label="t('toolkitNetwork.proxy.chainNameAria')"
                 />
               </div>
@@ -1082,24 +1126,20 @@ async function save(text?: string): Promise<SaveOutcome> {
                 <input
                   v-model="rule.enabled"
                   type="checkbox"
-                  :aria-label="t('toolkitNetwork.proxy.enableRuleAria', { name: rule.name })"
+                  :aria-label="t('toolkitNetwork.proxy.enableRuleAria', { name: label(rule.name) })"
                 />
               </label>
               <div class="proxy-rule-summary">
-                <span class="proxy-rule-summary-name" :title="rule.name">
-                  {{ rule.name || t('toolkitNetwork.common.unnamedRule') }}
+                <span class="proxy-rule-summary-name" :title="label(rule.name)">
+                  {{ label(rule.name) || t('toolkitNetwork.common.unnamedRule') }}
                 </span>
                 <span class="proxy-rule-meta">
-                  <span class="tk-chip">
-                    {{
-                      rule.action === 'direct'
-                        ? t('toolkitNetwork.proxy.actionDirect')
-                        : t('toolkitNetwork.proxy.actionProxyChip', {
-                            server: ruleServerLabel(rule),
-                          })
-                    }}
-                  </span>
-                  <span class="tk-chip">{{ ruleTargetCountLabel(rule) }}</span>
+                  <span class="tk-chip" :title="ruleActionText(rule)">{{
+                    ruleActionText(rule)
+                  }}</span>
+                  <span class="tk-chip" :title="ruleTargetCountLabel(rule)">{{
+                    ruleTargetCountLabel(rule)
+                  }}</span>
                   <span
                     v-if="ruleEgressBroken(rule)"
                     class="tk-chip tk-chip-bad"
@@ -1126,8 +1166,11 @@ async function save(text?: string): Promise<SaveOutcome> {
               <div class="tk-field">
                 <label>{{ t('toolkitNetwork.proxy.ruleNameLabel') }}</label>
                 <input
-                  v-model.trim="rule.name"
+                  :value="label(rule.name)"
                   maxlength="80"
+                  @change="
+                    rule.name = ($event.target as HTMLInputElement).value.trim().slice(0, 80)
+                  "
                   :placeholder="t('toolkitNetwork.proxy.ruleNamePlaceholder')"
                   :aria-label="t('toolkitNetwork.proxy.ruleNameAria')"
                 />
@@ -1157,7 +1200,7 @@ async function save(text?: string): Promise<SaveOutcome> {
                         :key="item.id"
                         :value="`server:${item.id}`"
                       >
-                        {{ item.name }}
+                        {{ label(item.name) }}
                       </option>
                     </optgroup>
                     <optgroup
@@ -1169,7 +1212,7 @@ async function save(text?: string): Promise<SaveOutcome> {
                         :key="item.id"
                         :value="`chain:${item.id}`"
                       >
-                        {{ item.name
+                        {{ label(item.name)
                         }}{{ item.enabled ? '' : t('toolkitNetwork.proxy.chainDisabledSuffix') }}
                       </option>
                     </optgroup>
@@ -1178,7 +1221,7 @@ async function save(text?: string): Promise<SaveOutcome> {
                       :label="t('toolkitNetwork.proxy.optgroupPools')"
                     >
                       <option v-for="item in proxy.pools" :key="item.id" :value="`pool:${item.id}`">
-                        {{ item.name }}
+                        {{ label(item.name) }}
                       </option>
                     </optgroup>
                   </select>
@@ -1401,6 +1444,9 @@ async function save(text?: string): Promise<SaveOutcome> {
   gap: 8px;
   min-width: 0;
 }
+.proxy-rule-head > .tk-btn {
+  flex: none;
+}
 .proxy-rule-switch {
   flex: none;
 }
@@ -1459,6 +1505,12 @@ async function save(text?: string): Promise<SaveOutcome> {
   gap: 6px;
   flex-wrap: wrap;
   justify-content: flex-end;
+  margin-left: auto;
+  min-width: 0;
+  max-width: 100%;
+}
+.proxy-rule-actions .tk-btn {
+  flex: none;
 }
 .proxy-rule-targets {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;

@@ -12,9 +12,10 @@ import {
 } from '@/common/toolkit/tech-labels';
 import { isFreshTechSnapshot } from '@/common/toolkit/ui-sync';
 import { useUiLocale } from '@/entrypoints/shared/composables';
+import { useLiveText } from './toolkit-messages';
 import './toolkit-ui.css';
 
-const { t } = useUiLocale();
+const { t, locale } = useUiLocale();
 
 const props = defineProps<{
   settings: WebToolkitSettings;
@@ -46,7 +47,7 @@ const CATEGORY_ORDER = [
 const snapshot = ref<TechSnapshot | null>(null);
 const tabId = ref<number | null>(null);
 const host = ref('');
-const note = ref('');
+const note = useLiveText();
 const loading = ref(true);
 const scanning = ref(false);
 const query = ref('');
@@ -102,7 +103,7 @@ const grouped = computed(() => {
 });
 const categoryCount = computed(() => grouped.value.length);
 const scannedAt = computed(() =>
-  snapshot.value ? new Date(snapshot.value.time).toLocaleTimeString() : '',
+  snapshot.value ? new Date(snapshot.value.time).toLocaleTimeString(locale.value) : '',
 );
 
 function primaryCategory(item: TechDetection): string {
@@ -317,7 +318,7 @@ async function load(): Promise<void> {
       tabId.value = null;
       host.value = '';
       snapshot.value = null;
-      note.value = t('toolkitNetwork.tech.unsupportedPage');
+      note.set('toolkitNetwork.tech.unsupportedPage');
       return;
     }
     tabEpoch += 1;
@@ -337,7 +338,7 @@ async function load(): Promise<void> {
       if (seq !== loadSeq || disposed) return;
       // A failed read must not leave the previous tab's detections on screen.
       snapshot.value = null;
-      note.value = String(error?.message || error);
+      note.setRaw(error?.message || error);
     }
   } finally {
     if (seq === loadSeq) loading.value = false;
@@ -347,7 +348,7 @@ async function load(): Promise<void> {
 async function rescan(): Promise<void> {
   if (scanning.value || disposed) return;
   scanning.value = true;
-  note.value = '';
+  note.clear();
   // Capture the target and page epoch before the first await: a tab switch or
   // unmount must abort the polling loop instead of retargeting the new tab.
   const scanTabId = tabId.value;
@@ -357,7 +358,10 @@ async function rescan(): Promise<void> {
   try {
     const reply = await send({ type: 'tk_tech_rescan', tabId: scanTabId ?? undefined });
     if (!isCurrent()) return;
-    if (!reply.success) note.value = reply.error || t('toolkitNetwork.tech.cannotStartScan');
+    if (!reply.success) {
+      if (reply.error) note.setRaw(reply.error);
+      else note.set('toolkitNetwork.tech.cannotStartScan');
+    }
     for (let i = 0; i < 30; i += 1) {
       await new Promise((resolve) => setTimeout(resolve, 600));
       if (!isCurrent()) return;
@@ -375,9 +379,9 @@ async function rescan(): Promise<void> {
     }
     if (!isCurrent()) return;
     if (!snapshot.value?.detections.length)
-      note.value = note.value || t('toolkitNetwork.tech.tryAgainLater');
+      if (!note.value) note.set('toolkitNetwork.tech.tryAgainLater');
   } catch (error: any) {
-    if (isCurrent()) note.value = String(error?.message || error);
+    if (isCurrent()) note.setRaw(error?.message || error);
   } finally {
     scanning.value = false;
   }
@@ -420,7 +424,7 @@ async function copyJson(): Promise<void> {
     copied.value = true;
     setTimeout(() => (copied.value = false), 1500);
   } catch {
-    note.value = t('toolkitNetwork.tech.copyFailed');
+    note.set('toolkitNetwork.tech.copyFailed');
   }
 }
 
@@ -524,7 +528,7 @@ onUnmounted(() => {
 
 // Keep the snapshot/host in sync when the user switches the active tab.
 async function onTabActivated(): Promise<void> {
-  note.value = '';
+  note.clear();
   selected.value = null;
   await load();
 }

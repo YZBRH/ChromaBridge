@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue';
 import type { WebToolkitSettings } from 'chromabridge-shared';
 import type { ToolkitStatus } from '@/entrypoints/background/toolkit';
 import { useUiLocale } from '@/entrypoints/shared/composables';
+import { useLiveText } from './toolkit-messages';
 import './toolkit-ui.css';
 
 const { t } = useUiLocale();
@@ -23,9 +24,9 @@ interface LeakCandidate {
 }
 
 const hasPermission = ref(false);
-const note = ref('');
+const note = useLiveText();
 const leakChecking = ref(false);
-const leakError = ref('');
+const leakError = useLiveText();
 const leakCandidates = ref<LeakCandidate[]>([]);
 const leakEgress = ref('');
 const leakChecked = ref(false);
@@ -44,11 +45,10 @@ async function requestPermission(): Promise<void> {
   try {
     const granted = await chrome.permissions.request({ permissions: ['privacy'] });
     hasPermission.value = granted;
-    note.value = granted
-      ? t('toolkitNetwork.privacy.permissionGrantedNote')
-      : t('toolkitNetwork.privacy.permissionDeniedNote');
+    if (granted) note.set('toolkitNetwork.privacy.permissionGrantedNote');
+    else note.set('toolkitNetwork.privacy.permissionDeniedNote');
   } catch (error: any) {
-    note.value = String(error?.message || error);
+    note.setRaw(error?.message || error);
   }
 }
 
@@ -90,7 +90,7 @@ function parseCandidate(raw: string): LeakCandidate | null {
 async function detectLeak(): Promise<void> {
   if (leakChecking.value) return;
   leakChecking.value = true;
-  leakError.value = '';
+  leakError.clear();
   leakCandidates.value = [];
   leakEgress.value = '';
   const candidates = new Map<string, LeakCandidate>();
@@ -122,7 +122,7 @@ async function detectLeak(): Promise<void> {
       // Egress lookup is optional.
     }
   } catch (error: any) {
-    leakError.value = String(error?.message || error);
+    leakError.setRaw(error?.message || error);
   } finally {
     try {
       pc?.close();
@@ -200,18 +200,20 @@ onMounted(() => {
     </section>
 
     <section class="tk-section">
-      <div class="tk-row">
+      <div class="tk-row leak-head">
         <h3 style="margin: 0">{{ t('toolkitNetwork.privacy.detectLeak') }}</h3>
-        <button class="tk-btn small" type="button" :disabled="leakChecking" @click="detectLeak">
-          {{
-            leakChecking
-              ? t('toolkitNetwork.privacy.detecting')
-              : t('toolkitNetwork.privacy.detectLeak')
-          }}
-        </button>
-        <button class="tk-btn small ghost" type="button" @click="openWebRtcTest">
-          browserleaks.com/webrtc ↗
-        </button>
+        <div class="leak-actions">
+          <button class="tk-btn small" type="button" :disabled="leakChecking" @click="detectLeak">
+            {{
+              leakChecking
+                ? t('toolkitNetwork.privacy.detecting')
+                : t('toolkitNetwork.privacy.detectLeak')
+            }}
+          </button>
+          <button class="tk-btn small ghost" type="button" @click="openWebRtcTest">
+            browserleaks.com/webrtc ↗
+          </button>
+        </div>
       </div>
       <div v-if="leakChecked || leakError" class="leak-result" role="status" aria-live="polite">
         <p v-if="leakError" class="tk-warn">{{ leakError }}</p>
@@ -271,6 +273,23 @@ onMounted(() => {
   row-gap: 6px;
 }
 .perm-btn {
+  flex: none;
+  white-space: nowrap;
+}
+.leak-head {
+  row-gap: 6px;
+}
+.leak-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-left: auto;
+  min-width: 0;
+  max-width: 100%;
+}
+.leak-actions .tk-btn {
   flex: none;
   white-space: nowrap;
 }

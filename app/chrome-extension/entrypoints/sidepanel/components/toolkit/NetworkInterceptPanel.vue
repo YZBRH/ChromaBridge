@@ -20,9 +20,10 @@ import {
 import { handleRovingKeydown } from '@/common/toolkit/roving';
 import { useUiLocale } from '@/entrypoints/shared/composables';
 import HttpMessageEditor from './HttpMessageEditor.vue';
+import { useLiveText } from './toolkit-messages';
 import './toolkit-ui.css';
 
-const { t } = useUiLocale();
+const { t, locale } = useUiLocale();
 defineProps<{ status: ToolkitStatus | null }>();
 
 const running = ref(false);
@@ -42,8 +43,8 @@ const traffic = ref<InterceptTrafficEntry[]>([]);
 const selectedId = ref('');
 const dropped = ref(0);
 const busy = ref(false);
-const error = ref('');
-const notice = ref('');
+const error = useLiveText();
+const notice = useLiveText();
 const appliedConfig = ref('');
 const DRAFT_PREFIX = 'cmp.intercept.draft.';
 const LAST_CONFIG_KEY = 'cmp.intercept.last';
@@ -197,7 +198,7 @@ watch(
 );
 
 watch(configDirty, (dirty) => {
-  if (!dirty && notice.value === t('toolkitNetwork.intercept.cancelRestart')) notice.value = '';
+  if (!dirty && notice.has('toolkitNetwork.intercept.cancelRestart')) notice.clear();
 });
 
 const form = ref({
@@ -299,7 +300,7 @@ function applyRequestRaw(): boolean {
     toWireRawMessage(requestRaw.value, { recalcContentLength: !bodyBinary.value }),
   );
   if (!parsed.ok) {
-    error.value = parsed.error;
+    error.setRaw(parsed.error);
     return false;
   }
   form.value.method = parsed.request.method;
@@ -316,7 +317,7 @@ function applyResponseRaw(): boolean {
     toWireRawMessage(responseRaw.value, { recalcContentLength: !responseBinary.value }),
   );
   if (!parsed.ok) {
-    error.value = parsed.error;
+    error.setRaw(parsed.error);
     return false;
   }
   form.value.status = parsed.response.status;
@@ -425,7 +426,7 @@ async function loadSnapshot(): Promise<void> {
     running.value = true;
     if (stale.value) {
       running.value = false;
-      notice.value = t('toolkitNetwork.intercept.stoppedStale');
+      notice.set('toolkitNetwork.intercept.stoppedStale');
     }
     syncSelection();
   } catch {
@@ -460,8 +461,8 @@ function startPayload(pattern: string) {
 async function start(): Promise<void> {
   if (busy.value || tabId.value === null) return;
   busy.value = true;
-  error.value = '';
-  notice.value = '';
+  error.clear();
+  notice.clear();
   try {
     const pattern = effectivePattern();
     urlPattern.value = pattern;
@@ -478,9 +479,9 @@ async function start(): Promise<void> {
     autoForwarded.value = 0;
     appliedConfig.value = configSignature();
     void clearDraft();
-    notice.value = t('toolkitNetwork.intercept.startedNotice');
+    notice.set('toolkitNetwork.intercept.startedNotice');
   } catch (err: any) {
-    error.value = String(err?.message || err);
+    error.setRaw(err?.message || err);
   } finally {
     busy.value = false;
   }
@@ -489,7 +490,7 @@ async function start(): Promise<void> {
 async function stop(): Promise<void> {
   if (busy.value || tabId.value === null) return;
   busy.value = true;
-  error.value = '';
+  error.clear();
   try {
     await send({ type: 'tk_intercept_stop', tabId: tabId.value });
     running.value = false;
@@ -499,9 +500,9 @@ async function stop(): Promise<void> {
     autoForwarded.value = 0;
     appliedConfig.value = '';
     void clearDraft();
-    notice.value = t('toolkitNetwork.intercept.stoppedNotice');
+    notice.set('toolkitNetwork.intercept.stoppedNotice');
   } catch (err: any) {
-    error.value = String(err?.message || err);
+    error.setRaw(err?.message || err);
   } finally {
     busy.value = false;
   }
@@ -513,11 +514,12 @@ async function restart(): Promise<void> {
     records.value.length &&
     !confirm(t('toolkitNetwork.intercept.restartConfirm', { count: records.value.length }))
   ) {
-    notice.value = configDirty.value ? t('toolkitNetwork.intercept.cancelRestart') : '';
+    if (configDirty.value) notice.set('toolkitNetwork.intercept.cancelRestart');
+    else notice.clear();
     return;
   }
   busy.value = true;
-  error.value = '';
+  error.clear();
   try {
     await send({ type: 'tk_intercept_stop', tabId: tabId.value });
     const pattern = effectivePattern();
@@ -536,9 +538,9 @@ async function restart(): Promise<void> {
     autoForwarded.value = 0;
     appliedConfig.value = configSignature();
     void clearDraft();
-    notice.value = t('toolkitNetwork.intercept.restarted');
+    notice.set('toolkitNetwork.intercept.restarted');
   } catch (err: any) {
-    error.value = String(err?.message || err);
+    error.setRaw(err?.message || err);
   } finally {
     busy.value = false;
     await loadSnapshot();
@@ -549,20 +551,20 @@ async function refreshTarget(): Promise<void> {
   if (tabId.value === null) return;
   try {
     await chrome.tabs.reload(tabId.value);
-    notice.value = t('toolkitNetwork.intercept.targetRefreshed');
+    notice.set('toolkitNetwork.intercept.targetRefreshed');
   } catch (err: any) {
-    error.value = String(err?.message || err);
+    error.setRaw(err?.message || err);
   }
 }
 
 async function act(action: string, payload: Record<string, unknown> = {}): Promise<void> {
   if (stale.value || !running.value) {
-    error.value = t('toolkitNetwork.intercept.staleStateError');
+    error.set('toolkitNetwork.intercept.staleStateError');
     return;
   }
   if (!selected.value || tabId.value === null || busy.value) return;
   busy.value = true;
-  error.value = '';
+  error.clear();
   try {
     await send({
       type: 'tk_intercept_action',
@@ -581,12 +583,12 @@ async function act(action: string, payload: Record<string, unknown> = {}): Promi
           action: 'remove',
           requestId: selected.value.id,
         });
-        error.value = t('toolkitNetwork.intercept.requestExpiredRemoved');
+        error.set('toolkitNetwork.intercept.requestExpiredRemoved');
       } catch {
-        error.value = message;
+        error.setRaw(message);
       }
     } else {
-      error.value = message;
+      error.setRaw(message);
     }
   } finally {
     busy.value = false;
@@ -629,7 +631,7 @@ function forwardRequest(): void {
     if (!/^https?:$/i.test(parsed.protocol))
       throw new Error(t('toolkitNetwork.intercept.onlyHttp'));
   } catch {
-    error.value = t('toolkitNetwork.intercept.invalidUrlError');
+    error.set('toolkitNetwork.intercept.invalidUrlError');
     return;
   }
   const original = selected.value?.requestBody;
@@ -660,12 +662,12 @@ function dropRequest(): void {
 
 async function batchContinue(): Promise<void> {
   if (stale.value || !running.value) {
-    error.value = t('toolkitNetwork.intercept.staleStateError');
+    error.set('toolkitNetwork.intercept.staleStateError');
     return;
   }
   if (busy.value || !records.value.length || tabId.value === null) return;
   busy.value = true;
-  error.value = '';
+  error.clear();
   const list = [...records.value];
   let failed = 0;
   for (const record of list) {
@@ -684,26 +686,28 @@ async function batchContinue(): Promise<void> {
       failed += 1;
     }
   }
-  notice.value = failed
-    ? t('toolkitNetwork.intercept.batchContinuePartial', {
-        forwarded: list.length - failed,
-        failed,
-      })
-    : t('toolkitNetwork.intercept.batchContinueAll', { count: list.length });
+  if (failed) {
+    notice.set('toolkitNetwork.intercept.batchContinuePartial', {
+      forwarded: list.length - failed,
+      failed,
+    });
+  } else {
+    notice.set('toolkitNetwork.intercept.batchContinueAll', { count: list.length });
+  }
   busy.value = false;
   await loadSnapshot();
 }
 
 async function batchDrop(): Promise<void> {
   if (stale.value || !running.value) {
-    error.value = t('toolkitNetwork.intercept.staleStateError');
+    error.set('toolkitNetwork.intercept.staleStateError');
     return;
   }
   if (busy.value || !records.value.length || tabId.value === null) return;
   if (!confirm(t('toolkitNetwork.intercept.batchDropConfirm', { count: records.value.length })))
     return;
   busy.value = true;
-  error.value = '';
+  error.clear();
   const list = [...records.value];
   let failed = 0;
   for (const record of list) {
@@ -719,9 +723,14 @@ async function batchDrop(): Promise<void> {
       failed += 1;
     }
   }
-  notice.value = failed
-    ? t('toolkitNetwork.intercept.batchDropPartial', { dropped: list.length - failed, failed })
-    : t('toolkitNetwork.intercept.batchDropAll', { count: list.length });
+  if (failed) {
+    notice.set('toolkitNetwork.intercept.batchDropPartial', {
+      dropped: list.length - failed,
+      failed,
+    });
+  } else {
+    notice.set('toolkitNetwork.intercept.batchDropAll', { count: list.length });
+  }
   busy.value = false;
   await loadSnapshot();
 }
@@ -816,12 +825,12 @@ function onRuntimeMessage(message: any): void {
     appliedConfig.value = '';
     void clearDraft();
     if (message.reason === 'tab-switched') {
-      notice.value = t('toolkitNetwork.intercept.tabSwitchedStopped');
+      notice.set('toolkitNetwork.intercept.tabSwitchedStopped');
     } else if (message.reason === 'tab-closed') {
-      notice.value = t('toolkitNetwork.intercept.tabClosedStopped');
+      notice.set('toolkitNetwork.intercept.tabClosedStopped');
     } else {
       // Stopped from another panel or the background; drop any stale banner.
-      notice.value = t('toolkitNetwork.intercept.stoppedElsewhere');
+      notice.set('toolkitNetwork.intercept.stoppedElsewhere');
     }
     return;
   }
@@ -868,8 +877,9 @@ async function adoptActiveTab(): Promise<void> {
   records.value = [];
   traffic.value = [];
   selectedId.value = '';
-  notice.value = wasRunning ? t('toolkitNetwork.intercept.tabSwitchedStopped') : '';
-  error.value = '';
+  if (wasRunning) notice.set('toolkitNetwork.intercept.tabSwitchedStopped');
+  else notice.clear();
+  error.clear();
   dropped.value = 0;
   stale.value = false;
   running.value = false;
@@ -895,8 +905,12 @@ function onTabRemoved(removedTabId: number): void {
   traffic.value = [];
   selectedId.value = '';
   running.value = false;
-  error.value = '';
-  notice.value = t('toolkitNetwork.intercept.tabClosedSelect');
+  error.clear();
+  notice.set('toolkitNetwork.intercept.tabClosedSelect');
+}
+
+function formatTime(at: number): string {
+  return new Date(at).toLocaleTimeString(locale.value);
 }
 
 function shortUrl(url: string): string {
@@ -1183,7 +1197,7 @@ function shortUrl(url: string): string {
                   : t('toolkitNetwork.intercept.forwarded')
               }}
             </span>
-            <span class="traffic-meta">{{ new Date(entry.at).toLocaleTimeString() }}</span>
+            <span class="traffic-meta">{{ formatTime(entry.at) }}</span>
           </div>
         </div>
       </details>
@@ -1476,19 +1490,28 @@ function shortUrl(url: string): string {
 }
 .pane-title {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
+  gap: 4px 8px;
   font-size: 12px;
   font-weight: 650;
+}
+.pane-title > span:first-child {
+  white-space: nowrap;
 }
 .yakit-panes.single .yakit-pane {
   flex: 1 1 100%;
 }
 .yakit-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
   margin-top: 10px;
+}
+.yakit-actions .tk-btn {
+  flex: none;
 }
 .intercept-config {
   margin-top: 10px;

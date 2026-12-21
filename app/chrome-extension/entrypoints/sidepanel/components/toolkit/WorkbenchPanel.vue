@@ -44,9 +44,16 @@ import {
   type WorkbenchEnvironment,
 } from '@/common/toolkit/workbench-environments';
 import { useUiLocale } from '@/entrypoints/shared/composables/useUiLocale';
+import {
+  liveSegment,
+  localizeToolkitDataLabel,
+  localizeToolkitMessage,
+  useLiveText,
+  type LiveSegment,
+} from './toolkit-messages';
 import './toolkit-ui.css';
 
-const { t } = useUiLocale();
+const { t, locale } = useUiLocale();
 
 interface PairRow {
   id: string;
@@ -139,8 +146,8 @@ function onResponseTabKeydown(event: KeyboardEvent): void {
   void nextTick(() => document.getElementById(`wb-resp-tab-${RESPONSE_TABS[next]}`)?.focus());
 }
 const sending = ref(false);
-const error = ref('');
-const notice = ref('');
+const error = useLiveText();
+const notice = useLiveText();
 const noticeKind = ref<'ok' | 'warn'>('warn');
 const sendingId = ref('');
 const copied = ref('');
@@ -153,7 +160,7 @@ const collections = ref<WorkbenchCollection[]>([]);
 const collectionsOpen = ref(false);
 const collectionsBusy = ref(false);
 const collectionDialog = ref<'' | 'save' | 'create' | 'rename'>('');
-const collectionDialogError = ref('');
+const collectionDialogError = useLiveText();
 const collectionForm = reactive({
   collectionId: '',
   name: '',
@@ -407,13 +414,13 @@ async function openResponsePage(result: WorkbenchResponse | null, target: string
     if (!reply?.success) throw new Error(reply?.error || t('toolkitWorkbench.previewFailed'));
     if (reply.fallback) {
       noticeKind.value = 'warn';
-      notice.value = t('toolkitWorkbench.previewInjectFallback', {
-        reason: reply.error || t('toolkitWorkbench.debuggerUnavailable'),
+      notice.set('toolkitWorkbench.previewInjectFallback', {
+        reason: reply.error || (() => t('toolkitWorkbench.debuggerUnavailable')),
       });
     }
   } catch (err: any) {
     noticeKind.value = 'warn';
-    notice.value = t('toolkitWorkbench.openResponsePageFailed', {
+    notice.set('toolkitWorkbench.openResponsePageFailed', {
       error: String(err?.message || err),
     });
   }
@@ -454,8 +461,8 @@ function setMode(next: 'basic' | 'raw'): void {
 }
 
 async function send(): Promise<void> {
-  error.value = '';
-  notice.value = '';
+  error.clear();
+  notice.clear();
   if (sending.value) return;
   const variables = environmentVariables.value;
   const unresolved: string[] = [];
@@ -481,27 +488,29 @@ async function send(): Promise<void> {
     }
     const parsed = parseRawWithScheme(toWireRawMessage(rawSource));
     if (!parsed.ok) {
-      error.value = unresolved.length
-        ? t('toolkitWorkbench.rawHasUnresolvedVars', {
-            names: unresolved.join('、'),
-            error: parsed.error,
-          })
-        : parsed.error;
+      if (unresolved.length) {
+        error.set('toolkitWorkbench.rawHasUnresolvedVars', {
+          names: unresolved.join(t('toolkitNetwork.common.listSeparator')),
+          error: parsed.error,
+        });
+      } else {
+        error.setRaw(parsed.error);
+      }
       return;
     }
     applyParsedRequest(parsed, false);
   }
   response.value = null;
   if (['TRACE', 'TRACK', 'CONNECT'].includes(method.value.toUpperCase())) {
-    error.value = t('toolkitWorkbench.methodUnsupported', {
+    error.set('toolkitWorkbench.methodUnsupported', {
       method: method.value.toUpperCase(),
     });
     return;
   }
   const invalidHeaders = invalidHeaderRows();
   if (invalidHeaders.length) {
-    error.value = t('toolkitWorkbench.invalidHeaderNames', {
-      names: invalidHeaders.join('、'),
+    error.set('toolkitWorkbench.invalidHeaderNames', {
+      names: invalidHeaders.join(t('toolkitNetwork.common.listSeparator')),
     });
     return;
   }
@@ -520,26 +529,36 @@ async function send(): Promise<void> {
   mergeUnresolved(effective.unresolved);
   const sendBody = effective.body;
   if (sendBody.trim() && ['GET', 'HEAD'].includes(method.value)) {
-    error.value = t('toolkitWorkbench.bodyNotSentForMethod', { method: method.value });
+    error.set('toolkitWorkbench.bodyNotSentForMethod', { method: method.value });
     return;
   }
 
-  const warnings: string[] = [];
+  const warnings: LiveSegment[] = [];
   const duplicates = duplicateHeaderNames();
   if (duplicates.length) {
-    warnings.push(t('toolkitWorkbench.duplicateHeaders', { names: duplicates.join('、') }));
+    warnings.push(
+      liveSegment('toolkitWorkbench.duplicateHeaders', {
+        names: duplicates.join(t('toolkitNetwork.common.listSeparator')),
+      }),
+    );
   }
   if (unresolved.length) {
     warnings.push(
-      t('toolkitWorkbench.unresolvedEnvVarsSentAsIs', { names: unresolved.join('、') }),
+      liveSegment('toolkitWorkbench.unresolvedEnvVarsSentAsIs', {
+        names: unresolved.join(t('toolkitNetwork.common.listSeparator')),
+      }),
     );
   }
 
   let target = '';
   if (!effective.urlValid) {
-    error.value = unresolved.length
-      ? t('toolkitWorkbench.urlHasUnresolvedVars', { names: unresolved.join('、') })
-      : t('toolkitWorkbench.invalidUrl');
+    if (unresolved.length) {
+      error.set('toolkitWorkbench.urlHasUnresolvedVars', {
+        names: unresolved.join(t('toolkitNetwork.common.listSeparator')),
+      });
+    } else {
+      error.set('toolkitWorkbench.invalidUrl');
+    }
     return;
   }
   target = effective.url;
@@ -552,7 +571,7 @@ async function send(): Promise<void> {
   lastRequest.value = requestPayload;
   if (warnings.length) {
     noticeKind.value = 'warn';
-    notice.value = warnings.join(' ');
+    notice.setSegments(warnings, ' ');
   }
   const historySnapshot = {
     method: requestPayload.method,
@@ -586,15 +605,15 @@ async function send(): Promise<void> {
     const message = String(err?.message || err);
     if (message.includes('请求已取消')) {
       noticeKind.value = 'ok';
-      notice.value = t('toolkitWorkbench.requestCancelled');
+      notice.set('toolkitWorkbench.requestCancelled');
     } else if (/failed to fetch|networkerror|load failed/i.test(message)) {
       // The browser/network layer failed (offline, timeout, DNS). Do not surface
       // the raw fetch error as the plugin's verdict; the page itself is the
       // source of truth when opened.
       noticeKind.value = 'warn';
-      notice.value = t('toolkitWorkbench.noResponseInPage');
+      notice.set('toolkitWorkbench.noResponseInPage');
     } else {
-      error.value = message;
+      error.setRaw(message);
     }
     if (target) {
       pushHistory(target, 0, historySnapshot);
@@ -623,8 +642,8 @@ async function loadCurrent(): Promise<boolean> {
   // the next send would silently reuse.
   lastRequest.value = null;
   response.value = null;
-  error.value = '';
-  notice.value = '';
+  error.clear();
+  notice.clear();
   method.value = 'GET';
   body.value = '';
   bodyBinary.value = false;
@@ -653,7 +672,7 @@ async function loadCurrent(): Promise<boolean> {
       fallback = !!tab;
     }
     if (!tab) {
-      error.value = t('toolkitWorkbench.noReadableTab');
+      error.set('toolkitWorkbench.noReadableTab');
       return false;
     }
     let loadedUrl = String(tab.url || '');
@@ -728,41 +747,44 @@ async function loadCurrent(): Promise<boolean> {
     }
     // Request line + headers + body are projected from the fields, so the live
     // preview and raw mode stay in sync with the captured request.
-    let specialNotice = '';
+    let specialNotice: LiveSegment | null = null;
     if (pageRequest?.binary) {
-      specialNotice = t('toolkitWorkbench.binaryBodyNotice');
+      specialNotice = liveSegment('toolkitWorkbench.binaryBodyNotice');
     } else if (pageRequest && !urlMatched) {
-      specialNotice = t('toolkitWorkbench.spaRouteNotice');
+      specialNotice = liveSegment('toolkitWorkbench.spaRouteNotice');
     }
     const switched = mode.value === 'raw';
     if (switched) mode.value = 'basic';
     regenerateRawText();
     if (!pageRequest) {
       noticeKind.value = 'warn';
-      notice.value = captureError
-        ? captureError
-        : captureActive
-          ? t('toolkitWorkbench.captureActiveNotice', { seconds: captureSeconds })
-          : t('toolkitWorkbench.captureInactiveNotice', { seconds: captureSeconds });
+      if (captureError) notice.setRaw(captureError);
+      else if (captureActive) {
+        notice.set('toolkitWorkbench.captureActiveNotice', { seconds: captureSeconds });
+      } else {
+        notice.set('toolkitWorkbench.captureInactiveNotice', { seconds: captureSeconds });
+      }
     } else {
       noticeKind.value = specialNotice ? 'warn' : 'ok';
       const title = String(tab.title || tab.url);
-      const prefix =
-        specialNotice ||
-        (fallback
-          ? t('toolkitWorkbench.loadedFallbackPage', { title })
-          : t('toolkitWorkbench.loadedCurrentPage', { title }));
-      notice.value = `${prefix}${switched ? t('toolkitWorkbench.switchedToBasic') : ''}${
-        loadedParams ? t('toolkitWorkbench.splitParamsSuffix', { count: loadedParams }) : ''
-      }${
+      const parts: LiveSegment[] = [];
+      if (specialNotice) parts.push(specialNotice);
+      else if (fallback) parts.push(liveSegment('toolkitWorkbench.loadedFallbackPage', { title }));
+      else parts.push(liveSegment('toolkitWorkbench.loadedCurrentPage', { title }));
+      if (switched) parts.push(liveSegment('toolkitWorkbench.switchedToBasic'));
+      if (loadedParams) {
+        parts.push(liveSegment('toolkitWorkbench.splitParamsSuffix', { count: loadedParams }));
+      }
+      parts.push(
         body.value
-          ? t('toolkitWorkbench.filledWithBody', { count: headers.length })
-          : t('toolkitWorkbench.filledWithoutBody', { count: headers.length })
-      }`;
+          ? liveSegment('toolkitWorkbench.filledWithBody', { count: headers.length })
+          : liveSegment('toolkitWorkbench.filledWithoutBody', { count: headers.length }),
+      );
+      notice.setSegments(parts);
     }
     return true;
   } catch (err: any) {
-    error.value = String(err?.message || err);
+    error.setRaw(err?.message || err);
     return false;
   }
 }
@@ -786,7 +808,7 @@ async function loadCurrentAndReplay(): Promise<void> {
     );
     if (!confirmed) {
       noticeKind.value = 'ok';
-      notice.value = t('toolkitWorkbench.replayCancelled');
+      notice.set('toolkitWorkbench.replayCancelled');
       return;
     }
   }
@@ -797,7 +819,7 @@ function splitParams(): void {
   if (mode.value === 'raw') {
     mode.value = 'basic';
     noticeKind.value = 'ok';
-    notice.value = t('toolkitWorkbench.switchedBasicForSplit');
+    notice.set('toolkitWorkbench.switchedBasicForSplit');
   }
   try {
     const target = new URL(normalizedTarget());
@@ -807,7 +829,7 @@ function splitParams(): void {
     url.value = target.toString();
     response.value = null;
   } catch {
-    error.value = t('toolkitWorkbench.splitInvalidUrl');
+    error.set('toolkitWorkbench.splitInvalidUrl');
   }
 }
 
@@ -830,14 +852,14 @@ function applyParsedRequest(
   );
   body.value = parsed.request.body;
   if (switchMode) mode.value = 'basic';
-  error.value = '';
+  error.clear();
   response.value = null;
 }
 
 function parseRaw(): void {
   const parsed = parseRawWithScheme(rawText.value);
   if (!parsed.ok) {
-    error.value = parsed.error;
+    error.setRaw(parsed.error);
     return;
   }
   applyParsedRequest(parsed, true);
@@ -861,7 +883,7 @@ function copyCurl(): void {
     }
     const parsed = parseRawWithScheme(toWireRawMessage(rawSource));
     if (!parsed.ok) {
-      error.value = parsed.error;
+      error.setRaw(parsed.error);
       return;
     }
     target = parsed.request.url;
@@ -1344,8 +1366,8 @@ function importCurl(): void {
   let authHeaderRemoved = false;
   let bearerToken = '';
   let useGet = false;
-  const unsupported: string[] = [];
-  notice.value = '';
+  const unsupported: LiveSegment[] = [];
+  notice.clear();
   const previousHeaders = headers.map((row) => ({ key: row.key, value: row.value }));
   const previousParams = params.map((row) => ({ key: row.key, value: row.value }));
   const previousFollow = followRedirects.value;
@@ -1414,14 +1436,16 @@ function importCurl(): void {
     ) {
       const dataValue = tokens[++index] || '';
       if (dataValue.startsWith('@')) {
-        unsupported.push(t('toolkitWorkbench.curl.dataFileLiteral', { value: dataValue }));
+        unsupported.push(
+          liveSegment('toolkitWorkbench.curl.dataFileLiteral', { value: dataValue }),
+        );
       }
       appendBody(dataValue);
       if (!importedMethod) importedMethod = 'POST';
     } else if (token === '--data-urlencode') {
       const pair = tokens[++index] || '';
       if (pair.indexOf('=') < 0 && pair.indexOf('@') >= 0) {
-        unsupported.push(t('toolkitWorkbench.curl.dataUrlencodeFile', { value: pair }));
+        unsupported.push(liveSegment('toolkitWorkbench.curl.dataUrlencodeFile', { value: pair }));
       } else {
         const eq = pair.indexOf('=');
         if (eq < 0) appendBody(curlUrlEncode(pair));
@@ -1432,7 +1456,7 @@ function importCurl(): void {
     } else if (token === '--json') {
       const jsonBody = tokens[++index] || '';
       if (jsonBody.startsWith('@')) {
-        unsupported.push(t('toolkitWorkbench.curl.jsonFileLiteral', { value: jsonBody }));
+        unsupported.push(liveSegment('toolkitWorkbench.curl.jsonFileLiteral', { value: jsonBody }));
       }
       appendBody(jsonBody);
       if (!importedMethod) importedMethod = 'POST';
@@ -1450,7 +1474,7 @@ function importCurl(): void {
           encoded = query.slice(1);
         } else if (query.indexOf('=') < 0 && query.indexOf('@') >= 0) {
           // curl only treats `@file` / `name@file` (no `=`) as a file read.
-          unsupported.push(t('toolkitWorkbench.curl.urlQueryFile', { value: query }));
+          unsupported.push(liveSegment('toolkitWorkbench.curl.urlQueryFile', { value: query }));
         } else {
           // curl encodes only the content after the first `=`; the name is
           // appended verbatim (so `a%20b=1` stays `a%20b=1`, `a&b=1` looks
@@ -1464,13 +1488,17 @@ function importCurl(): void {
       }
     } else if (token === '--request-target' || token === '--unix-socket') {
       const value = tokens[++index] || '';
-      unsupported.push(t('toolkitWorkbench.curl.optionUnsupportedSimple', { token, value }));
+      unsupported.push(
+        liveSegment('toolkitWorkbench.curl.optionUnsupportedSimple', { token, value }),
+      );
     } else if (token === '-F' || token === '--form' || token === '--form-string') {
       const formValue = tokens[++index] || '';
-      unsupported.push(t('toolkitWorkbench.curl.multipartForm', { value: formValue || token }));
+      unsupported.push(
+        liveSegment('toolkitWorkbench.curl.multipartForm', { value: formValue || token }),
+      );
     } else if (token === '-T' || token === '--upload-file') {
       const upload = tokens[++index] || '';
-      unsupported.push(t('toolkitWorkbench.curl.fileUpload', { value: upload || token }));
+      unsupported.push(liveSegment('toolkitWorkbench.curl.fileUpload', { value: upload || token }));
     } else if (token === '-u' || token === '--user') {
       userCredentials = tokens[++index] || '';
     } else if (
@@ -1492,13 +1520,17 @@ function importCurl(): void {
       if (referer) addHeader('Referer', referer);
     } else if (token === '--retry' || token === '--connect-timeout' || token === '--limit-rate') {
       const value = tokens[++index] || '';
-      unsupported.push(t('toolkitWorkbench.curl.optionUnsupportedWithValue', { token, value }));
+      unsupported.push(
+        liveSegment('toolkitWorkbench.curl.optionUnsupportedWithValue', { token, value }),
+      );
     } else if (token === '-b' || token === '--cookie') {
       const cookieValue = tokens[++index] || '';
       // curl treats a value without `=` as a cookie-jar filename, not a
       // Cookie header. Never send the filename as cookie data.
       if (cookieValue && !cookieValue.includes('=')) {
-        unsupported.push(t('toolkitWorkbench.curl.cookieFile', { token, value: cookieValue }));
+        unsupported.push(
+          liveSegment('toolkitWorkbench.curl.cookieFile', { token, value: cookieValue }),
+        );
       } else if (cookieValue) {
         addHeader('Cookie', cookieValue);
       }
@@ -1510,7 +1542,7 @@ function importCurl(): void {
       token === '--ssl-no-revoke' ||
       token === '--ca-native'
     ) {
-      unsupported.push(t('toolkitWorkbench.curl.tlsPolicy', { token }));
+      unsupported.push(liveSegment('toolkitWorkbench.curl.tlsPolicy', { token }));
     } else if (
       token === '--cacert' ||
       token === '--capath' ||
@@ -1525,11 +1557,11 @@ function importCurl(): void {
       token === '--proxy-capath'
     ) {
       const value = tokens[++index] || '';
-      unsupported.push(t('toolkitWorkbench.curl.tlsCustom', { token, value }));
+      unsupported.push(liveSegment('toolkitWorkbench.curl.tlsCustom', { token, value }));
     } else if (token === '--aws-sigv4') {
       const value = tokens[++index] || '';
       authScheme = 'aws-sigv4';
-      unsupported.push(t('toolkitWorkbench.curl.awsSigv4', { value }));
+      unsupported.push(liveSegment('toolkitWorkbench.curl.awsSigv4', { value }));
     } else if (
       token === '--doh-url' ||
       token === '--proxy-crlfile' ||
@@ -1545,7 +1577,9 @@ function importCurl(): void {
       token === '--ipfs-gateway'
     ) {
       const value = tokens[++index] || '';
-      unsupported.push(t('toolkitWorkbench.curl.optionUnsupportedWithValue', { token, value }));
+      unsupported.push(
+        liveSegment('toolkitWorkbench.curl.optionUnsupportedWithValue', { token, value }),
+      );
     } else if (
       token === '-x' ||
       token === '--proxy' ||
@@ -1572,7 +1606,7 @@ function importCurl(): void {
       token === '--abstract-unix-socket'
     ) {
       const value = tokens[++index] || '';
-      unsupported.push(t('toolkitWorkbench.curl.browserOwnNetwork', { token, value }));
+      unsupported.push(liveSegment('toolkitWorkbench.curl.browserOwnNetwork', { token, value }));
     } else if (CURL_VALUE_OPTIONS.has(token)) index += 1;
     else if (token.startsWith('--') && !CURL_BOOLEAN_OPTIONS.has(token)) {
       // Unknown long option: consume the next token as its value only when a
@@ -1593,9 +1627,11 @@ function importCurl(): void {
         (!valueFollowedByOption || laterUrlCandidate)
       ) {
         index += 1;
-        unsupported.push(t('toolkitWorkbench.curl.optionUnsupportedWithValue', { token, value }));
+        unsupported.push(
+          liveSegment('toolkitWorkbench.curl.optionUnsupportedWithValue', { token, value }),
+        );
       } else {
-        unsupported.push(t('toolkitWorkbench.curl.optionUnsupportedNoValue', { token }));
+        unsupported.push(liveSegment('toolkitWorkbench.curl.optionUnsupportedNoValue', { token }));
       }
     } else if (!token.startsWith('-')) {
       // Prefer the token that looks most like a real URL; on a tie take the
@@ -1633,7 +1669,7 @@ function importCurl(): void {
     if (authHeaderRemoved) {
       // `-H 'Authorization:'` explicitly disables authentication.
     } else if (authHeaderExplicit) {
-      unsupported.push(t('toolkitWorkbench.curl.explicitAuthHeader'));
+      unsupported.push(liveSegment('toolkitWorkbench.curl.explicitAuthHeader'));
     } else if (!authScheme || authScheme === 'basic') {
       if (credentials.includes(':')) {
         addHeader('Authorization', `Basic ${btoa(unescape(encodeURIComponent(credentials)))}`);
@@ -1642,18 +1678,18 @@ function importCurl(): void {
       // Digest/NTLM/Negotiate/Bearer/SigV4 cannot be reproduced; never
       // downgrade the credential to a Basic header.
       const label = userCredentials
-        ? t('toolkitWorkbench.curl.uCredentials')
-        : t('toolkitWorkbench.curl.urlCredentials');
+        ? liveSegment('toolkitWorkbench.curl.uCredentials')
+        : liveSegment('toolkitWorkbench.curl.urlCredentials');
       const reason =
         authScheme === 'bearer'
-          ? t('toolkitWorkbench.curl.bearerUsed')
-          : t('toolkitWorkbench.curl.authSchemeUnsupported', { scheme: authScheme });
-      unsupported.push(t('toolkitWorkbench.curl.credentialsIgnored', { label, reason }));
+          ? liveSegment('toolkitWorkbench.curl.bearerUsed')
+          : liveSegment('toolkitWorkbench.curl.authSchemeUnsupported', { scheme: authScheme });
+      unsupported.push(liveSegment('toolkitWorkbench.curl.credentialsIgnored', { label, reason }));
     }
   }
   if (!importedUrl) {
     restoreImportState();
-    error.value = t('toolkitWorkbench.curl.noUrl');
+    error.set('toolkitWorkbench.curl.noUrl');
     return;
   }
   const extraQuery = useGet
@@ -1667,7 +1703,7 @@ function importCurl(): void {
       importedUrl = target.toString();
     } catch {
       restoreImportState();
-      error.value = t('toolkitWorkbench.curl.invalidUrlForOption', {
+      error.set('toolkitWorkbench.curl.invalidUrlForOption', {
         option: useGet ? '-G' : '--url-query',
       });
       return;
@@ -1680,10 +1716,10 @@ function importCurl(): void {
   mode.value = 'basic';
   regenerateRawText();
   // Keep the cURL panel open so the parsed command can be inspected/exported.
-  error.value = '';
+  error.clear();
   if (unsupported.length) {
-    notice.value = t('toolkitWorkbench.curl.unsupportedSummary', {
-      items: unsupported.join('、'),
+    notice.set('toolkitWorkbench.curl.unsupportedSummary', {
+      items: unsupported,
     });
   }
 }
@@ -1701,6 +1737,12 @@ function prettyBody(value: WorkbenchResponse): string {
 }
 
 const responseBody = computed(() => (response.value ? prettyBody(response.value) : ''));
+const localizedResponseWarnings = computed(() =>
+  (response.value?.warnings ?? [])
+    .filter(Boolean)
+    .map((warning) => localizeToolkitMessage(warning, t))
+    .join(' '),
+);
 const rawResponse = computed(() => {
   const current = response.value;
   if (!current) return '';
@@ -1731,7 +1773,7 @@ async function copyText(text: string, label: string): Promise<void> {
       if (copied.value === label) copied.value = '';
     }, 1500);
   } catch {
-    error.value = t('toolkitWorkbench.copyFailed');
+    error.set('toolkitWorkbench.copyFailed');
   }
 }
 
@@ -1774,10 +1816,10 @@ async function saveResponse(): Promise<void> {
     });
     if (current.truncated) {
       noticeKind.value = 'warn';
-      notice.value = t('toolkitWorkbench.responseTruncatedDownload');
+      notice.set('toolkitWorkbench.responseTruncatedDownload');
     }
   } catch {
-    error.value = t('toolkitWorkbench.saveFailed');
+    error.set('toolkitWorkbench.saveFailed');
   } finally {
     setTimeout(() => URL.revokeObjectURL(objectUrl), 10_000);
   }
@@ -1884,7 +1926,7 @@ async function saveHistory(): Promise<void> {
     await chrome.storage.local.set({ [HISTORY_KEY]: plain });
   } catch {
     noticeKind.value = 'warn';
-    notice.value = t('toolkitWorkbench.historySaveFailed');
+    notice.set('toolkitWorkbench.historySaveFailed');
   }
 }
 
@@ -1949,7 +1991,7 @@ function restoreHistory(entry: HistoryEntry): void {
   followRedirects.value = entry.followRedirects !== false;
   timeout.value = entry.timeout !== undefined ? entry.timeout : 15;
   mode.value = 'basic';
-  error.value = '';
+  error.clear();
   // Regenerate from the loaded fields (including current environment vars).
   regenerateRawText();
   response.value = entry.response
@@ -1971,9 +2013,9 @@ function restoreHistory(entry: HistoryEntry): void {
   respTab.value = 'raw';
   if (entry.bodyTruncated || entry.response?.bodyTruncated) {
     noticeKind.value = 'warn';
-    notice.value = t('toolkitWorkbench.historyTruncatedNotice');
+    notice.set('toolkitWorkbench.historyTruncatedNotice');
   } else {
-    notice.value = '';
+    notice.clear();
   }
 }
 
@@ -1987,7 +2029,7 @@ async function replayHistory(entry: HistoryEntry, sendNow: boolean): Promise<voi
     );
     if (!confirmed) {
       noticeKind.value = 'ok';
-      notice.value = t('toolkitWorkbench.replayCancelled');
+      notice.set('toolkitWorkbench.replayCancelled');
       return;
     }
   }
@@ -2003,7 +2045,7 @@ function toggleHistoryCompare(id: string, checked: boolean, event?: Event): void
     if (selectedHistoryIds.value.length >= 2) {
       if (event?.target) (event.target as HTMLInputElement).checked = false;
       noticeKind.value = 'warn';
-      notice.value = t('toolkitWorkbench.historyCompareMax');
+      notice.set('toolkitWorkbench.historyCompareMax');
       return;
     }
     selectedHistoryIds.value = [...selectedHistoryIds.value, id];
@@ -2033,7 +2075,9 @@ function currentDiffSide(): DiffSide | null {
   const current = response.value;
   if (!current) return null;
   return {
-    label: t('toolkitWorkbench.currentResponse'),
+    get label() {
+      return t('toolkitWorkbench.currentResponse');
+    },
     status: current.status,
     statusText: current.statusText,
     headers: { ...current.headers },
@@ -2048,20 +2092,20 @@ function compareSelectedHistory(): void {
   const entries = selectedHistoryEntries.value;
   if (entries.length !== 2) {
     noticeKind.value = 'warn';
-    notice.value = t('toolkitWorkbench.selectTwoHistory');
+    notice.set('toolkitWorkbench.selectTwoHistory');
     return;
   }
   const ordered = [...entries].sort((left, right) => left.time - right.time);
   if (!ordered[0].response || !ordered[1].response) {
     noticeKind.value = 'warn';
-    notice.value = t('toolkitWorkbench.historyMissingResponse');
+    notice.set('toolkitWorkbench.historyMissingResponse');
     return;
   }
   diffLeft.value = historyDiffSide(ordered[0]);
   diffRight.value = historyDiffSide(ordered[1]);
   diffOpen.value = true;
-  error.value = '';
-  notice.value = '';
+  error.clear();
+  notice.clear();
 }
 
 /** Compare the current response with the single selected history entry. */
@@ -2069,25 +2113,25 @@ function compareCurrentWithHistory(): void {
   const entries = selectedHistoryEntries.value;
   if (entries.length !== 1) {
     noticeKind.value = 'warn';
-    notice.value = t('toolkitWorkbench.selectOneHistory');
+    notice.set('toolkitWorkbench.selectOneHistory');
     return;
   }
   const current = currentDiffSide();
   if (!current) {
     noticeKind.value = 'warn';
-    notice.value = t('toolkitWorkbench.noCurrentResponse');
+    notice.set('toolkitWorkbench.noCurrentResponse');
     return;
   }
   if (!entries[0].response) {
     noticeKind.value = 'warn';
-    notice.value = t('toolkitWorkbench.historyMissingResponse');
+    notice.set('toolkitWorkbench.historyMissingResponse');
     return;
   }
   diffLeft.value = historyDiffSide(entries[0]);
   diffRight.value = current;
   diffOpen.value = true;
-  error.value = '';
-  notice.value = '';
+  error.clear();
+  notice.clear();
 }
 
 async function clearHistory(): Promise<void> {
@@ -2122,13 +2166,13 @@ async function exportHistoryHar(): Promise<void> {
         filename: `workbench-history-${stamp}.har`,
       });
       noticeKind.value = 'ok';
-      notice.value = t('toolkitWorkbench.historyExportedHar', { count: built.entries });
+      notice.set('toolkitWorkbench.historyExportedHar', { count: built.entries });
     } finally {
       setTimeout(() => URL.revokeObjectURL(url), 10_000);
     }
   } catch (err: any) {
     noticeKind.value = 'warn';
-    notice.value = t('toolkitWorkbench.historyExportHarFailed', {
+    notice.set('toolkitWorkbench.historyExportHarFailed', {
       error: String(err?.message || err),
     });
   }
@@ -2141,7 +2185,7 @@ async function onHarFileSelected(event: Event): Promise<void> {
   if (!file) return;
   if (file.size > 5 * 1024 * 1024) {
     noticeKind.value = 'warn';
-    notice.value = t('toolkitWorkbench.harTooLarge');
+    notice.set('toolkitWorkbench.harTooLarge');
     return;
   }
   try {
@@ -2151,16 +2195,18 @@ async function onHarFileSelected(event: Event): Promise<void> {
     history.value = [...imported, ...history.value].slice(0, MAX_HISTORY);
     await saveHistory();
     noticeKind.value = 'ok';
-    notice.value = t('toolkitWorkbench.harImported', { count: imported.length });
+    notice.set('toolkitWorkbench.harImported', { count: imported.length });
   } catch (err: any) {
     noticeKind.value = 'warn';
-    notice.value = t('toolkitWorkbench.harImportFailed', {
+    notice.set('toolkitWorkbench.harImportFailed', {
       error: String(err?.message || err),
     });
   }
 }
 
 // --- Collections -----------------------------------------------------------
+
+type NoticeInput = LiveSegment | string | null | undefined;
 
 function errorMessage(err: unknown): string {
   if (err instanceof WorkbenchCollectionError || err instanceof WorkbenchEnvironmentError) {
@@ -2172,19 +2218,22 @@ function errorMessage(err: unknown): string {
 /** Persist a complete next state; only assign it after storage accepts it. */
 async function commitCollections(
   next: WorkbenchCollection[],
-  successMessage: string,
+  successMessage: NoticeInput,
 ): Promise<boolean> {
   if (collectionsBusy.value) return false;
   collectionsBusy.value = true;
   try {
     await saveCollections(next);
     collections.value = next;
-    noticeKind.value = 'ok';
-    notice.value = successMessage;
+    if (successMessage) {
+      noticeKind.value = 'ok';
+      if (typeof successMessage === 'string') notice.setRaw(successMessage);
+      else notice.set(successMessage.key, successMessage.params);
+    }
     return true;
   } catch (err) {
     noticeKind.value = 'warn';
-    notice.value = errorMessage(err);
+    notice.setRaw(errorMessage(err));
     return false;
   } finally {
     collectionsBusy.value = false;
@@ -2204,10 +2253,10 @@ function defaultRequestName(): string {
 
 function openSaveCollectionDialog(): void {
   if (!url.value.trim()) {
-    error.value = t('toolkitWorkbench.needUrlBeforeSave');
+    error.set('toolkitWorkbench.needUrlBeforeSave');
     return;
   }
-  collectionDialogError.value = '';
+  collectionDialogError.clear();
   collectionForm.collectionId = collections.value[0]?.id ?? '__new';
   collectionForm.newCollectionName = '';
   collectionForm.name = defaultRequestName();
@@ -2217,14 +2266,14 @@ function openSaveCollectionDialog(): void {
 }
 
 function openCreateCollectionDialog(): void {
-  collectionDialogError.value = '';
+  collectionDialogError.clear();
   collectionForm.collectionId = '';
   collectionForm.name = '';
   collectionDialog.value = 'create';
 }
 
 function openRenameCollectionDialog(collection: WorkbenchCollection): void {
-  collectionDialogError.value = '';
+  collectionDialogError.clear();
   collectionForm.collectionId = collection.id;
   collectionForm.name = collection.name;
   collectionDialog.value = 'rename';
@@ -2232,7 +2281,7 @@ function openRenameCollectionDialog(collection: WorkbenchCollection): void {
 
 function closeCollectionDialog(): void {
   collectionDialog.value = '';
-  collectionDialogError.value = '';
+  collectionDialogError.clear();
 }
 
 function parseTagText(value: string): string[] {
@@ -2246,11 +2295,11 @@ async function submitCollectionDialog(): Promise<void> {
   const name = collectionForm.name.trim();
   if (collectionDialog.value === 'create') {
     if (!name) {
-      collectionDialogError.value = t('toolkitWorkbench.collectionNameRequired');
+      collectionDialogError.set('toolkitWorkbench.collectionNameRequired');
       return;
     }
     if (collections.value.length >= MAX_COLLECTIONS) {
-      collectionDialogError.value = t('toolkitWorkbench.collectionLimitReached', {
+      collectionDialogError.set('toolkitWorkbench.collectionLimitReached', {
         max: MAX_COLLECTIONS,
       });
       return;
@@ -2259,7 +2308,7 @@ async function submitCollectionDialog(): Promise<void> {
     if (
       await commitCollections(
         [...collections.value, collection],
-        t('toolkitWorkbench.collectionCreated', { name }),
+        liveSegment('toolkitWorkbench.collectionCreated', { name }),
       )
     ) {
       closeCollectionDialog();
@@ -2269,32 +2318,34 @@ async function submitCollectionDialog(): Promise<void> {
   if (collectionDialog.value === 'rename') {
     const target = collections.value.find((item) => item.id === collectionForm.collectionId);
     if (!target) {
-      collectionDialogError.value = t('toolkitWorkbench.collectionNotFound');
+      collectionDialogError.set('toolkitWorkbench.collectionNotFound');
       return;
     }
     if (!name) {
-      collectionDialogError.value = t('toolkitWorkbench.newCollectionNameRequired');
+      collectionDialogError.set('toolkitWorkbench.newCollectionNameRequired');
       return;
     }
     const next = collections.value.map((item) =>
       item.id === target.id ? { ...item, name, updatedAt: Date.now() } : item,
     );
-    if (await commitCollections(next, t('toolkitWorkbench.collectionRenamed', { name }))) {
+    if (
+      await commitCollections(next, liveSegment('toolkitWorkbench.collectionRenamed', { name }))
+    ) {
       closeCollectionDialog();
     }
     return;
   }
   if (collectionDialog.value === 'save') {
     if (!url.value.trim()) {
-      collectionDialogError.value = t('toolkitWorkbench.requestUrlEmpty');
+      collectionDialogError.set('toolkitWorkbench.requestUrlEmpty');
       return;
     }
     if (!name) {
-      collectionDialogError.value = t('toolkitWorkbench.requestNameRequired');
+      collectionDialogError.set('toolkitWorkbench.requestNameRequired');
       return;
     }
     if (new TextEncoder().encode(body.value).byteLength > MAX_ITEM_BODY_BYTES) {
-      collectionDialogError.value = t('toolkitWorkbench.bodyTooLargeForCollection', {
+      collectionDialogError.set('toolkitWorkbench.bodyTooLargeForCollection', {
         kb: Math.round(MAX_ITEM_BODY_BYTES / 1024),
       });
       return;
@@ -2320,7 +2371,7 @@ async function submitCollectionDialog(): Promise<void> {
     );
     if (!target) {
       if (collections.value.length >= MAX_COLLECTIONS) {
-        collectionDialogError.value = t('toolkitWorkbench.collectionLimitReached', {
+        collectionDialogError.set('toolkitWorkbench.collectionLimitReached', {
           max: MAX_COLLECTIONS,
         });
         return;
@@ -2338,7 +2389,7 @@ async function submitCollectionDialog(): Promise<void> {
     if (
       await commitCollections(
         next,
-        t('toolkitWorkbench.savedToCollection', { name, collection: target.name }),
+        liveSegment('toolkitWorkbench.savedToCollection', { name, collection: target.name }),
       )
     ) {
       closeCollectionDialog();
@@ -2358,13 +2409,16 @@ async function deleteCollection(collection: WorkbenchCollection): Promise<void> 
   )
     return;
   const next = collections.value.filter((item) => item.id !== collection.id);
-  await commitCollections(next, t('toolkitWorkbench.collectionDeleted', { name: collection.name }));
+  await commitCollections(
+    next,
+    liveSegment('toolkitWorkbench.collectionDeleted', { name: collection.name }),
+  );
 }
 
 function loadSavedRequest(collection: WorkbenchCollection, item: SavedRequest): void {
   lastRequest.value = null;
   response.value = null;
-  error.value = '';
+  error.clear();
   method.value = item.method || 'GET';
   url.value = item.url || '';
   body.value = typeof item.body === 'string' ? item.body : '';
@@ -2377,7 +2431,7 @@ function loadSavedRequest(collection: WorkbenchCollection, item: SavedRequest): 
   respTab.value = 'raw';
   regenerateRawText();
   noticeKind.value = 'ok';
-  notice.value = t('toolkitWorkbench.savedRequestLoaded', {
+  notice.set('toolkitWorkbench.savedRequestLoaded', {
     item: item.name,
     collection: collection.name,
   });
@@ -2402,7 +2456,7 @@ async function renameSavedRequest(
         }
       : entry,
   );
-  await commitCollections(next, t('toolkitWorkbench.requestRenamed', { name: trimmed }));
+  await commitCollections(next, liveSegment('toolkitWorkbench.requestRenamed', { name: trimmed }));
 }
 
 async function deleteSavedRequest(
@@ -2427,7 +2481,10 @@ async function deleteSavedRequest(
         }
       : entry,
   );
-  await commitCollections(next, t('toolkitWorkbench.requestDeleted', { name: item.name }));
+  await commitCollections(
+    next,
+    liveSegment('toolkitWorkbench.requestDeleted', { name: item.name }),
+  );
 }
 
 async function downloadTextFile(text: string, filename: string, type: string): Promise<void> {
@@ -2451,12 +2508,12 @@ async function exportCollectionsJson(): Promise<void> {
       'application/json',
     );
     noticeKind.value = 'ok';
-    notice.value = t('toolkitWorkbench.collectionsExported', {
+    notice.set('toolkitWorkbench.collectionsExported', {
       count: collections.value.length,
     });
   } catch (err) {
     noticeKind.value = 'warn';
-    notice.value = t('toolkitWorkbench.exportCollectionsFailed', {
+    notice.set('toolkitWorkbench.exportCollectionsFailed', {
       error: errorMessage(err),
     });
   }
@@ -2476,7 +2533,7 @@ async function onCollectionsFileSelected(event: Event): Promise<void> {
     const result = parseCollectionsDocument(text);
     if (collections.value.length + result.collections.length > MAX_COLLECTIONS) {
       noticeKind.value = 'warn';
-      notice.value = t('toolkitWorkbench.importWouldExceed', { max: MAX_COLLECTIONS });
+      notice.set('toolkitWorkbench.importWouldExceed', { max: MAX_COLLECTIONS });
       return;
     }
     const merged = normalizeCollections([...collections.value, ...result.collections]);
@@ -2484,7 +2541,7 @@ async function onCollectionsFileSelected(event: Event): Promise<void> {
     if (await commitCollections(merged, message)) collectionsOpen.value = true;
   } catch (err) {
     noticeKind.value = 'warn';
-    notice.value = t('toolkitWorkbench.importCollectionsFailed', {
+    notice.set('toolkitWorkbench.importCollectionsFailed', {
       error: errorMessage(err),
     });
   }
@@ -2492,7 +2549,7 @@ async function onCollectionsFileSelected(event: Event): Promise<void> {
 
 // --- Environments ----------------------------------------------------------
 
-async function persistEnvironments(successMessage = ''): Promise<boolean> {
+async function persistEnvironments(successMessage: NoticeInput = ''): Promise<boolean> {
   try {
     await saveEnvironmentState({
       environments: environments.value,
@@ -2500,12 +2557,13 @@ async function persistEnvironments(successMessage = ''): Promise<boolean> {
     });
     if (successMessage) {
       noticeKind.value = 'ok';
-      notice.value = successMessage;
+      if (typeof successMessage === 'string') notice.setRaw(successMessage);
+      else notice.set(successMessage.key, successMessage.params);
     }
     return true;
   } catch (err) {
     noticeKind.value = 'warn';
-    notice.value = errorMessage(err);
+    notice.setRaw(errorMessage(err));
     return false;
   }
 }
@@ -2517,7 +2575,7 @@ function onActiveEnvChange(): void {
 function createEnvironment(): void {
   if (environments.value.length >= MAX_ENVIRONMENTS) {
     noticeKind.value = 'warn';
-    notice.value = t('toolkitWorkbench.envLimitReached', { max: MAX_ENVIRONMENTS });
+    notice.set('toolkitWorkbench.envLimitReached', { max: MAX_ENVIRONMENTS });
     return;
   }
   const environment = makeEnvironment(
@@ -2526,17 +2584,19 @@ function createEnvironment(): void {
   environments.value = [...environments.value, environment];
   activeEnvId.value = environment.id;
   environmentsOpen.value = true;
-  void persistEnvironments(t('toolkitWorkbench.environmentCreated'));
+  void persistEnvironments(liveSegment('toolkitWorkbench.environmentCreated'));
 }
 
 function deleteEnvironment(): void {
   const target = activeEnvironment.value;
   if (!target) return;
-  if (!confirm(t('toolkitWorkbench.confirmDeleteEnv', { name: target.name }))) return;
+  if (!confirm(t('toolkitWorkbench.confirmDeleteEnv', { name: envLabel(target.name) }))) return;
   const next = environments.value.filter((environment) => environment.id !== target.id);
   environments.value = next;
   activeEnvId.value = next[0]?.id ?? '';
-  void persistEnvironments(t('toolkitWorkbench.environmentDeleted', { name: target.name }));
+  void persistEnvironments(
+    liveSegment('toolkitWorkbench.environmentDeleted', { name: envLabel(target.name) }),
+  );
 }
 
 function addEnvironmentVariable(): void {
@@ -2544,7 +2604,7 @@ function addEnvironmentVariable(): void {
   if (!target) return;
   if (target.vars.length >= MAX_ENV_VARS) {
     noticeKind.value = 'warn';
-    notice.value = t('toolkitWorkbench.envVarLimitReached', { max: MAX_ENV_VARS });
+    notice.set('toolkitWorkbench.envVarLimitReached', { max: MAX_ENV_VARS });
     return;
   }
   target.vars.push(makeEnvironmentVariable());
@@ -2564,8 +2624,19 @@ function onEnvironmentEdited(): void {
   void persistEnvironments();
 }
 
+function envLabel(name: string | undefined): string {
+  return localizeToolkitDataLabel(name || '', t);
+}
+
+const activeEnvNameDisplay = computed({
+  get: () => envLabel(activeEnvironment.value?.name),
+  set: (value: string) => {
+    if (activeEnvironment.value) activeEnvironment.value.name = value;
+  },
+});
+
 function historyTime(time: number): string {
-  return new Date(time).toLocaleTimeString();
+  return new Date(time).toLocaleTimeString(locale.value);
 }
 
 onMounted(() => {
@@ -2576,7 +2647,7 @@ onMounted(() => {
     const state = getCollectionsLoadState();
     if (state.status === 'error') {
       noticeKind.value = 'warn';
-      notice.value = t('toolkitWorkbench.collectionsLoadFailed', {
+      notice.set('toolkitWorkbench.collectionsLoadFailed', {
         error: state.error || t('toolkitWorkbench.unknownError'),
       });
     }
@@ -2844,7 +2915,7 @@ onMounted(() => {
         >
           <option value="">{{ t('toolkitWorkbench.noEnvironment') }}</option>
           <option v-for="environment in environments" :key="environment.id" :value="environment.id">
-            {{ environment.name }}
+            {{ envLabel(environment.name) }}
           </option>
         </select>
         <button
@@ -2866,14 +2937,14 @@ onMounted(() => {
       <p v-if="unresolvedPreview.length" class="tk-warn" role="status">
         {{
           t('toolkitWorkbench.unresolvedPreview', {
-            names: unresolvedPreview.join('、'),
+            names: unresolvedPreview.join(t('toolkitNetwork.common.listSeparator')),
           })
         }}
       </p>
       <p v-else-if="activeEnvironment" class="tk-hint">
         {{
           t('toolkitWorkbench.activeEnvHintPrefix', {
-            name: activeEnvironment.name,
+            name: envLabel(activeEnvironment.name),
             count: activeEnvironment.vars.length,
           })
         }}
@@ -2886,7 +2957,7 @@ onMounted(() => {
             <label :for="'wb-env-name'">{{ t('toolkitWorkbench.envNameLabel') }}</label>
             <input
               id="wb-env-name"
-              v-model="activeEnvironment.name"
+              v-model="activeEnvNameDisplay"
               maxlength="80"
               @change="onEnvironmentEdited"
             />
@@ -2959,7 +3030,7 @@ onMounted(() => {
     </section>
 
     <section class="tk-section">
-      <div class="tk-row">
+      <div class="tk-row wb-response-head">
         <h3 style="margin: 0">{{ t('toolkitWorkbench.response') }}</h3>
         <span
           v-if="response"
@@ -2976,26 +3047,28 @@ onMounted(() => {
             · {{ t('toolkitWorkbench.responseTruncated') }}</template
           >
         </span>
-        <button
-          class="tk-btn small ghost"
-          type="button"
-          :disabled="!url"
-          @click="openResponsePage(response, responseTarget())"
-        >
-          {{ t('toolkitWorkbench.openResponseInPage') }}
-        </button>
-        <button
-          class="tk-btn small ghost"
-          type="button"
-          :disabled="!response || selectedHistoryIds.length !== 1"
-          :title="t('toolkitWorkbench.compareCurrentTooltip')"
-          @click="compareCurrentWithHistory"
-        >
-          {{ t('toolkitWorkbench.compareCurrent') }}
-        </button>
+        <div class="wb-response-actions">
+          <button
+            class="tk-btn small ghost"
+            type="button"
+            :disabled="!url"
+            @click="openResponsePage(response, responseTarget())"
+          >
+            {{ t('toolkitWorkbench.openResponseInPage') }}
+          </button>
+          <button
+            class="tk-btn small ghost"
+            type="button"
+            :disabled="!response || selectedHistoryIds.length !== 1"
+            :title="t('toolkitWorkbench.compareCurrentTooltip')"
+            @click="compareCurrentWithHistory"
+          >
+            {{ t('toolkitWorkbench.compareCurrent') }}
+          </button>
+        </div>
       </div>
       <p v-if="response?.warnings?.length" class="tk-warn" role="alert">
-        {{ response.warnings.join(' ') }}
+        {{ localizedResponseWarnings }}
       </p>
       <template v-if="response">
         <div class="wb-tabs">
@@ -3288,7 +3361,7 @@ onMounted(() => {
             @click="restoreHistory(entry)"
           >
             <b>{{ entry.method }}</b>
-            <span>{{ entry.url }}</span>
+            <span :title="entry.url">{{ entry.url }}</span>
             <em>{{ entry.status }} · {{ entry.elapsedMs }}ms · {{ historyTime(entry.time) }}</em>
           </button>
           <button
@@ -3448,6 +3521,10 @@ onMounted(() => {
 .wb-bar.secondary {
   margin-top: 8px;
 }
+.wb-bar.secondary .tk-btn {
+  flex: none;
+  white-space: nowrap;
+}
 .wb-field {
   margin-top: 10px;
 }
@@ -3577,6 +3654,7 @@ onMounted(() => {
 .wb-tablist > button {
   height: 28px;
   padding: 0 11px;
+  white-space: nowrap;
   border: 1px solid var(--ac-border, #e2ddd2);
   border-radius: var(--ac-radius-pill, 999px);
   background: var(--ac-surface-inset, #f4f1ea);
@@ -3919,9 +3997,33 @@ onMounted(() => {
 }
 .wb-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   justify-content: flex-end;
   margin-top: 6px;
+}
+.wb-actions .tk-btn {
+  flex: none;
+}
+.wb-response-head {
+  row-gap: 6px;
+}
+.wb-response-head > .tk-hint {
+  flex: 1 1 auto;
+}
+.wb-response-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-left: auto;
+  min-width: 0;
+  max-width: 100%;
+}
+.wb-response-actions .tk-btn {
+  flex: none;
+  white-space: nowrap;
 }
 @media (max-width: 340px) {
   .wb-scheme {

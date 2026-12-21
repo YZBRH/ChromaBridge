@@ -148,6 +148,8 @@ export const OVERLAY_STYLES = /* css */ `
     --qp-divider: var(--ac-border);
     --qp-input-bg: var(--ac-surface);
     --qp-input-border: var(--ac-border);
+    --qp-glass-divider: var(--ac-border);
+    --qp-glass-input-bg: var(--ac-surface);
   }
 
   /* ===========================================

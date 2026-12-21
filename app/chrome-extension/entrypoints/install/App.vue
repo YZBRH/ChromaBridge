@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { parseUserScriptFile } from 'chromabridge-shared';
 import type { MessageParams } from '@/common/i18n';
+import { localizeParserWarning } from '@/common/i18n/parser-warnings';
 import LanguageToggle from '../shared/components/LanguageToggle.vue';
 import { useDocumentTitle, useUiLocale } from '../shared/composables/useUiLocale';
 
@@ -44,9 +45,20 @@ const sourcePreview = computed(() =>
 );
 const enableAfterInstall = ref(false);
 const resultName = ref('');
-const warnings = ref<string[]>([]);
+const iconFailed = ref(false);
 
 const parsed = computed(() => (sourceText.value ? parseUserScriptFile(sourceText.value) : null));
+const localizedWarnings = computed(() =>
+  (parsed.value?.warnings ?? []).map((warning) =>
+    localizeParserWarning(warning, t, 'pages.install'),
+  ),
+);
+watch(
+  () => sourceText.value,
+  () => {
+    iconFailed.value = false;
+  },
+);
 const fileName = computed(() => {
   try {
     const name = decodeURIComponent(new URL(sourceUrl).pathname.split('/').pop() || '');
@@ -56,6 +68,18 @@ const fileName = computed(() => {
   }
 });
 const meta = computed(() => parsed.value?.meta ?? null);
+const iconSrc = computed(() => {
+  const icon = meta.value?.icon ?? '';
+  if (!icon || iconFailed.value) return '';
+  // The extension CSP blocks http images; fall back before requesting them.
+  return /^(https:|data:|blob:)/i.test(icon) ? icon : '';
+});
+const scriptInitial = computed(() => {
+  const name = meta.value?.name?.trim() ?? '';
+  if (!name || /^[（(]/.test(name)) return 'JS';
+  const letter = Array.from(name).find((character) => /[\p{L}\p{N}]/u.test(character));
+  return letter ? letter.toLocaleUpperCase() : 'JS';
+});
 const matches = computed(() => {
   const value = meta.value;
   if (!value) return [];
@@ -130,7 +154,6 @@ async function load(): Promise<void> {
       }
     }
     sourceText.value = text;
-    warnings.value = parsed.value?.warnings ?? [];
     phase.value = 'ready';
   } catch (error: any) {
     phase.value = 'error';
@@ -257,12 +280,14 @@ onMounted(() => {
         <div class="meta">
           <div class="title-row">
             <img
-              v-if="meta?.icon"
+              v-if="iconSrc"
               class="icon"
-              :src="meta.icon"
+              :src="iconSrc"
               alt=""
               referrerpolicy="no-referrer"
+              @error="iconFailed = true"
             />
+            <span v-else class="icon icon-fallback" aria-hidden="true">{{ scriptInitial }}</span>
             <div class="title-text">
               <h2 :title="meta?.name || t('pages.install.unnamedScript')">
                 {{ meta?.name || t('pages.install.unnamedScript') }}
@@ -327,8 +352,8 @@ onMounted(() => {
           </div>
         </dl>
 
-        <ul v-if="warnings.length" class="warnings">
-          <li v-for="warning in warnings" :key="warning">{{ warning }}</li>
+        <ul v-if="localizedWarnings.length" class="warnings">
+          <li v-for="(warning, index) in localizedWarnings" :key="index">{{ warning }}</li>
         </ul>
 
         <details class="source">
@@ -448,8 +473,22 @@ onMounted(() => {
 .icon {
   width: 40px;
   height: 40px;
+  flex: none;
   border-radius: var(--ac-radius-inner, 8px);
   object-fit: cover;
+}
+.icon-fallback {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  border: 1px solid var(--ac-border, #e2ddd2);
+  background: var(--ac-surface-muted, #efebe3);
+  color: var(--ac-text-muted, #5d574d);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1;
+  user-select: none;
 }
 .title-row h2 {
   margin: 0;
@@ -484,7 +523,7 @@ onMounted(() => {
 }
 .facts > div {
   display: grid;
-  grid-template-columns: 64px 1fr;
+  grid-template-columns: minmax(64px, max-content) minmax(0, 1fr);
   gap: 8px;
 }
 .facts dt {
@@ -494,6 +533,7 @@ onMounted(() => {
 }
 .facts dd {
   margin: 0;
+  min-width: 0;
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
@@ -558,9 +598,13 @@ onMounted(() => {
   font-size: 13px;
   cursor: pointer;
 }
+.enable input {
+  flex: none;
+}
 .actions {
   margin-top: 20px;
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 10px;
 }

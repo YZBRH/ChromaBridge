@@ -174,6 +174,16 @@ export default defineMessages({
     'popup.builder.importNoFlow': '导入失败：未找到工作流数据',
     'popup.builder.importFailed': '导入失败：{reason}',
     'popup.builder.runFailed': '运行失败：{reason}',
+    'popup.builder.warn.skippedInvalidNode': 'Skipped invalid node: {id}',
+    'popup.builder.warn.skippedInvalidEdge': 'Skipped invalid edge: {id}',
+    'popup.builder.warn.draftNoExecutableNode':
+      '工作流没有可执行节点（只有触发器或无效节点），已按草稿保存，入口为 "{id}"；请至少添加一个动作节点后再运行。',
+    'popup.builder.warn.cycleEntryFallback':
+      'No inDegree=0 executable node found (graph may contain cycles); falling back to "{id}" by {rule}',
+    'popup.builder.warn.multipleEntryRoots':
+      'Multiple inDegree=0 executable nodes ({ids}); selected "{id}" by {rule}',
+    'popup.builder.warn.elementTriggerManual':
+      'Element trigger is not fully supported in V3, converting to manual',
 
     // Builder: property panel
     'popup.properties.title': '节点属性',
@@ -781,6 +791,16 @@ export default defineMessages({
     'popup.builder.importNoFlow': 'Import failed: no workflow data found',
     'popup.builder.importFailed': 'Import failed: {reason}',
     'popup.builder.runFailed': 'Run failed: {reason}',
+    'popup.builder.warn.skippedInvalidNode': 'Skipped invalid node: {id}',
+    'popup.builder.warn.skippedInvalidEdge': 'Skipped invalid edge: {id}',
+    'popup.builder.warn.draftNoExecutableNode':
+      'Workflow has no executable nodes (only triggers or invalid nodes); saved as a draft with entry "{id}". Add at least one action node before running.',
+    'popup.builder.warn.cycleEntryFallback':
+      'No inDegree=0 executable node found (graph may contain cycles); falling back to "{id}" by {rule}',
+    'popup.builder.warn.multipleEntryRoots':
+      'Multiple inDegree=0 executable nodes ({ids}); selected "{id}" by {rule}',
+    'popup.builder.warn.elementTriggerManual':
+      'Element trigger is not fully supported in V3, converting to manual',
 
     // Builder: property panel
     'popup.properties.title': 'Node properties',

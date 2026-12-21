@@ -734,9 +734,14 @@ function onMenuKeydown(event: KeyboardEvent) {
 }
 
 .navigator-help {
+  box-sizing: border-box;
   margin: 0;
   padding: 6px 16px 8px;
   font-size: 11px;
+  line-height: 1.5;
+  /* Reserve exactly two lines (33px) plus padding (14px) and border (1px) so
+     zh/en help blocks keep the menu height and top position identical. */
+  min-height: calc(3em + 14px + var(--ac-border-width, 1px));
   color: var(--ac-text-muted, #5d574d);
   border-bottom: var(--ac-border-width, 1px) solid var(--ac-border, #e2ddd2);
 }
@@ -877,10 +882,15 @@ function onMenuKeydown(event: KeyboardEvent) {
 }
 
 .navigator-item-desc {
-  display: block;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
   font-size: 12px;
   color: var(--ac-text-muted, #5d574d);
   line-height: 1.3;
+  min-height: 2.6em;
   margin-top: 2px;
 }
 

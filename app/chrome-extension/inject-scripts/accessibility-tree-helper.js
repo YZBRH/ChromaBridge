@@ -20,6 +20,7 @@
     ['取消', 'Cancel'], // 6: a11yCancel
   ];
   let uiLocale = 'zh-CN';
+  const localeListeners = new Set();
   function normalizeUiLocale(v) {
     return typeof v === 'string' && v.trim().toLowerCase().startsWith('en') ? 'en' : 'zh-CN';
   }
@@ -1374,6 +1375,11 @@
             const title = document.createElement('div');
             title.textContent = tr(0);
             Object.assign(title.style, { fontWeight: 'bold', marginBottom: '6px' });
+            const syncLogLocale = () =>
+              title.isConnected
+                ? (title.textContent = tr(0))
+                : localeListeners.delete(syncLogLocale);
+            localeListeners.add(syncLogLocale);
             const body = document.createElement('div');
             body.id = '__rr_overlay_body';
             root.appendChild(title);
@@ -1438,7 +1444,12 @@
           host.appendChild(tip);
           document.documentElement.appendChild(host);
 
+          const syncPickerLocale = () =>
+            tip.isConnected ? (tip.textContent = tr(1)) : localeListeners.delete(syncPickerLocale);
+          localeListeners.add(syncPickerLocale);
+
           const cleanup = () => {
+            localeListeners.delete(syncPickerLocale);
             try {
               host.remove();
             } catch {}
@@ -2016,11 +2027,14 @@
           title.textContent = tr(3);
           Object.assign(title.style, { fontSize: '16px', fontWeight: '600', marginBottom: '12px' });
           const form = document.createElement('form');
+          const labels = [];
           for (const v of vars) {
             const row = document.createElement('div');
             Object.assign(row.style, { marginBottom: '10px' });
             const label = document.createElement('label');
-            label.textContent = `${v.label || v.key}${v.sensitive ? tr(4) : ''}`;
+            const baseLabel = v.label || v.key;
+            label.textContent = `${baseLabel}${v.sensitive ? tr(4) : ''}`;
+            labels.push({ label, baseLabel, sensitive: !!v.sensitive });
             Object.assign(label.style, {
               display: 'block',
               marginBottom: '6px',
@@ -2074,7 +2088,19 @@
           host.appendChild(panel);
           document.documentElement.appendChild(host);
 
+          const syncVarLocale = () => {
+            if (!host.isConnected) return void localeListeners.delete(syncVarLocale);
+            title.textContent = tr(3);
+            labels.forEach((e) => {
+              e.label.textContent = `${e.baseLabel}${e.sensitive ? tr(4) : ''}`;
+            });
+            ok.textContent = tr(5);
+            cancel.textContent = tr(6);
+          };
+          localeListeners.add(syncVarLocale);
+
           const cleanup = () => {
+            localeListeners.delete(syncVarLocale);
             try {
               host.remove();
             } catch {}

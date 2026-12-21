@@ -758,6 +758,30 @@ const SHADOW_HOST_STYLES = /* css */ `
     border: 0;
   }
 
+  /* Narrow viewports: tighten the pill so the close button never overflows */
+  @media (max-width: 560px) {
+    .we-toolbar-content {
+      gap: 6px;
+      padding-right: 4px;
+    }
+    .we-toolbar-end-actions {
+      gap: 4px;
+    }
+    .we-toolbar-indicator {
+      padding: 4px 6px;
+    }
+    .we-toolbar-indicator-label {
+      display: none;
+    }
+  }
+
+  @media (max-width: 440px) {
+    .we-toolbar-history,
+    .we-toolbar-divider {
+      display: none;
+    }
+  }
+
   /* Respect reduced motion preference */
   @media (prefers-reduced-motion: reduce) {
     .we-toolbar,
@@ -781,7 +805,10 @@ const SHADOW_HOST_STYLES = /* css */ `
     left: 16px;
     top: 72px;
     width: auto;
-    max-width: min(600px, calc(100vw - 400px));
+    box-sizing: border-box;
+    /* Reserve the property panel on wide viewports, but keep a readable floor
+       on narrow ones instead of collapsing to zero width. */
+    max-width: min(600px, max(200px, calc(100vw - 400px)), calc(100vw - 32px));
     display: flex;
     align-items: center;
     gap: 2px;
@@ -931,13 +958,20 @@ const SHADOW_HOST_STYLES = /* css */ `
 
   /* Symmetric header layout: drag (left) | tabs (center) | minimize (right) */
   .we-prop-panel .we-header {
-    padding: 8px;
+    padding: 8px 6px;
     gap: 4px;
   }
 
+  .we-prop-panel .we-header > .we-icon-btn,
+  .we-prop-panel .we-header > .we-drag-handle {
+    flex: 0 0 auto;
+  }
+
   .we-prop-panel .we-header .we-prop-tabs {
-    flex: 1;
+    flex: 1 1 auto;
+    min-width: 0;
     justify-content: center;
+    max-width: 100%;
   }
 
   /* Minimize button chevron rotation */
@@ -976,11 +1010,13 @@ const SHADOW_HOST_STYLES = /* css */ `
     border: 0;
     background: transparent;
     color: var(--we-text-secondary);
-    padding: 4px 10px;
+    padding: 4px 7px;
     border-radius: var(--we-radius-tab);
     cursor: pointer;
     font-size: 12px;
     font-weight: 500;
+    white-space: nowrap;
+    flex: 0 0 auto;
     transition: all 0.1s ease;
   }
 

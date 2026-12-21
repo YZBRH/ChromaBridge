@@ -7,6 +7,7 @@ import {
   type UiLocale,
 } from '@/common/i18n';
 import { preloadUiLocale } from '../shared/composables/useUiLocale';
+import { localizeToolkitMessage } from '@/entrypoints/sidepanel/components/toolkit/toolkit-message-rules';
 import { safeTopLevelMime } from './safe-mime';
 
 interface RenderPayload {
@@ -28,6 +29,7 @@ const KEY = 'cmp.wb.render';
 
 let locale: UiLocale = 'zh-CN';
 let renderActiveView: (() => void) | null = null;
+let currentPayload: RenderPayload = {};
 
 const STATIC_TEXT_KEYS: ReadonlyArray<[string, string]> = [
   ['copy', 'pages.responseViewer.copy'],
@@ -58,6 +60,40 @@ function applyStaticTexts(langButton: HTMLButtonElement): void {
   langButton.textContent = currentLabel;
   langButton.title = ariaLabel;
   langButton.setAttribute('aria-label', ariaLabel);
+}
+
+function renderBadges(payload: RenderPayload): void {
+  const badges = el('badges');
+  badges.replaceChildren();
+  if (payload.status) {
+    const status = document.createElement('span');
+    status.className = `chip status${payload.status >= 400 ? ' bad' : ''}`;
+    status.textContent = `${payload.status} ${payload.statusText || ''}`.trim();
+    badges.appendChild(status);
+  }
+  const addChip = (text: string, className = '') => {
+    if (!text) return;
+    const chip = document.createElement('span');
+    chip.className = `chip ${className}`.trim();
+    chip.textContent = text;
+    badges.appendChild(chip);
+  };
+  addChip(formatBytes(payload.size));
+  addChip(payload.elapsedMs ? `${payload.elapsedMs}ms` : '');
+  addChip(String(payload.contentType ?? '').split(';')[0]);
+  if (payload.truncated) addChip(t('pages.responseViewer.truncatedChip'), 'warn');
+}
+
+function renderWarnings(payload: RenderPayload): void {
+  const warnbar = el('warnbar');
+  const warnings = Array.isArray(payload.warnings) ? payload.warnings.filter(Boolean) : [];
+  if (!warnings.length) {
+    warnbar.classList.add('hidden');
+    warnbar.textContent = '';
+    return;
+  }
+  warnbar.classList.remove('hidden');
+  warnbar.textContent = warnings.map((warning) => localizeToolkitMessage(warning, t)).join(' ');
 }
 
 function prettyJson(text: string): string {
@@ -118,32 +154,9 @@ async function load(): Promise<void> {
 
   el('url').textContent = payload.url || '';
   el('url').title = payload.url || '';
-
-  const badges = el('badges');
-  if (payload.status) {
-    const status = document.createElement('span');
-    status.className = `chip status${payload.status >= 400 ? ' bad' : ''}`;
-    status.textContent = `${payload.status} ${payload.statusText || ''}`.trim();
-    badges.appendChild(status);
-  }
-  const addChip = (text: string, className = '') => {
-    if (!text) return;
-    const chip = document.createElement('span');
-    chip.className = `chip ${className}`.trim();
-    chip.textContent = text;
-    badges.appendChild(chip);
-  };
-  addChip(formatBytes(payload.size));
-  addChip(payload.elapsedMs ? `${payload.elapsedMs}ms` : '');
-  addChip(contentType.split(';')[0]);
-  if (payload.truncated) addChip(t('pages.responseViewer.truncatedChip'), 'warn');
-
-  const warnings = Array.isArray(payload.warnings) ? payload.warnings.filter(Boolean) : [];
-  if (warnings.length) {
-    const warnbar = el('warnbar');
-    warnbar.classList.remove('hidden');
-    warnbar.textContent = warnings.join(' ');
-  }
+  currentPayload = payload;
+  renderBadges(payload);
+  renderWarnings(payload);
 
   const main = el('main');
   const sourceBtn = el<HTMLButtonElement>('source');
@@ -251,20 +264,25 @@ async function init(): Promise<void> {
   const langButton = el<HTMLButtonElement>('lang');
   applyStaticTexts(langButton);
 
+  const refreshLocaleChrome = (): void => {
+    applyStaticTexts(langButton);
+    renderBadges(currentPayload);
+    renderWarnings(currentPayload);
+    renderActiveView?.();
+  };
+
   langButton.addEventListener('click', () => {
     locale = locale === 'zh-CN' ? 'en' : 'zh-CN';
     applyDocumentLocale(locale);
     void setStoredUiLocale(locale);
-    applyStaticTexts(langButton);
-    renderActiveView?.();
+    refreshLocaleChrome();
   });
 
   onUiLocaleChanged((next) => {
     if (next === locale) return;
     locale = next;
     applyDocumentLocale(locale);
-    applyStaticTexts(langButton);
-    renderActiveView?.();
+    refreshLocaleChrome();
   });
 
   await load();

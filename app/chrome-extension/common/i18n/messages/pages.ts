@@ -61,6 +61,16 @@ export default defineMessages({
     'pages.install.errorTooLarge': '脚本超过 2MB 上限',
     'pages.install.errorNetwork': '下载脚本失败，请检查地址或网络后重试。',
     'pages.install.importFailed': '导入失败',
+    'pages.install.warnNoMetadata':
+      '没有找到 // ==UserScript== 元数据块；整段内容将作为脚本代码，默认仅手动运行。',
+    'pages.install.warnUnknownRule': '无法识别的 @{kind} 规则：{value}',
+    'pages.install.warnGrantUnsupported': '@grant {grant} 暂未实现，调用时会报错。',
+    'pages.install.warnGrantNotGm': '@grant {grant} 不是 GM_* API，已忽略。',
+    'pages.install.warnResourceMissingUrl': '@resource {name} 缺少 URL。',
+    'pages.install.warnIgnoredKey': '@{key} 已忽略：本扩展不自动更新第三方脚本。',
+    'pages.install.warnNoValidRule':
+      '没有有效的 @match/@include 规则；脚本不会自动运行，只能在管理页手动运行。',
+    'pages.install.warnMissingName': '缺少 @name，导入后请重命名。',
 
     'pages.responseViewer.title': '响应预览 · 霁桥',
     'pages.responseViewer.copy': '复制',
@@ -142,6 +152,18 @@ export default defineMessages({
     'pages.install.errorNetwork':
       'Failed to download the script. Check the URL or network and try again.',
     'pages.install.importFailed': 'Import failed',
+    'pages.install.warnNoMetadata':
+      'No // ==UserScript== metadata block found; the whole text will be used as script code and defaults to manual-only.',
+    'pages.install.warnUnknownRule': 'Unrecognized @{kind} rule: {value}',
+    'pages.install.warnGrantUnsupported':
+      '@grant {grant} is not implemented yet; calling it will throw.',
+    'pages.install.warnGrantNotGm': '@grant {grant} is not a GM_* API and was ignored.',
+    'pages.install.warnResourceMissingUrl': '@resource {name} is missing a URL.',
+    'pages.install.warnIgnoredKey':
+      '@{key} ignored: this extension does not auto-update third-party scripts.',
+    'pages.install.warnNoValidRule':
+      'No valid @match/@include rules; the script will not run automatically and can only be run manually from the manager page.',
+    'pages.install.warnMissingName': 'Missing @name; rename the script after import.',
 
     'pages.responseViewer.title': 'Response Preview · ChromaBridge',
     'pages.responseViewer.copy': 'Copy',

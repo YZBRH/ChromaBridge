@@ -6,7 +6,13 @@
       <button class="mini" @click="undoFallbackPromotion">{{ t('popup.builder.undo') }}</button>
     </div>
 
-    <div class="main">
+    <div
+      class="main"
+      :class="{
+        'has-property': Boolean(activeNode || activeEdge),
+        'trigger-open': triggerPanelVisible,
+      }"
+    >
       <Canvas
         :nodes="store.nodes"
         :edges="store.edges"
@@ -25,7 +31,7 @@
 
       <div class="topbar rr-topbar backdrop-blur">
         <div class="left">
-          <strong class="text-[var(--rr-text)]">{{ title }}</strong>
+          <strong class="text-[var(--rr-text)]" :title="title">{{ title }}</strong>
           <span class="tip">{{ t('popup.builder.subtitle') }}</span>
         </div>
         <div class="right">
@@ -306,15 +312,25 @@ import TriggerPanel from '@/entrypoints/popup/components/builder/components/Trig
 const { t } = useUiLocale();
 useDocumentTitle(() => t('popup.builder.documentTitle'));
 
-const titleState = ref<{ mode: 'default' } | { mode: 'new' } | { mode: 'editing'; name: string }>({
-  mode: 'default',
-});
+type BuilderTitleState =
+  { mode: 'default' } | { mode: 'new'; initialName?: string } | { mode: 'editing'; name: string };
+const titleState = ref<BuilderTitleState>({ mode: 'default' });
 const title = computed(() => {
   const state = titleState.value;
+  const flowName = String(store.flowLocal?.name ?? '').trim();
   if (state.mode === 'editing') {
-    return t('popup.builder.titleEditing', { name: state.name });
+    // Read the live store name so rename (and external flow updates) reflect
+    // immediately in the top bar without a reload.
+    return t('popup.builder.titleEditing', {
+      name: flowName || store.flowLocal?.id || state.name,
+    });
   }
-  if (state.mode === 'new') return t('popup.builder.newFlowName');
+  if (state.mode === 'new') {
+    if (flowName && state.initialName && flowName !== state.initialName) {
+      return t('popup.builder.titleEditing', { name: flowName });
+    }
+    return t('popup.builder.newFlowName');
+  }
   return t('popup.builder.title');
 });
 // theme state: persisted in localStorage and default to system preference
@@ -350,6 +366,30 @@ function pushToast(message: string, level: 'info' | 'warn' | 'error' = 'warn') {
     if (idx >= 0) toasts.value.splice(idx, 1);
   }, 2500);
 }
+function localizeConverterWarning(warning: string): string {
+  const raw = String(warning ?? '');
+  let m = /^Skipped invalid node: (.+)$/.exec(raw);
+  if (m) return t('popup.builder.warn.skippedInvalidNode', { id: m[1] });
+  m = /^Skipped invalid edge: (.+)$/.exec(raw);
+  if (m) return t('popup.builder.warn.skippedInvalidEdge', { id: m[1] });
+  m =
+    /^工作流没有可执行节点（只有触发器或无效节点），已按草稿保存，入口为 "([^"]*)"；请至少添加一个动作节点后再运行。$/.exec(
+      raw,
+    );
+  if (m) return t('popup.builder.warn.draftNoExecutableNode', { id: m[1] });
+  m =
+    /^No inDegree=0 executable node found \(graph may contain cycles\); falling back to "([^"]*)" by (.+)$/.exec(
+      raw,
+    );
+  if (m) return t('popup.builder.warn.cycleEntryFallback', { id: m[1], rule: m[2] });
+  m = /^Multiple inDegree=0 executable nodes \((.+)\); selected "([^"]*)" by (.+)$/.exec(raw);
+  if (m) return t('popup.builder.warn.multipleEntryRoots', { ids: m[1], id: m[2], rule: m[3] });
+  if (raw === 'Element trigger is not fully supported in V3, converting to manual') {
+    return t('popup.builder.warn.elementTriggerManual');
+  }
+  return raw;
+}
+
 function onToast(ev: any) {
   try {
     const msg = String(ev?.detail?.message || '');
@@ -379,7 +419,7 @@ async function bootstrap() {
 
       if (flowV3) {
         const { flow: flowV2, warnings } = flowV3ToV2ForBuilder(flowV3);
-        warnings.forEach((w) => pushToast(w, 'warn'));
+        warnings.forEach((w) => pushToast(localizeConverterWarning(w), 'warn'));
         store.initFromFlow(flowV2);
         titleState.value = { mode: 'editing', name: flowV2.name || flowV2.id };
 
@@ -428,7 +468,7 @@ function initEmptyFlow() {
     } as any,
   } as any;
   store.initFromFlow(empty);
-  titleState.value = { mode: 'new' };
+  titleState.value = { mode: 'new', initialName: empty.name };
 }
 
 // Builder helpers mostly ported from modal component
@@ -528,7 +568,7 @@ async function save(): Promise<FlowV3 | null> {
 
     // Convert V2 -> V3 for RPC
     const { flow: flowV3, warnings: convWarnings } = flowV2ToV3ForRpc(flowV2);
-    [...new Set(convWarnings)].forEach((w) => pushToast(w, 'warn'));
+    [...new Set(convWarnings.map(localizeConverterWarning))].forEach((w) => pushToast(w, 'warn'));
 
     // Save via RPC (cast FlowV3 to JsonObject for RPC compatibility)
     const saved = (await rpc.request('rr_v3.saveFlow', {
@@ -837,7 +877,7 @@ async function onImport(e: Event) {
       })) as unknown as FlowV3;
 
       const { flow: flowV2, warnings } = flowV3ToV2ForBuilder(saved);
-      warnings.forEach((w) => pushToast(w, 'warn'));
+      warnings.forEach((w) => pushToast(localizeConverterWarning(w), 'warn'));
       store.initFromFlow(flowV2);
       titleState.value = { mode: 'editing', name: flowV2.name || flowV2.id };
 
@@ -1138,11 +1178,12 @@ function focusNode(id: string) {
   gap: 8px;
   align-items: center;
   min-width: 0;
-  flex: 0 1 auto;
+  flex: 1 1 auto;
   overflow: hidden;
 }
 .topbar .left strong {
   min-width: 0;
+  flex: 0 1 auto;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1151,31 +1192,40 @@ function focusNode(id: string) {
   color: var(--rr-muted);
   font-size: 12px;
   white-space: nowrap;
+  flex-shrink: 0;
 }
 .topbar .right {
   display: flex;
   gap: 8px;
   align-items: center;
-  justify-content: flex-start;
+  justify-content: flex-end;
   min-width: 0;
-  flex: 0 1 auto;
+  flex: 0 0 auto;
   flex-wrap: nowrap;
-  overflow-x: auto;
-  scrollbar-width: none;
-  -ms-overflow-style: none;
+  overflow: visible;
 }
-.topbar .right::-webkit-scrollbar {
-  display: none;
+.topbar .right > * {
+  flex-shrink: 0;
 }
-@media (max-width: 820px) {
+.main > .floating-trigger {
+  position: absolute;
+  right: 412px; /* sit left of the 380px property panel + 16px margins */
+  top: 52px;
+  z-index: 11;
+  width: 420px;
+  max-width: calc(100vw - 32px);
+  margin: 0;
+  pointer-events: auto;
+}
+@media (max-width: 1060px) {
   .topbar .tip {
     display: none;
   }
 }
-/* Tighten the action cluster instead of letting it clip at panel widths.
-   Saving the status slot + per-button padding keeps every label on one line
-   down to 760px; horizontal scroll remains as a fallback below that. */
-@media (max-width: 960px) {
+/* Tighten the action cluster instead of letting it clip at wide-but-not-full
+   window widths. Hiding the save status + per-button padding keeps every label
+   on one line for both locales down to 901px, and above 1240px. */
+@media (max-width: 1240px) {
   .topbar {
     padding: 0 8px;
   }
@@ -1193,6 +1243,83 @@ function focusNode(id: string) {
     margin: 0 4px;
   }
 }
+/* Below 901px the single row can no longer hold every English action: move
+   the controls to a second row instead of hiding Save or the language toggle.
+   Floating panels are offset past the taller topbar so nothing overlaps them. */
+@media (max-width: 900px) {
+  .topbar {
+    flex-wrap: wrap;
+    height: auto;
+    min-height: 52px;
+    padding: 6px 8px;
+    row-gap: 4px;
+  }
+  .topbar .left {
+    flex: 1 0 100%;
+    max-width: 100%;
+  }
+  .topbar .right {
+    flex: 1 0 100%;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .topbar .divider-vert {
+    margin: 0 2px;
+  }
+  /* Sidebar carries its own 16px margin, so top 60px lands it just below the
+     taller topbar while keeping its internal scroll inside the viewport. */
+  .main > .floating-sidebar {
+    top: 60px;
+    max-height: calc(100vh - 88px);
+  }
+  .main > .floating-property,
+  .main > .floating-trigger {
+    top: 80px;
+  }
+  .rr-toast-container {
+    top: 84px;
+  }
+}
+/* Mid-width: keep the trigger panel between the sidebar (ends at 256px) and
+   the property panel when it can fit; otherwise use the remaining canvas. */
+@media (max-width: 1119px) {
+  .main > .floating-trigger {
+    left: 272px;
+    right: auto;
+    width: 420px;
+    max-width: calc(100vw - 288px);
+  }
+  .main.has-property > .floating-trigger {
+    right: 412px;
+    width: auto;
+    max-width: 420px;
+  }
+}
+/* Narrow screens: the topbar wraps to two rows. Dock floating panels below it. */
+@media (max-width: 900px) {
+  .main > .floating-trigger,
+  .main.has-property > .floating-trigger {
+    top: 84px;
+    max-height: calc(100vh - 96px);
+  }
+}
+/* Below 900px the trigger panel uses the remaining canvas width to the right
+   of the sidebar; hide the property panel while triggers are open so neither
+   panel covers the other's controls. */
+@media (max-width: 899px) {
+  .main.trigger-open > .floating-property {
+    display: none;
+  }
+  .main > .floating-trigger,
+  .main.has-property > .floating-trigger {
+    left: 272px;
+    right: 16px;
+    width: auto;
+    max-width: 420px;
+  }
+}
+
 .main {
   flex: 1;
   position: relative;
@@ -1212,13 +1339,6 @@ function focusNode(id: string) {
   position: absolute;
   right: 0;
   /* keep below topbar and pinned above bottom */
-  top: 52px;
-  z-index: 10;
-  pointer-events: auto;
-}
-.floating-trigger {
-  position: absolute;
-  right: 400px; /* offset from property panel */
   top: 52px;
   z-index: 10;
   pointer-events: auto;

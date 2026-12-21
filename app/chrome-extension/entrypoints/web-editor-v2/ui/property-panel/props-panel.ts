@@ -538,6 +538,7 @@ export function createPropsPanel(options: PropsPanelOptions): PropsPanel {
     const componentName = lastData?.componentName;
 
     componentEl.textContent = componentName || t('overlayScripts.webEditor.props.title');
+    componentEl.title = componentEl.textContent;
     frameworkEl.textContent = formatFramework(framework, frameworkVersion);
 
     statusEl.textContent = hasTarget
@@ -682,6 +683,7 @@ export function createPropsPanel(options: PropsPanelOptions): PropsPanel {
         const keyEl = document.createElement('div');
         keyEl.className = 'we-props-key';
         keyEl.textContent = entry.key;
+        keyEl.title = entry.key;
 
         const valueEl = document.createElement('div');
         valueEl.className = 'we-props-value';
@@ -804,6 +806,7 @@ export function createPropsPanel(options: PropsPanelOptions): PropsPanel {
           valueEl.textContent = keyIsDangerous
             ? `${formatSerializedValue(entry.value)}${t('overlayScripts.webEditor.props.blockedSuffix')}`
             : formatSerializedValue(entry.value);
+          valueEl.title = valueEl.textContent;
         }
 
         row.append(keyEl, valueEl);

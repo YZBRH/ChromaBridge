@@ -380,7 +380,9 @@ const menuItemDangerStyle = computed(() => ({
   font-size: 11px;
   font-weight: 500;
   border-radius: var(--ac-radius-xs, 4px);
-  white-space: nowrap;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .workflow-actions {

@@ -10,6 +10,7 @@ import {
   type WebToolkitSettings,
 } from 'chromabridge-shared';
 import { useUiLocale } from '@/entrypoints/shared/composables';
+import { localizeToolkitDataLabel, useLiveText } from './toolkit-messages';
 import './toolkit-ui.css';
 
 const { t } = useUiLocale();
@@ -90,9 +91,9 @@ const COUNTRIES = computed(() => [
 const proxy = computed(() => props.settings.proxy);
 const selectedPoolId = ref(proxy.value.activePoolId || proxy.value.pools[0]?.id || '');
 const joinUrl = ref('');
-const notice = ref('');
+const notice = useLiveText();
 const fofaBusy = ref(false);
-const fofaMessage = ref('');
+const fofaMessage = useLiveText();
 const testProgress = reactive({ done: 0, total: 0, running: false });
 const fofaInput = reactive({
   key: '',
@@ -138,7 +139,7 @@ function syncFofaInput(pool: ProxyPool | undefined): void {
 function selectPool(pool: ProxyPool): void {
   selectedPoolId.value = pool.id;
   syncFofaInput(pool);
-  notice.value = '';
+  notice.clear();
 }
 
 function addPool(): void {
@@ -148,7 +149,7 @@ function addPool(): void {
   proxy.value.pools.push(pool);
   selectedPoolId.value = pool.id;
   syncFofaInput(pool);
-  notice.value = t('toolkitNetwork.proxyPool.created');
+  notice.set('toolkitNetwork.proxyPool.created');
 }
 
 function removePool(pool: ProxyPool): void {
@@ -156,10 +157,12 @@ function removePool(pool: ProxyPool): void {
   const activeNote =
     proxy.value.activePoolId === pool.id
       ? fallback
-        ? t('toolkitNetwork.proxyPool.removeActiveFallback', { name: fallback.name })
+        ? t('toolkitNetwork.proxyPool.removeActiveFallback', { name: label(fallback.name) })
         : t('toolkitNetwork.proxyPool.removeActiveNoFallback')
       : '';
-  if (!confirm(t('toolkitNetwork.proxyPool.removeConfirm', { name: pool.name, activeNote }))) {
+  if (
+    !confirm(t('toolkitNetwork.proxyPool.removeConfirm', { name: label(pool.name), activeNote }))
+  ) {
     return;
   }
   proxy.value.pools = proxy.value.pools.filter((item) => item.id !== pool.id);
@@ -169,6 +172,18 @@ function removePool(pool: ProxyPool): void {
     syncFofaInput(proxy.value.pools[0]);
   }
 }
+
+function label(name: string | undefined): string {
+  return localizeToolkitDataLabel(name || '', t);
+}
+
+/** Display-only label for the selected pool's name input. */
+const selectedPoolNameDisplay = computed({
+  get: () => label(selectedPool.value?.name),
+  set: (value: string) => {
+    if (selectedPool.value) selectedPool.value.name = value;
+  },
+});
 
 function displayUrl(url: string): string {
   // Never show proxy credentials in the list or its tooltip.
@@ -205,17 +220,17 @@ function addMember(): void {
   if (!pool) return;
   const member = makeProxyPoolMember({ url: joinUrl.value });
   if (!parseProxyUrl(member.url)) {
-    notice.value = t('toolkitNetwork.proxyPool.invalidProxyUrl');
+    notice.set('toolkitNetwork.proxyPool.invalidProxyUrl');
     return;
   }
   if (pool.members.some((item) => item.url === member.url)) {
-    notice.value = t('toolkitNetwork.proxyPool.alreadyInPool');
+    notice.set('toolkitNetwork.proxyPool.alreadyInPool');
     return;
   }
   pool.members.push(member);
   if (!pool.activeMemberId) pool.activeMemberId = member.id;
   joinUrl.value = '';
-  notice.value = t('toolkitNetwork.proxyPool.memberAdded', { url: displayUrl(member.url) });
+  notice.set('toolkitNetwork.proxyPool.memberAdded', { url: displayUrl(member.url) });
 }
 
 async function removeMember(member: ProxyPoolMember): Promise<void> {
@@ -240,17 +255,17 @@ async function removeMember(member: ProxyPoolMember): Promise<void> {
   if (pool.activeMemberId === member.id) {
     pool.activeMemberId = pool.members[0]?.id ?? null;
   }
-  notice.value = t('toolkitNetwork.common.savingApplying');
+  notice.set('toolkitNetwork.common.savingApplying');
   const saved = await persist(t('toolkitNetwork.proxyPool.memberRemoved'));
   if (!saved.ok) {
     pool.members = previousMembers;
     pool.activeMemberId = previousActive;
-    notice.value = t('toolkitNetwork.proxyPool.removeMemberFailed', {
-      error: saved.error || t('toolkitNetwork.common.saveIncomplete'),
+    notice.set('toolkitNetwork.proxyPool.removeMemberFailed', {
+      error: saved.error || (() => t('toolkitNetwork.common.saveIncomplete')),
     });
     return;
   }
-  notice.value = t('toolkitNetwork.proxyPool.memberRemovedNotice', {
+  notice.set('toolkitNetwork.proxyPool.memberRemovedNotice', {
     url: displayUrl(member.url),
   });
 }
@@ -260,7 +275,7 @@ async function removeDeadMembers(): Promise<void> {
   if (!pool || testProgress.running) return;
   const dead = pool.members.filter((member) => member.alive === false);
   if (!dead.length) {
-    notice.value = t('toolkitNetwork.proxyPool.noDeadMembers');
+    notice.set('toolkitNetwork.proxyPool.noDeadMembers');
     return;
   }
   if (!confirm(t('toolkitNetwork.proxyPool.deleteDeadConfirm', { count: dead.length }))) return;
@@ -270,17 +285,17 @@ async function removeDeadMembers(): Promise<void> {
   if (!pool.members.some((member) => member.id === pool.activeMemberId)) {
     pool.activeMemberId = pool.members[0]?.id ?? null;
   }
-  notice.value = t('toolkitNetwork.common.savingApplying');
+  notice.set('toolkitNetwork.common.savingApplying');
   const saved = await persist(t('toolkitNetwork.proxyPool.deadDeleted', { count: dead.length }));
   if (!saved.ok) {
     pool.members = previousMembers;
     pool.activeMemberId = previousActive;
-    notice.value = t('toolkitNetwork.proxyPool.deleteDeadFailed', {
-      error: saved.error || t('toolkitNetwork.common.saveIncomplete'),
+    notice.set('toolkitNetwork.proxyPool.deleteDeadFailed', {
+      error: saved.error || (() => t('toolkitNetwork.common.saveIncomplete')),
     });
     return;
   }
-  notice.value = t('toolkitNetwork.proxyPool.deadDeleted', { count: dead.length });
+  notice.set('toolkitNetwork.proxyPool.deadDeleted', { count: dead.length });
 }
 
 async function applyMember(member: ProxyPoolMember): Promise<void> {
@@ -296,20 +311,22 @@ async function applyMember(member: ProxyPoolMember): Promise<void> {
   proxy.value.activePoolId = pool.id;
   // Selecting an egress is not the same as enabling the proxy: leave
   // proxy.enabled exactly as the user set it.
-  notice.value = t('toolkitNetwork.common.savingApplying');
+  notice.set('toolkitNetwork.common.savingApplying');
   const saved = await persist(t('toolkitNetwork.proxyPool.memberApplied'));
   if (!saved.ok) {
     pool.activeMemberId = previous.activeMemberId;
     pool.lastRotateAt = previous.lastRotateAt;
     proxy.value.activePoolId = previous.activePoolId;
-    notice.value = t('toolkitNetwork.proxyPool.switchFailed', {
-      error: saved.error || t('toolkitNetwork.common.saveIncomplete'),
+    notice.set('toolkitNetwork.proxyPool.switchFailed', {
+      error: saved.error || (() => t('toolkitNetwork.common.saveIncomplete')),
     });
     return;
   }
-  notice.value = proxy.value.enabled
-    ? t('toolkitNetwork.proxyPool.switchedTo', { url: displayUrl(member.url) })
-    : t('toolkitNetwork.proxyPool.selectedDisabled', { url: displayUrl(member.url) });
+  if (proxy.value.enabled) {
+    notice.set('toolkitNetwork.proxyPool.switchedTo', { url: displayUrl(member.url) });
+  } else {
+    notice.set('toolkitNetwork.proxyPool.selectedDisabled', { url: displayUrl(member.url) });
+  }
 }
 
 async function setActivePool(pool: ProxyPool): Promise<void> {
@@ -337,29 +354,31 @@ async function setActivePool(pool: ProxyPool): Promise<void> {
       disabledProxyForSafety = true;
     }
   }
-  notice.value = t('toolkitNetwork.common.savingApplying');
+  notice.set('toolkitNetwork.common.savingApplying');
   const saved = await persist(
     enabling
-      ? t('toolkitNetwork.proxyPool.poolEnabledPersist', { name: pool.name })
+      ? t('toolkitNetwork.proxyPool.poolEnabledPersist', { name: label(pool.name) })
       : t('toolkitNetwork.proxyPool.poolDisabled'),
   );
   if (!saved.ok) {
     proxy.value.activePoolId = previous.activePoolId;
     pool.lastRotateAt = previous.lastRotateAt;
     proxy.value.enabled = previous.enabled;
-    notice.value = t('toolkitNetwork.proxyPool.operationFailedRestored', {
-      error: saved.error || t('toolkitNetwork.common.saveIncomplete'),
+    notice.set('toolkitNetwork.proxyPool.operationFailedRestored', {
+      error: saved.error || (() => t('toolkitNetwork.common.saveIncomplete')),
     });
     return;
   }
   if (enabling) {
-    notice.value = proxy.value.enabled
-      ? t('toolkitNetwork.proxyPool.poolEnabled', { name: pool.name })
-      : t('toolkitNetwork.proxyPool.poolDefaultSelected', { name: pool.name });
+    if (proxy.value.enabled) {
+      notice.set('toolkitNetwork.proxyPool.poolEnabled', { name: label(pool.name) });
+    } else {
+      notice.set('toolkitNetwork.proxyPool.poolDefaultSelected', { name: label(pool.name) });
+    }
   } else if (disabledProxyForSafety) {
-    notice.value = t('toolkitNetwork.proxyPool.poolDisabledSafety');
+    notice.set('toolkitNetwork.proxyPool.poolDisabledSafety');
   } else {
-    notice.value = t('toolkitNetwork.proxyPool.poolDisabled');
+    notice.set('toolkitNetwork.proxyPool.poolDisabled');
   }
 }
 
@@ -367,7 +386,7 @@ async function usePoolForAll(): Promise<void> {
   const pool = selectedPool.value;
   if (!pool || testProgress.running) return;
   if (!pool.members.length) {
-    notice.value = t('toolkitNetwork.proxyPool.addMembersFirst');
+    notice.set('toolkitNetwork.proxyPool.addMembersFirst');
     return;
   }
   const previous = {
@@ -393,19 +412,21 @@ async function usePoolForAll(): Promise<void> {
   rule.targetKind = 'pool';
   rule.targetId = pool.id;
   rule.profileId = null;
-  notice.value = t('toolkitNetwork.common.savingApplying');
-  const saved = await persist(t('toolkitNetwork.proxyPool.allGlobalSwitched', { name: pool.name }));
+  notice.set('toolkitNetwork.common.savingApplying');
+  const saved = await persist(
+    t('toolkitNetwork.proxyPool.allGlobalSwitched', { name: label(pool.name) }),
+  );
   if (!saved.ok) {
     proxy.value.rules = previous.rules;
     proxy.value.activePoolId = previous.activePoolId;
     proxy.value.enabled = previous.enabled;
     pool.lastRotateAt = previous.lastRotateAt;
-    notice.value = t('toolkitNetwork.proxyPool.switchFailed', {
-      error: saved.error || t('toolkitNetwork.common.saveIncomplete'),
+    notice.set('toolkitNetwork.proxyPool.switchFailed', {
+      error: saved.error || (() => t('toolkitNetwork.common.saveIncomplete')),
     });
     return;
   }
-  notice.value = t('toolkitNetwork.proxyPool.defaultRuleUsesPool', { name: pool.name });
+  notice.set('toolkitNetwork.proxyPool.defaultRuleUsesPool', { name: label(pool.name) });
 }
 
 type TestOutcome = 'alive' | 'dead' | 'unchanged';
@@ -419,7 +440,7 @@ async function testMember(member: ProxyPoolMember): Promise<TestOutcome> {
     });
   } catch (error: any) {
     // Message/control-plane failure: not the member's fault, keep its state.
-    notice.value = t('toolkitNetwork.proxyPool.controlFailed', {
+    notice.set('toolkitNetwork.proxyPool.controlFailed', {
       error: error?.message || String(error),
     });
     return 'unchanged';
@@ -427,21 +448,21 @@ async function testMember(member: ProxyPoolMember): Promise<TestOutcome> {
   if (!reply?.success) {
     // The extension could not run the test (bridge/scripting/API problem), so
     // the proxy itself was never exercised. Do not mark it dead.
-    notice.value = t('toolkitNetwork.proxyPool.controlFailed', {
-      error: reply?.error || t('toolkitNetwork.common.unknownError'),
+    notice.set('toolkitNetwork.proxyPool.controlFailed', {
+      error: reply?.error || (() => t('toolkitNetwork.common.unknownError')),
     });
     return 'unchanged';
   }
   const result = reply.result;
   if (!result) {
-    notice.value = t('toolkitNetwork.proxyPool.emptyResult');
+    notice.set('toolkitNetwork.proxyPool.emptyResult');
     return 'unchanged';
   }
   if (result.ok === true && result.skipped !== true && result.controlPlane !== true) {
     member.alive = true;
     member.latencyMs = Number(result.latencyMs) || 0;
     member.checkedAt = Date.now();
-    notice.value = t('toolkitNetwork.proxyPool.memberAlive', {
+    notice.set('toolkitNetwork.proxyPool.memberAlive', {
       url: displayUrl(member.url),
       latency: member.latencyMs,
     });
@@ -451,16 +472,16 @@ async function testMember(member: ProxyPoolMember): Promise<TestOutcome> {
     member.alive = false;
     member.latencyMs = 0;
     member.checkedAt = Date.now();
-    notice.value = t('toolkitNetwork.proxyPool.memberDead', {
+    notice.set('toolkitNetwork.proxyPool.memberDead', {
       url: displayUrl(member.url),
-      reason: result.error || result.kind || t('toolkitNetwork.proxyPool.timeout'),
+      reason: result.error || result.kind || (() => t('toolkitNetwork.proxyPool.timeout')),
     });
     return 'dead';
   }
   // Skipped, control-plane or invalid URL: keep the previous alive state.
-  notice.value = t('toolkitNetwork.proxyPool.memberUnchanged', {
+  notice.set('toolkitNetwork.proxyPool.memberUnchanged', {
     url: displayUrl(member.url),
-    reason: result.error || t('toolkitNetwork.proxyPool.cannotTest'),
+    reason: result.error || (() => t('toolkitNetwork.proxyPool.cannotTest')),
   });
   return 'unchanged';
 }
@@ -480,7 +501,7 @@ async function runTestBatch(
       } catch (error: any) {
         // One rejected member must not abort the whole batch, and a rejected
         // promise is not evidence that the proxy is dead.
-        notice.value = t('toolkitNetwork.proxyPool.controlFailed', {
+        notice.set('toolkitNetwork.proxyPool.controlFailed', {
           error: error?.message || String(error),
         });
       }
@@ -525,20 +546,21 @@ async function testAll(scope: 'batch' | 'all' = 'batch'): Promise<void> {
     unchanged: summary.unchanged,
   });
   if (!saved.ok) {
-    notice.value = t('toolkitNetwork.proxyPool.testSaveFailed', {
+    notice.set('toolkitNetwork.proxyPool.testSaveFailed', {
       summary: summaryText,
-      error: saved.error || t('toolkitNetwork.common.unknownError'),
+      error: saved.error || (() => t('toolkitNetwork.common.unknownError')),
     });
     return;
   }
-  notice.value =
-    total > limit
-      ? t('toolkitNetwork.proxyPool.testBatchNotice', {
-          limit,
-          summary: summaryText,
-          total,
-        })
-      : t('toolkitNetwork.proxyPool.testDoneNotice', { summary: summaryText });
+  if (total > limit) {
+    notice.set('toolkitNetwork.proxyPool.testBatchNotice', {
+      limit,
+      summary: summaryText,
+      total,
+    });
+  } else {
+    notice.set('toolkitNetwork.proxyPool.testDoneNotice', { summary: summaryText });
+  }
 }
 
 async function testSingle(member: ProxyPoolMember): Promise<void> {
@@ -557,8 +579,8 @@ async function testSingle(member: ProxyPoolMember): Promise<void> {
   }
   const saved = await persist(t('toolkitNetwork.proxyPool.memberTestResultSaved'));
   if (!saved.ok) {
-    notice.value = t('toolkitNetwork.proxyPool.memberTestSaveFailed', {
-      error: saved.error || t('toolkitNetwork.common.unknownError'),
+    notice.set('toolkitNetwork.proxyPool.memberTestSaveFailed', {
+      error: saved.error || (() => t('toolkitNetwork.common.unknownError')),
     });
   }
 }
@@ -567,7 +589,7 @@ async function fetchFofa(): Promise<void> {
   const pool = selectedPool.value;
   if (!pool || fofaBusy.value || testProgress.running) return;
   if (!fofaInput.key.trim()) {
-    notice.value = t('toolkitNetwork.proxyPool.fofaKeyRequired');
+    notice.set('toolkitNetwork.proxyPool.fofaKeyRequired');
     return;
   }
   if (!confirm(t('toolkitNetwork.proxyPool.fofaConfirm', { count: FOFA_TEST_BATCH }))) {
@@ -576,7 +598,7 @@ async function fetchFofa(): Promise<void> {
   const before = new Set(pool.members.map((member) => member.url));
   const startPage = pool.fofaPage || 1;
   fofaBusy.value = true;
-  fofaMessage.value = t('toolkitNetwork.proxyPool.fofaQuerying');
+  fofaMessage.set('toolkitNetwork.proxyPool.fofaQuerying');
   try {
     const reply = await chrome.runtime.sendMessage({
       type: 'tk_proxy_pool_fetch',
@@ -612,20 +634,20 @@ async function fetchFofa(): Promise<void> {
       .filter((member) => !before.has(member.url))
       .slice(0, FOFA_TEST_BATCH);
     if (!added) {
-      fofaMessage.value = t('toolkitNetwork.proxyPool.fofaAllExisting', {
+      fofaMessage.set('toolkitNetwork.proxyPool.fofaAllExisting', {
         start: startPage,
         returned: result.members.length,
         next: pool.fofaPage,
       });
       const saved = await persist(t('toolkitNetwork.proxyPool.fofaCursorAdvanced'));
       if (!saved.ok) {
-        fofaMessage.value += t('toolkitNetwork.proxyPool.fofaSaveFailedSuffix', {
-          error: saved.error || t('toolkitNetwork.common.unknownError'),
+        fofaMessage.append('toolkitNetwork.proxyPool.fofaSaveFailedSuffix', {
+          error: saved.error || (() => t('toolkitNetwork.common.unknownError')),
         });
       }
       return;
     }
-    fofaMessage.value = t('toolkitNetwork.proxyPool.fofaProgress', {
+    fofaMessage.set('toolkitNetwork.proxyPool.fofaProgress', {
       start: startPage,
       returned: result.members.length,
       added,
@@ -633,7 +655,7 @@ async function fetchFofa(): Promise<void> {
       fresh: fresh.length,
     });
     const summary = await runTestBatch(fresh);
-    fofaMessage.value = t('toolkitNetwork.proxyPool.fofaTestSummary', {
+    fofaMessage.set('toolkitNetwork.proxyPool.fofaTestSummary', {
       added,
       fresh: fresh.length,
       alive: summary.alive,
@@ -642,12 +664,12 @@ async function fetchFofa(): Promise<void> {
     });
     const saved = await persist(t('toolkitNetwork.proxyPool.fofaPoolUpdated'));
     if (!saved.ok) {
-      fofaMessage.value += t('toolkitNetwork.proxyPool.fofaSaveFailedSuffix', {
-        error: saved.error || t('toolkitNetwork.common.unknownError'),
+      fofaMessage.append('toolkitNetwork.proxyPool.fofaSaveFailedSuffix', {
+        error: saved.error || (() => t('toolkitNetwork.common.unknownError')),
       });
     }
   } catch (error: any) {
-    fofaMessage.value = String(error?.message || error);
+    fofaMessage.setRaw(error?.message || error);
   } finally {
     fofaBusy.value = false;
   }
@@ -660,7 +682,7 @@ function useFastest(): void {
     .filter((member) => member.alive === true)
     .sort((left, right) => (left.latencyMs ?? 99999) - (right.latencyMs ?? 99999));
   if (!alive.length) {
-    notice.value = t('toolkitNetwork.proxyPool.noAliveMembers');
+    notice.set('toolkitNetwork.proxyPool.noAliveMembers');
     return;
   }
   void applyMember(alive[0]);
@@ -674,11 +696,13 @@ async function save(): Promise<void> {
     pool.fofaCountry = fofaInput.country;
   }
   const saved = await persist(t('toolkitNetwork.proxyPool.settingsSaved'));
-  notice.value = saved.ok
-    ? t('toolkitNetwork.proxyPool.settingsSaved')
-    : t('toolkitNetwork.proxyPool.saveFailedWithReason', {
-        error: saved.error || t('toolkitNetwork.common.unknownError'),
-      });
+  if (saved.ok) {
+    notice.set('toolkitNetwork.proxyPool.settingsSaved');
+  } else {
+    notice.set('toolkitNetwork.proxyPool.saveFailedWithReason', {
+      error: saved.error || (() => t('toolkitNetwork.common.unknownError')),
+    });
+  }
 }
 
 // Initialize the FOFA form for a pool selected by default.
@@ -694,7 +718,7 @@ syncFofaInput(selectedPool.value);
           <span class="tk-hint">
             {{
               activePool
-                ? t('toolkitNetwork.proxyPool.activePool', { name: activePool.name })
+                ? t('toolkitNetwork.proxyPool.activePool', { name: label(activePool.name) })
                 : t('toolkitNetwork.proxyPool.noActivePool')
             }}
           </span>
@@ -710,9 +734,10 @@ syncFofaInput(selectedPool.value);
           class="pool-tab"
           :class="{ active: pool.id === selectedPoolId, enabled: pool.id === proxy.activePoolId }"
           type="button"
+          :title="label(pool.name)"
           @click="selectPool(pool)"
         >
-          {{ pool.name }}
+          {{ label(pool.name) }}
           <span>{{ pool.members.length }}</span>
         </button>
       </div>
@@ -734,7 +759,7 @@ syncFofaInput(selectedPool.value);
           <div class="tk-field">
             <label>{{ t('toolkitNetwork.proxyPool.nameLabel') }}</label>
             <input
-              v-model.trim="selectedPool.name"
+              v-model.trim="selectedPoolNameDisplay"
               maxlength="80"
               :aria-label="t('toolkitNetwork.proxyPool.nameAria')"
             />
@@ -1006,6 +1031,10 @@ syncFofaInput(selectedPool.value);
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   padding: 5px 10px;
   border: 1px solid var(--ac-border, #e2ddd2);
   border-radius: var(--ac-radius-pill, 999px);

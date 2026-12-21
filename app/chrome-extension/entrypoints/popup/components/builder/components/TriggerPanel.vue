@@ -233,7 +233,7 @@ import type { TriggerSpec } from '@/entrypoints/background/record-replay-v3/doma
 import { useRRV3Rpc, useUiLocale } from '@/entrypoints/shared/composables';
 import { toast } from '@/entrypoints/popup/components/builder/model/toast';
 
-const { t } = useUiLocale();
+const { t, locale } = useUiLocale();
 
 // ==================== Types ====================
 
@@ -296,7 +296,7 @@ function setBusy(triggerId: string, value: boolean): void {
 function formatLocalDateTime(ms: number): string {
   const date = new Date(ms);
   if (!Number.isFinite(date.getTime())) return String(ms);
-  return date.toLocaleString();
+  return date.toLocaleString(locale.value);
 }
 
 function pad2(value: number): string {
@@ -991,5 +991,33 @@ watch(
 .btn-primary:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+@media (max-width: 1119px) {
+  .panel-header {
+    flex-wrap: wrap;
+  }
+  .header-left {
+    min-width: 0;
+    flex: 1 1 160px;
+  }
+  .section-header {
+    flex-wrap: wrap;
+  }
+  .section-actions {
+    flex-wrap: wrap;
+  }
+  .trigger-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .trigger-actions {
+    flex-wrap: wrap;
+  }
+  .rr-dialog,
+  .rr-dialog.small {
+    min-width: 0;
+    width: calc(100vw - 32px);
+    max-width: 520px;
+  }
 }
 </style>
