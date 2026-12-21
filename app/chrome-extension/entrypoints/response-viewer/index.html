@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>响应预览 · 霁桥</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #f8fafc;
+        --surface: #ffffff;
+        --border: #dbe3ee;
+        --text: #0f172a;
+        --muted: #64748b;
+        --accent: #0284c7;
+        --bad: #dc2626;
+        --warn-bg: #fef3c7;
+        --warn-text: #92400e;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0b0f14;
+          --surface: #11161d;
+          --border: #1f2937;
+          --text: #e5e7eb;
+          --muted: #94a3b8;
+          --accent: #38bdf8;
+          --bad: #f87171;
+          --warn-bg: #422006;
+          --warn-text: #fde68a;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        height: 100%;
+      }
+      body {
+        margin: 0;
+        display: flex;
+        flex-direction: column;
+        background: var(--bg);
+        color: var(--text);
+        font:
+          13px/1.5 ui-monospace,
+          SFMono-Regular,
+          Menlo,
+          monospace;
+      }
+      header {
+        flex: none;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 14px;
+        background: var(--surface);
+        border-bottom: 1px solid var(--border);
+        z-index: 2;
+      }
+      .badges {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        align-items: center;
+      }
+      header .url {
+        flex: 1 1 280px;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        color: var(--muted);
+      }
+      .chip {
+        padding: 1px 8px;
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        color: var(--muted);
+        white-space: nowrap;
+        font-size: 11px;
+      }
+      .chip.status {
+        color: var(--accent);
+        font-weight: 700;
+      }
+      .chip.status.bad {
+        color: var(--bad);
+      }
+      .chip.warn {
+        color: var(--warn-text);
+        background: var(--warn-bg);
+        border-color: transparent;
+      }
+      button {
+        background: transparent;
+        color: var(--text);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 4px 10px;
+        cursor: pointer;
+        font: inherit;
+        font-size: 12px;
+      }
+      button:hover {
+        border-color: var(--accent);
+        color: var(--accent);
+      }
+      main {
+        flex: 1;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+      }
+      iframe {
+        display: block;
+        width: 100%;
+        height: 100%;
+        border: 0;
+        background: #fff;
+      }
+      pre {
+        margin: 0;
+        padding: 14px;
+        white-space: pre-wrap;
+        overflow: auto;
+        flex: 1;
+        min-height: 0;
+        overflow-wrap: anywhere;
+      }
+      .notice {
+        padding: 40px 14px;
+        color: var(--muted);
+        text-align: center;
+      }
+      .warnbar {
+        flex: none;
+        padding: 6px 14px;
+        background: var(--warn-bg);
+        color: var(--warn-text);
+        font-size: 12px;
+        border-bottom: 1px solid var(--border);
+      }
+      .hidden {
+        display: none !important;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="badges" id="badges"></div>
+      <span id="url" class="url"></span>
+      <button id="copy" type="button"></button>
+      <button id="headers" type="button"></button>
+      <button id="source" type="button"></button>
+      <button id="rendered" type="button"></button>
+      <button id="open" type="button"></button>
+      <button id="lang" type="button" aria-label=""></button>
+    </header>
+    <div id="warnbar" class="warnbar hidden"></div>
+    <main id="main"></main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,291 @@
+@import 'tailwindcss';
+
+/* App background and card helpers */
+@layer base {
+  html,
+  body,
+  #app {
+    height: 100%;
+  }
+  :root {
+    --ac-bg: #f6f4ef;
+    --ac-text: #211f1b;
+    --ac-scrollbar-thumb: #cfc8ba;
+    --ac-scrollbar-thumb-hover: #a69e8f;
+    --ac-selection-bg: #f3d6c8;
+    --ac-selection-text: #4b2115;
+    --ac-focus-color: #ac4d2f;
+  }
+  html {
+    color-scheme: light;
+    background: var(--ac-bg, #f6f4ef);
+    color: var(--ac-text, #211f1b);
+  }
+  html[data-agent-theme='dark-console'],
+  html[data-rr-theme='dark'] {
+    color-scheme: dark;
+    background: #161513;
+    --ac-bg: #161513;
+    --ac-text: #f0ece4;
+    --ac-scrollbar-thumb: rgba(240, 236, 228, 0.18);
+    --ac-scrollbar-thumb-hover: rgba(240, 236, 228, 0.32);
+    --ac-selection-bg: rgba(227, 154, 123, 0.28);
+    --ac-selection-text: #fff8f3;
+    --ac-focus-color: #e39a7b;
+  }
+  html[data-agent-theme='warm-editorial'],
+  html[data-rr-theme='light'] {
+    color-scheme: light;
+    background: #f6f4ef;
+  }
+  html[data-rr-theme='dark'] body,
+  html[data-rr-theme='dark'] #app {
+    background: #161513;
+    color: #f0ece4;
+  }
+  @media (prefers-color-scheme: dark) {
+    html:not([data-agent-theme]):not([data-rr-theme]) {
+      color-scheme: dark;
+      background: #161513;
+      --ac-bg: #161513;
+      --ac-text: #f0ece4;
+      --ac-scrollbar-thumb: rgba(240, 236, 228, 0.18);
+      --ac-scrollbar-thumb-hover: rgba(240, 236, 228, 0.32);
+    }
+  }
+  body {
+    margin: 0;
+    background: var(--ac-bg, #f6f4ef);
+    color: var(--ac-text, #211f1b);
+    font-family: var(--ac-font-body, ui-sans-serif, system-ui, -apple-system, sans-serif);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  body,
+  #app {
+    background: var(--ac-bg, #f6f4ef);
+  }
+  ::selection {
+    background: var(--ac-selection-bg, #f3d6c8);
+    color: var(--ac-selection-text, #4b2115);
+  }
+  /* Theme-matched scrollbars; transparent corner prevents light squares where
+     vertical and horizontal scrollbars meet in dark mode. */
+  * {
+    scrollbar-color: var(--ac-scrollbar-thumb, #cfc8ba) transparent;
+    scrollbar-width: thin;
+  }
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background-color: var(--ac-scrollbar-thumb, #cfc8ba);
+    border: 2px solid transparent;
+    background-clip: content-box;
+    border-radius: 999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: var(--ac-scrollbar-thumb-hover, #a69e8f);
+  }
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ac-focus-color, var(--rr-accent, var(--ac-accent, #ac4d2f)));
+    outline-offset: 2px;
+  }
+  @media (forced-colors: active) {
+    :focus-visible {
+      outline-color: Highlight;
+    }
+  }
+
+  /* Record&Replay builder design tokens — shared warm-neutral palette */
+  .rr-theme {
+    color-scheme: light;
+    --rr-bg: #f6f4ef;
+    --rr-topbar: rgba(246, 244, 239, 0.92);
+    --rr-card: #fffefb;
+    --rr-card-2: #f4f1ea;
+    --rr-elevated: #ffffff;
+    --rr-border: #e2ddd2;
+    --rr-subtle: #efebe3;
+    --rr-hover: #ece8df;
+    --rr-dim: #746d61;
+    --rr-text: #211f1b;
+    --rr-text-weak: #5d574d;
+    --rr-text-secondary: #5d574d;
+    --rr-muted: #6f685c;
+    --rr-brand: #ac4d2f;
+    --rr-brand-strong: #ac4d2f;
+    --rr-accent: #ac4d2f;
+    --rr-accent-hover: #963f26;
+    --rr-accent-contrast: #fffaf7;
+    --rr-accent-subtle: rgba(172, 77, 47, 0.12);
+    --rr-success: #1b7046;
+    --rr-warn: #85560f;
+    --rr-danger: #b23a35;
+    --rr-dot: rgba(33, 31, 27, 0.11);
+    --rr-border-strong: #c9c2b4;
+    --rr-success-bg: #e3f2e9;
+    --rr-success-border: #b3d9c3;
+    --rr-warning-bg: #f7eed8;
+    --rr-warning-border: #e0c88f;
+    --rr-danger-bg: #f9e6e3;
+    --rr-danger-border: #e3b2ac;
+    --rr-info: #2563a8;
+    --rr-info-bg: #e5eef8;
+    --rr-info-border: #b4cde8;
+    --rr-scrim: rgba(33, 28, 20, 0.36);
+    --rr-shadow-card: 0 1px 2px rgba(56, 45, 30, 0.06), 0 3px 10px rgba(56, 45, 30, 0.04);
+    --rr-shadow-float: 0 10px 30px -8px rgba(56, 45, 30, 0.18);
+    --rr-radius-xs: 4px;
+    --rr-radius-card: 12px;
+    --rr-radius-inner: 8px;
+    --rr-radius-button: 8px;
+    --rr-radius-pill: 999px;
+  }
+  .rr-theme[data-theme='dark'] {
+    color-scheme: dark;
+    --rr-bg: #161513;
+    --rr-topbar: rgba(22, 21, 19, 0.88);
+    --rr-card: #1d1c19;
+    --rr-card-2: #24221e;
+    --rr-elevated: #24221e;
+    --rr-border: #36332c;
+    --rr-subtle: #25231f;
+    --rr-hover: #2a2823;
+    --rr-dim: #938c7f;
+    --rr-text: #f0ece4;
+    --rr-text-weak: #c1baae;
+    --rr-text-secondary: #c1baae;
+    --rr-muted: #9c9588;
+    --rr-brand: #e39a7b;
+    --rr-brand-strong: #e39a7b;
+    --rr-accent: #e39a7b;
+    --rr-accent-hover: #eeab90;
+    --rr-accent-contrast: #1f1611;
+    --rr-accent-subtle: rgba(227, 154, 123, 0.14);
+    --rr-success: #7fd3a1;
+    --rr-warn: #e8bf7a;
+    --rr-danger: #f09a94;
+    --rr-dot: rgba(240, 236, 228, 0.1);
+    --rr-border-strong: #4d4840;
+    --rr-success-bg: rgba(127, 211, 161, 0.13);
+    --rr-success-border: rgba(127, 211, 161, 0.32);
+    --rr-warning-bg: rgba(232, 191, 122, 0.13);
+    --rr-warning-border: rgba(232, 191, 122, 0.32);
+    --rr-danger-bg: rgba(240, 154, 148, 0.12);
+    --rr-danger-border: rgba(240, 154, 148, 0.34);
+    --rr-info: #93bfe8;
+    --rr-info-bg: rgba(147, 191, 232, 0.13);
+    --rr-info-border: rgba(147, 191, 232, 0.32);
+    --rr-scrim: rgba(0, 0, 0, 0.56);
+    --rr-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --rr-shadow-float: 0 12px 32px rgba(0, 0, 0, 0.5);
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-xl shadow-md border;
+    background: var(--rr-card);
+    border-color: var(--rr-border);
+  }
+  /* Generic buttons used across builder */
+  .btn {
+    @apply inline-flex items-center justify-center rounded-lg px-3 py-2 text-sm font-medium transition;
+    background: var(--rr-card);
+    color: var(--rr-text);
+    border: 1px solid var(--rr-border);
+  }
+  .btn:hover {
+    @apply shadow-sm;
+    background: var(--rr-subtle);
+  }
+  .btn[disabled] {
+    @apply opacity-60 cursor-not-allowed;
+  }
+  .btn.primary {
+    color: var(--rr-accent-contrast);
+    background: var(--rr-brand-strong);
+    border-color: var(--rr-brand-strong);
+  }
+  .btn.primary:hover {
+    filter: brightness(1.05);
+  }
+  .btn.ghost {
+    background: transparent;
+    border-color: transparent;
+  }
+
+  .mini {
+    @apply inline-flex items-center justify-center rounded-md px-2 py-1 text-xs font-medium;
+    background: var(--rr-card);
+    color: var(--rr-text);
+    border: 1px solid var(--rr-border);
+  }
+  .mini:hover {
+    background: var(--rr-subtle);
+  }
+  .mini.danger {
+    background: color-mix(in oklab, var(--rr-danger) 8%, transparent);
+    border-color: color-mix(in oklab, var(--rr-danger) 24%, var(--rr-border));
+    color: var(--rr-text);
+  }
+
+  .input {
+    @apply w-full px-3 py-2 rounded-lg text-sm;
+    background: var(--rr-card);
+    color: var(--rr-text);
+    border: 1px solid var(--rr-border);
+    outline: none;
+  }
+  .input:focus {
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--rr-brand) 26%, transparent);
+    border-color: var(--rr-brand);
+  }
+  .select {
+    @apply w-full px-3 py-2 rounded-lg text-sm;
+    background: var(--rr-card);
+    color: var(--rr-text);
+    border: 1px solid var(--rr-border);
+    outline: none;
+  }
+  .textarea {
+    @apply w-full rounded-lg text-sm;
+    padding: 10px 12px;
+    background: var(--rr-card);
+    color: var(--rr-text);
+    border: 1px solid var(--rr-border);
+    outline: none;
+  }
+  .label {
+    @apply text-sm;
+    color: var(--rr-muted);
+  }
+  .badge {
+    @apply inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium;
+  }
+  .badge-purple {
+    background: color-mix(in oklab, var(--rr-brand) 14%, transparent);
+    color: var(--rr-brand);
+  }
+
+  /* Builder topbar */
+  .rr-topbar {
+    height: 56px;
+    border-bottom: 1px solid var(--rr-border);
+    background: var(--rr-topbar);
+  }
+
+  /* Dot grid background utility for canvas container */
+  .rr-dot-grid {
+    background-image: radial-gradient(var(--rr-dot) 1px, transparent 1px);
+    background-size: 20px 20px;
+  }
+}

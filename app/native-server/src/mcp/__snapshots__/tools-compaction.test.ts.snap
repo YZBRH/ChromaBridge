@@ -1,0 +1,3316 @@
+// Jest Snapshot v1, https://goo.gl/fbAQLP
+
+exports[`tool schema structural snapshot every exposed tool keeps its names, skeleton and safety hints 1`] = `
+[
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+    },
+    "inputSchema": {
+      "properties": {
+        "action": {
+          "default": "status",
+          "enum": [
+            "status",
+            "start",
+            "stop",
+          ],
+          "type": "string",
+        },
+        "all": {
+          "type": "boolean",
+        },
+        "count": {
+          "default": 1,
+          "type": "integer",
+        },
+        "headless": {
+          "type": "boolean",
+        },
+        "id": {
+          "type": "string",
+        },
+        "mode": {
+          "enum": [
+            "private",
+            "regular",
+          ],
+          "type": "string",
+        },
+        "profile": {
+          "type": "string",
+        },
+        "retainProfile": {
+          "default": false,
+          "type": "boolean",
+        },
+      },
+      "type": "object",
+    },
+    "name": "chrome_background_browser",
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false,
+    },
+    "inputSchema": {
+      "properties": {
+        "args": {
+          "type": "object",
+        },
+        "concurrency": {
+          "default": 2,
+          "type": "number",
+        },
+        "continueOnError": {
+          "default": true,
+          "type": "boolean",
+        },
+        "targets": {
+          "items": {
+            "type": "string",
+          },
+          "type": "array",
+        },
+        "timeoutMs": {
+          "default": 30000,
+          "type": "number",
+        },
+        "tool": {
+          "type": "string",
+        },
+      },
+      "required": [
+        "targets",
+        "tool",
+      ],
+      "type": "object",
+    },
+    "name": "chrome_batch",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+    },
+    "inputSchema": {
+      "properties": {
+        "createFolder": {
+          "type": "boolean",
+        },
+        "instanceId": {
+          "type": "string",
+        },
+        "parentId": {
+          "type": "string",
+        },
+        "title": {
+          "type": "string",
+        },
+        "url": {
+          "type": "string",
+        },
+      },
+      "type": "object",
+    },
+    "name": "chrome_bookmark_add",
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+    },
+    "inputSchema": {
+      "properties": {
+        "all": {
+          "type": "boolean",
+        },
+        "bookmarkId": {
+          "type": "string",
+        },
+        "instanceId": {
+          "type": "string",
+        },
+        "title": {
+          "type": "string",
+        },
+        "url": {
+          "type": "string",
+        },
+      },
+      "type": "object",
+    },
+    "name": "chrome_bookmark_delete",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+    },
+    "inputSchema": {
+      "properties": {
+        "folderPath": {
+          "type": "string",
+        },
+        "instanceId": {
+          "type": "string",
+        },
+        "maxResults": {
+          "type": "number",
+        },
+        "query": {
+          "type": "string",
+        },
+      },
+      "type": "object",
+    },
+    "name": "chrome_bookmark_search",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false,
+    },
+    "inputSchema": {
+      "properties": {
+        "button": {
+          "enum": [
+            "left",
+            "right",
+            "middle",
+          ],
+          "type": "string",
+        },
+        "caseInsensitive": {
+          "default": false,
+          "type": "boolean",
+        },
+        "coordinates": {
+          "properties": {
+            "x": {
+              "type": "number",
+            },
+            "y": {
+              "type": "number",
+            },
+          },
+          "required": [
+            "x",
+            "y",
+          ],
+          "type": "object",
+        },
+        "double": {
+          "type": "boolean",
+        },
+        "frameId": {
+          "type": "number",
+        },
+        "instanceId": {
+          "type": "string",
+        },
+        "label": {
+          "type": "string",
+        },
+        "modifiers": {
+          "properties": {
+            "altKey": {
+              "type": "boolean",
+            },
+            "ctrlKey": {
+              "type": "boolean",
+            },
+            "metaKey": {
+              "type": "boolean",
+            },
+            "shiftKey": {
+              "type": "boolean",
+            },
+          },
+          "type": "object",
+        },
+        "nth": {
+          "default": 0,
+          "type": "number",
+        },
+        "ref": {
+          "type": "string",
+        },
+        "role": {
+          "oneOf": [
+            {
+              "type": "string",
+            },
+            {
+              "items": {
+                "type": "string",
+              },
+              "type": "array",
+            },
+          ],
+        },
+        "selector": {
+          "type": "string",
+        },
+        "selectorType": {
+          "enum": [
+            "css",
+            "xpath",
+          ],
+          "type": "string",
+        },
+        "strategy": {
+          "default": "events",
+          "enum": [
+            "events",
+            "native",
+            "events+native",
+          ],
+          "type": "string",
+        },
+        "tabId": {
+          "type": "number",
+        },
+        "timeout": {
+          "type": "number",
+        },
+        "waitForNavigation": {
+          "type": "boolean",
+        },
+        "windowId": {
+          "type": "number",
+        },
+      },
+      "type": "object",
+    },
+    "name": "chrome_click_element",
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+    },
+    "inputSchema": {
+      "properties": {
+        "instanceId": {
+          "type": "string",
+        },
+        "tabIds": {
+          "items": {
+            "type": "number",
+          },
+          "type": "array",
+        },
+        "url": {
+          "type": "string",
+        },
+      },
+      "type": "object",
+    },
+    "name": "chrome_close_tabs",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false,
+    },
+    "inputSchema": {
+      "properties": {
+        "action": {
+          "type": "string",
+        },
+        "appear": {
+          "type": "boolean",
+        },
+        "background": {
+          "type": "boolean",
+        },
+        "coordinates": {
+          "properties": {
+            "x": {
+              "type": "number",
+            },
+            "y": {
+              "type": "number",
+            },
+          },
+          "type": "object",
+        },
+        "duration": {
+          "type": "number",
+        },
+        "elements": {
+          "items": {
+            "properties": {
+              "ref": {
+                "type": "string",
+              },
+              "value": {
+                "type": "string",
+              },
+            },
+            "required": [
+              "ref",
+              "value",
+            ],
+            "type": "object",
+          },
+          "type": "array",
+        },
+        "frameId": {
+          "type": "number",
+        },
+        "height": {
+          "type": "number",
+        },
+        "instanceId": {
+          "type": "string",
+        },
+        "modifiers": {
+          "properties": {
+            "altKey": {
+              "type": "boolean",
+            },
+            "ctrlKey": {
+              "type": "boolean",
+            },
+            "metaKey": {
+              "type": "boolean",
+            },
+            "shiftKey": {
+              "type": "boolean",
+            },
+          },
+          "type": "object",
+        },
+        "ref": {
+          "type": "string",
+        },
+        "region": {
+          "properties": {
+            "x0": {
+              "type": "number",
+            },
+            "x1": {
+              "type": "number",
+            },
+            "y0": {
+              "type": "number",
+            },
+            "y1": {
+              "type": "number",
+            },
+          },
+          "required": [
+            "x0",
+            "y0",
+            "x1",
+            "y1",
+          ],
+          "type": "object",
+        },
+        "repeat": {
+          "type": "number",
+        },
+        "scrollAmount": {
+          "type": "number",
+        },
+        "scrollDirection": {
+          "type": "string",
+        },
+        "selector": {
+          "type": "string",
+        },
+        "startCoordinates": {
+          "properties": {
+            "x": {
+              "type": "number",
+            },
+            "y": {
+              "type": "number",
+            },
+          },
+          "type": "object",
+        },
+        "startRef": {
+          "type": "string",
+        },
+        "tabId": {
+          "type": "number",
+        },
+        "text": {
+          "type": "string",
+        },
+        "timeout": {
+          "type": "number",
+        },
+        "value": {
+          "oneOf": [
+            {
+              "type": "string",
+            },
+            {
+              "type": "boolean",
+            },
+            {
+              "type": "number",
+            },
+          ],
+        },
+        "width": {
+          "type": "number",
+        },
+        "windowId": {
+          "type": "number",
+        },
+      },
+      "required": [
+        "action",
+      ],
+      "type": "object",
+    },
+    "name": "chrome_computer",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+    },
+    "inputSchema": {
+      "properties": {
+        "background": {
+          "type": "boolean",
+        },
+        "buffer": {
+          "type": "boolean",
+        },
+        "clear": {
+          "type": "boolean",
+        },
+        "clearAfterRead": {
+          "type": "boolean",
+        },
+        "includeExceptions": {
+          "type": "boolean",
+        },
+        "includeRawArgs": {
+          "default": false,
+          "type": "boolean",
+        },
+        "includeStack": {
+          "default": false,
+          "type": "boolean",
+        },
+        "instanceId": {
+          "type": "string",
+        },
+        "limit": {
+          "type": "number",
+        },
+        "maxMessages": {
+          "type": "number",
+        },
+        "maxTextChars": {
+          "default": 16000,
+          "type": "number",
+        },
+        "mode": {
+          "enum": [
+            "snapshot",
+            "buffer",
+          ],
+          "type": "string",
+        },
+        "omit": {
+          "items": {
+            "type": "string",
+          },
+          "type": "array",
+        },
+        "onlyErrors": {
+          "type": "boolean",
+        },
+        "pattern": {
+          "type": "string",
+        },
+        "select": {
+          "items": {
+            "type": "string",
+          },
+          "type": "array",
+        },
+        "tabId": {
+          "type": "number",
+        },
+        "takeover": {
+          "type": "boolean",
+        },
+        "url": {
+          "type": "string",
+        },
+        "windowId": {
+          "type": "number",
+        },
+      },
+      "type": "object",
+    },
+    "name": "chrome_console",
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+    },
+    "inputSchema": {
+      "properties": {
+        "action": {
+          "enum": [
+            "get",
+            "set",
+            "remove",
+            "clear",
+          ],
+          "type": "string",
+        },
+        "all": {
+          "type": "boolean",
+        },
+        "details": {
+          "default": false,
+          "type": "boolean",
+        },
+        "domain": {
+          "type": "string",
+        },
+        "expirationDate": {
+          "type": "number",
+        },
+        "httpOnly": {
+          "type": "boolean",
+        },
+        "includeValues": {
+          "default": false,
+          "type": "boolean",
+        },
+        "instanceId": {
+          "type": "string",
+        },
+        "limit": {
+          "default": 100,
+          "type": "number",
+        },
+        "name": {
+          "type": "string",
+        },
+        "offset": {
+          "default": 0,
+          "type": "number",
+        },
+        "partitionKey": {
+          "properties": {
+            "hasCrossSiteAncestor": {
+              "type": "boolean",
+            },
+            "topLevelSite": {
+              "type": "string",
+            },
+          },
+          "type": "object",
+        },
+        "path": {
+          "type": "string",
+        },
+        "sameSite": {
+          "enum": [
+            "no_restriction",
+            "lax",
+            "strict",
+            "unspecified",
+          ],
+          "type": "string",
+        },
+        "secure": {
+          "type": "boolean",
+        },
+        "storeId": {
+          "type": "string",
+        },
+        "url": {
+          "type": "string",
+        },
+        "value": {
+          "type": "string",
+        },
+      },
+      "required": [
+        "action",
+      ],
+      "type": "object",
+    },
+    "name": "chrome_cookies",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false,
+    },
+    "inputSchema": {
+      "properties": {
+        "action": {
+          "enum": [
+            "get",
+            "detect",
+            "settings_get",
+            "settings_set",
+            "clear",
+          ],
+          "type": "string",
+        },
+        "detail": {
+          "default": "summary",
+          "enum": [
+            "summary",
+            "full",
+          ],
+          "type": "string",
+        },
+        "disabledHosts": {
+          "items": {
+            "type": "string",
+          },
+          "type": "array",
+        },
+        "enabled": {
+          "type": "boolean",
+        },
+        "instanceId": {
+          "type": "string",
+        },
+        "omit": {
+          "items": {
+            "type": "string",
+          },
+          "type": "array",
+        },
+        "select": {
+          "items": {
+            "type": "string",
+          },
+          "type": "array",
+        },
+        "tabId": {
+          "type": "number",
+        },
+      },
+      "required": [
+        "action",
+      ],
+      "type": "object",
+    },
+    "name": "chrome_detect_tech",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false,
+    },
+    "inputSchema": {
+      "properties": {
+        "action": {
+          "default": "status",
+          "enum": [
+            "status",
+            "start",
+            "stop",
+            "toggle",
+          ],
+          "type": "string",
+        },
+        "instanceId": {
+          "type": "string",
+        },
+        "tabId": {
+          "type": "number",
+        },
+      },
+      "type": "object",
+    },
+    "name": "chrome_element_marker",
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+    },
+    "inputSchema": {
+      "properties": {
+        "action": {
+          "default": "list",
+          "enum": [
+            "list",
+            "get",
+            "save",
+            "update",
+            "delete",
+          ],
+          "type": "string",
+        },
+        "id": {
+          "type": "string",
+        },
+        "instanceId": {
+          "type": "string",
+        },
+        "marker": {
+          "properties": {
+            "action": {
+              "enum": [
+                "click",
+                "fill",
+                "custom",
+              ],
+              "type": "string",
+            },
+            "id": {
+              "type": "string",
+            },
+            "listMode": {
+              "type": "boolean",
+            },
+            "matchType": {
+              "enum": [
+                "exact",
+                "prefix",
+                "host",
+              ],
+              "type": "string",
+            },
+            "name": {
+              "type": "string",
+            },
+            "scriptAction": {
+              "enum": [
+                "hide",
+                "remove",
+                "click",
+                "text",
+              ],
+              "type": "string",
+            },
+            "scriptValue": {
+              "type": "string",
+            },
+            "selector": {
+              "type": "string",
+            },
+            "selectorType": {
+              "enum": [
+                "css",
+                "xpath",
+              ],
+              "type": "string",
+            },
+            "url": {
+              "type": "string",
+            },
+          },
+          "type": "object",
+        },
+        "url": {
+          "type": "string",
+        },
+      },
+      "type": "object",
+    },
+    "name": "chrome_element_markers",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false,
+    },
+    "inputSchema": {
+      "properties": {
+        "colorScheme": {
+          "enum": [
+            "light",
+            "dark",
+          ],
+          "type": "string",
+        },
+        "contrast": {
+          "enum": [
+            "more",
+            "less",
+            "no-preference",
+            "custom",
+          ],
+          "type": "string",
+        },
+        "cpuProfile": {
+          "enum": [
+            "none",
+            "4x",
+            "6x",
+            "10x",
+          ],
+          "type": "string",
+        },
+        "cpuThrottlingRate": {
+          "type": "number",
+        },
+        "device": {
+          "enum": [
+            "iphone-se",
+            "iphone-14",
+            "iphone-15-pro-max",
+            "pixel-7",
+            "pixel-8",
+            "galaxy-s23",
+            "ipad-mini",
+            "ipad-air",
+            "ipad-pro-12",
+            "surface-pro-7",
+            "desktop-1280",
+            "desktop-1440",
+            "desktop-1920",
+            "macbook-air-13",
+          ],
+          "type": "string",
+        },
+        "extraHeaders": {
+          "type": "object",
+        },
+        "forcedColors": {
+          "enum": [
+            "active",
+            "none",
+          ],
+          "type": "string",
+        },
+        "geolocation": {
+          "properties": {
+            "accuracy": {
+              "type": "number",
+            },
+            "latitude": {
+              "type": "number",
+            },
+            "longitude": {
+              "type": "number",
+            },
+          },
+          "required": [
+            "latitude",
+            "longitude",
+          ],
+          "type": "object",
+        },
+        "instanceId": {
+          "type": "string",
+        },
+        "network": {
+          "properties": {
+            "downloadKbps": {
+              "type": "number",
+            },
+            "latencyMs": {
+              "type": "number",
+            },
+            "offline": {
+              "type": "boolean",
+            },
+            "uploadKbps": {
+              "type": "number",
+            },
+          },
+          "type": "object",
+        },
+        "networkProfile": {
+          "enum": [
+            "slow3g",
+            "fast3g",
+            "4g",
+            "offline",
+            "cable",
+          ],
+          "type": "string",
+        },
+        "reducedMotion": {
+          "enum": [
+            "reduce",
+            "no-preference",
+          ],
+          "type": "string",
+        },
+        "reset": {
+          "type": "boolean",
+        },
+        "tabId": {
+          "type": "number",
+        },
+        "timezone": {
+          "type": "string",
+        },
+        "userAgent": {
+          "type": "string",
+        },
+        "viewport": {
+          "properties": {
+            "deviceScaleFactor": {
+              "type": "number",
+            },
+            "height": {
+              "type": "number",
+            },
+            "mobile": {
+              "type": "boolean",
+            },
+            "touch": {
+              "type": "boolean",
+            },
+            "width": {
+              "type": "number",
+            },
+          },
+          "required": [
+            "width",
+            "height",
+          ],
+          "type": "object",
+        },
+        "windowId": {
+          "type": "number",
+        },
+      },
+      "type": "object",
+    },
+    "name": "chrome_emulate",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false,
+    },
+    "inputSchema": {
+      "properties": {
+        "advance": {
+          "properties": {
+            "label": {
+              "type": "string",
+            },
+            "ref": {
+              "type": "string",
+            },
+            "selector": {
+              "type": "string",
+            },
+          },
+          "type": "object",
+        },
+        "dryRun": {
+          "default": false,
+          "type": "boolean",
+        },
+        "elements": {
+          "items": {
+            "properties": {
+              "ref": {
+                "type": "string",
+              },
+              "selector": {
+                "type": "string",
+              },
+              "selectorType": {
+                "enum": [
+                  "css",
+                  "xpath",
+                ],
+                "type": "string",
+              },
+              "value": {},
+            },
+            "required": [
+              "value",
+            ],
+            "type": "object",
+          },
+          "type": "array",
+        },
+        "fields": {
+          "items": {
+            "properties": {
+              "action": {
+                "enum": [
+                  "fill",
+                  "click",
+                  "check",
+                  "uncheck",
+                  "select",
+                  "upload",
+                ],
+                "type": "string",
+              },
+              "label": {
+                "type": "string",
+              },
+              "name": {
+                "type": "string",
+              },
+              "ref": {
+                "type": "string",
+              },
+              "selector": {
+                "type": "string",
+              },
+              "value": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean",
+                ],
+              },
+            },
+            "type": "object",
+          },
+          "type": "array",
+        },
+        "fillJson": {
+          "additionalProperties": {
+            "type": [
+              "string",
+              "number",
+              "boolean",
+            ],
+          },
+          "type": "object",
+        },
+        "frameId": {
+          "type": "number",
+        },
+        "instanceId": {
+          "type": "string",
+        },
+        "probe": {
+          "default": false,
+          "type": "boolean",
+        },
+        "stopOnError": {
+          "type": "boolean",
+        },
+        "tabId": {
+          "type": "number",
+        },
+        "windowId": {
+          "type": "number",
+        },
+      },
+      "type": "object",
+    },
+    "name": "chrome_fill_form",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false,
+    },
+    "inputSchema": {
+      "properties": {
+        "frameId": {
+          "type": "number",
+        },
+        "instanceId": {
+          "type": "string",
+        },
+        "ref": {
+          "type": "string",
+        },
+        "selector": {
+          "type": "string",
+        },
+        "selectorType": {
+          "enum": [
+            "css",
+            "xpath",
+          ],
+          "type": "string",
+        },
+        "tabId": {
+          "type": "number",
+        },
+        "value": {
+          "type": [
+            "string",
+            "number",
+            "boolean",
+          ],
+        },
+        "windowId": {
+          "type": "number",
+        },
+      },
+      "required": [
+        "value",
+      ],
+      "type": "object",
+    },
+    "name": "chrome_fill_or_select",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+    },
+    "inputSchema": {
+      "properties": {
+        "computedProperties": {
+          "items": {
+            "type": "string",
+          },
+          "type": "array",
+        },
+        "fullComputed": {
+          "type": "boolean",
+        },
+        "includeInherited": {
+          "type": "boolean",
+        },
+        "includeRuleProperties": {
+          "default": false,
+          "type": "boolean",
+        },
+        "includeUserAgent": {
+          "type": "boolean",
+        },
+        "instanceId": {
+          "type": "string",
+        },
+        "maxRules": {
+          "default": 20,
+          "type": "number",
+        },
+        "selector": {
+          "type": "string",
+        },
+        "tabId": {
+          "type": "number",
+        },
+        "windowId": {
+          "type": "number",
+        },
+      },
+      "required": [
+        "selector",
+      ],
+      "type": "object",
+    },
+    "name": "chrome_get_css_styles",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": true,
+    },
+    "inputSchema": {
+      "properties": {
+        "background": {
+          "type": "boolean",
+        },
+        "full": {
+          "default": false,
+          "type": "boolean",
+        },
+        "htmlContent": {
+          "type": "boolean",
+        },
+        "instanceId": {
+          "type": "string",
+        },
+        "maxChars": {
+          "default": 20000,
+          "type": "number",
+        },
+        "maxHtmlChars": {
+          "default": 200000,
+          "type": "number",
+        },
+        "offset": {
+          "default": 0,
+          "type": "number",
+        },
+        "omit": {
+          "items": {
+            "type": "string",
+          },
+          "type": "array",
+        },
+        "select": {
+          "items": {
+            "type": "string",
+          },
+          "type": "array",
+        },
+        "selector": {
+          "type": "string",
+        },
+        "tabId": {
+          "type": "number",
+        },
+        "takeover": {
+          "type": "boolean",
+        },
+        "textContent": {
+          "type": "boolean",
+        },
+        "url": {
+          "type": "string",
+        },
+        "windowId": {
+          "type": "number",
+        },
+      },
+      "type": "object",
+    },
+    "name": "chrome_get_web_content",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+    },
+    "inputSchema": {
+      "properties": {
+        "action": {
+          "enum": [
+            "start",
+            "stop",
+            "status",
+            "auto_start",
+            "capture",
+            "clear",
+            "export",
+          ],
+          "type": "string",
+        },
+        "annotation": {
+          "type": "string",
+        },
+        "captureDelayMs": {
+          "type": "number",
+        },
+        "coordinates": {
+          "properties": {
+            "x": {
+              "type": "number",
+            },
+            "y": {
+              "type": "number",
+            },
+          },
+          "required": [
+            "x",
+            "y",
+          ],
+          "type": "object",
+        },
+        "download": {
+          "type": "boolean",
+        },
+        "durationMs": {
+          "type": "number",
+        },
+        "enhancedRendering": {
+          "oneOf": [
+            {
+              "type": "boolean",
+            },
+            {
+              "additionalProperties": true,
+              "type": "object",
+            },
+          ],
+        },
+        "filename": {
+          "type": "string",
+        },
+        "fps": {
+          "type": "number",
+        },
+        "frameDelayCs": {
+          "type": "number",
+        },
+        "height": {
+          "type": "number",
+        },
+        "instanceId": {
+          "type": "string",
+        },
+        "maxColors": {
+          "type": "number",
+        },
+        "maxFrames": {
+          "type": "number",
+        },
+        "ref": {
+          "type": "string",
+        },
+        "selector": {
+          "type": "string",
+        },
+        "tabId": {
+          "type": "number",
+        },
+        "width": {
+          "type": "number",
+        },
+      },
+      "required": [
+        "action",
+      ],
+      "type": "object",
+    },
+    "name": "chrome_gif_recorder",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+    },
+    "inputSchema": {
+      "properties": {
+        "action": {
+          "type": "string",
+        },
+        "instanceId": {
+          "type": "string",
+        },
+        "promptText": {
+          "type": "string",
+        },
+        "tabId": {
+          "type": "number",
+        },
+        "waitMs": {
+          "type": "number",
+        },
+      },
+      "required": [
+        "action",
+      ],
+      "type": "object",
+    },
+    "name": "chrome_handle_dialog",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+    },
+    "inputSchema": {
+      "properties": {
+        "filenameContains": {
+          "type": "string",
+        },
+        "instanceId": {
+          "type": "string",
+        },
+        "timeoutMs": {
+          "type": "number",
+        },
+        "waitForComplete": {
+          "type": "boolean",
+        },
+      },
+      "type": "object",
+    },
+    "name": "chrome_handle_download",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+    },
+    "inputSchema": {
+      "properties": {
+        "endTime": {
+          "type": "string",
+        },
+        "excludeCurrentTabs": {
+          "type": "boolean",
+        },
+        "instanceId": {
+          "type": "string",
+        },
+        "maxResults": {
+          "type": "number",
+        },
+        "startTime": {
+          "type": "string",
+        },
+        "text": {
+          "type": "string",
+        },
+      },
+      "type": "object",
+    },
+    "name": "chrome_history",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+    },
+    "inputSchema": {
+      "properties": {
+        "coordinates": {
+          "properties": {
+            "x": {
+              "type": "number",
+            },
+            "y": {
+              "type": "number",
+            },
+          },
+          "required": [
+            "x",
+            "y",
+          ],
+          "type": "object",
+        },
+        "frameId": {
+          "type": "number",
+        },
+        "instanceId": {
+          "type": "string",
+        },
+        "selector": {
+          "type": "string",
+        },
+        "selectorType": {
+          "enum": [
+            "css",
+            "xpath",
+          ],
+          "type": "string",
+        },
+        "tabId": {
+          "type": "number",
+        },
+        "windowId": {
+          "type": "number",
+        },
+      },
+      "type": "object",
+    },
+    "name": "chrome_hover",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false,
+    },
+    "inputSchema": {
+      "properties": {
+        "action": {
+          "enum": [
+            "list",
+            "upsert",
+            "delete",
+            "activate",
+            "set_enabled",
+            "clear",
+          ],
+          "type": "string",
+        },
+        "enabled": {
+          "type": "boolean",
+        },
+        "instanceId": {
+          "type": "string",
+        },
+        "profile": {
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+            },
+            "excludeDomains": {
+              "items": {
+                "type": "string",
+              },
+              "type": "array",
+            },
+            "groupIds": {
+              "items": {
+                "type": "string",
+              },
+              "type": "array",
+            },
+            "id": {
+              "type": "string",
+            },
+            "includeLocalhost": {
+              "type": "boolean",
+            },
+            "name": {
+              "type": "string",
+            },
+            "redirects": {
+              "items": {
+                "properties": {
+                  "enabled": {
+                    "type": "boolean",
+                  },
+                  "pattern": {
+                    "type": "string",
+                  },
+                  "replacement": {
+                    "type": "string",
+                  },
+                },
+                "required": [
+                  "pattern",
+                  "replacement",
+                ],
+                "type": "object",
+              },
+              "type": "array",
+            },
+            "request": {
+              "items": {
+                "properties": {
+                  "enabled": {
+                    "type": "boolean",
+                  },
+                  "name": {
+                    "type": "string",
+                  },
+                  "operation": {
+                    "enum": [
+                      "set",
+                      "append",
+                      "remove",
+                    ],
+                    "type": "string",
+                  },
+                  "value": {
+                    "type": "string",
+                  },
+                },
+                "required": [
+                  "name",
+                ],
+                "type": "object",
+              },
+              "type": "array",
+            },
+            "resourceTypes": {
+              "items": {
+                "type": "string",
+              },
+              "type": "array",
+            },
+            "response": {
+              "items": {
+                "properties": {
+                  "enabled": {
+                    "type": "boolean",
+                  },
+                  "name": {
+                    "type": "string",
+                  },
+                  "operation": {
+                    "enum": [
+                      "set",
+                      "append",
+                      "remove",
+                    ],
+                    "type": "string",
+                  },
+                  "value": {
+                    "type": "string",
+                  },
+                },
+                "required": [
+                  "name",
+                ],
+                "type": "object",
+              },
+              "type": "array",
+            },
+            "urlFilter": {
+              "type": "string",
+            },
+          },
+          "type": "object",
+        },
+        "profileId": {
+          "type": "string",
+        },
+      },
+      "required": [
+        "action",
+      ],
+      "type": "object",
+    },
+    "name": "chrome_http_rules",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false,
+    },
+    "inputSchema": {
+      "properties": {
+        "action": {
+          "enum": [
+            "add",
+            "remove",
+            "list",
+          ],
+          "type": "string",
+        },
+        "id": {
+          "type": "string",
+        },
+        "instanceId": {
+          "type": "string",
+        },
+        "script": {
+          "type": "string",
+        },
+        "tabId": {
+          "type": "number",
+        },
+      },
+      "required": [
+        "action",
+      ],
+      "type": "object",
+    },
+    "name": "chrome_init_script",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false,
+    },
+    "inputSchema": {
+      "properties": {
+        "code": {
+          "type": "string",
+        },
+        "frameId": {
+          "type": "number",
+        },
+        "instanceId": {
+          "type": "string",
+        },
+        "maxOutputBytes": {
+          "type": "number",
+        },
+        "tabId": {
+          "type": "number",
+        },
+        "timeoutMs": {
+          "type": "number",
+        },
+      },
+      "required": [
+        "code",
+      ],
+      "type": "object",
+    },
+    "name": "chrome_javascript",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false,
+    },
+    "inputSchema": {
+      "properties": {
+        "delay": {
+          "type": "number",
+        },
+        "frameId": {
+          "type": "number",
+        },
+        "instanceId": {
+          "type": "string",
+        },
+        "keys": {
+          "type": "string",
+        },
+        "selector": {
+          "type": "string",
+        },
+        "selectorType": {
+          "enum": [
+            "css",
+            "xpath",
+          ],
+          "type": "string",
+        },
+        "tabId": {
+          "type": "number",
+        },
+        "windowId": {
+          "type": "number",
+        },
+      },
+      "required": [
+        "keys",
+      ],
+      "type": "object",
+    },
+    "name": "chrome_keyboard",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+    },
+    "inputSchema": {
+      "properties": {},
+      "type": "object",
+    },
+    "name": "chrome_list_instances",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false,
+    },
+    "inputSchema": {
+      "properties": {
+        "background": {
+          "type": "boolean",
+        },
+        "height": {
+          "type": "number",
+        },
+        "instanceId": {
+          "type": "string",
+        },
+        "newWindow": {
+          "type": "boolean",
+        },
+        "refresh": {
+          "type": "boolean",
+        },
+        "tabId": {
+          "type": "number",
+        },
+        "takeover": {
+          "type": "boolean",
+        },
+        "url": {
+          "type": "string",
+        },
+        "width": {
+          "type": "number",
+        },
+        "windowId": {
+          "type": "number",
+        },
+      },
+      "type": "object",
+    },
+    "name": "chrome_navigate",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false,
+    },
+    "inputSchema": {
+      "properties": {
+        "action": {
+          "enum": [
+            "start",
+            "stop",
+            "export_har",
+            "import_har",
+          ],
+          "type": "string",
+        },
+        "filePath": {
+          "type": "string",
+        },
+        "fileUrl": {
+          "type": "string",
+        },
+        "fullBodies": {
+          "default": false,
+          "type": "boolean",
+        },
+        "fullFrames": {
+          "default": false,
+          "type": "boolean",
+        },
+        "har": {
+          "additionalProperties": true,
+          "type": "object",
+        },
+        "inactivityTimeout": {
+          "type": "number",
+        },
+        "includeStatic": {
+          "type": "boolean",
+        },
+        "includeWebSockets": {
+          "default": true,
+          "type": "boolean",
+        },
+        "instanceId": {
+          "type": "string",
+        },
+        "maxBodyBytes": {
+          "default": 8192,
+          "type": "number",
+        },
+        "maxCaptureTime": {
+          "type": "number",
+        },
+        "maxFrameBytes": {
+          "default": 2048,
+          "type": "number",
+        },
+        "maxTotalBytes": {
+          "default": 262144,
+          "type": "number",
+        },
+        "maxTotalFrameBytes": {
+          "default": 262144,
+          "type": "number",
+        },
+        "needResponseBody": {
+          "type": "boolean",
+        },
+        "omit": {
+          "items": {
+            "type": "string",
+          },
+          "type": "array",
+        },
+        "select": {
+          "items": {
+            "type": "string",
+          },
+          "type": "array",
+        },
+        "tabId": {
+          "type": "number",
+        },
+        "url": {
+          "type": "string",
+        },
+      },
+      "required": [
+        "action",
+      ],
+      "type": "object",
+    },
+    "name": "chrome_network_capture",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+    },
+    "inputSchema": {
+      "properties": {
+        "abort": {
+          "type": "boolean",
+        },
+        "action": {
+          "enum": [
+            "add",
+            "remove",
+            "clear",
+            "list",
+          ],
+          "type": "string",
+        },
+        "body": {
+          "type": "string",
+        },
+        "delayMs": {
+          "type": "number",
+        },
+        "headers": {
+          "type": "object",
+        },
+        "id": {
+          "type": "string",
+        },
+        "instanceId": {
+          "type": "string",
+        },
+        "method": {
+          "type": "string",
+        },
+        "regex": {
+          "type": "boolean",
+        },
+        "resourceType": {
+          "type": "string",
+        },
+        "status": {
+          "type": "number",
+        },
+        "tabId": {
+          "type": "number",
+        },
+        "urlContains": {
+          "type": "string",
+        },
+      },
+      "required": [
+        "action",
+      ],
+      "type": "object",
+    },
+    "name": "chrome_network_mock",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false,
+    },
+    "inputSchema": {
+      "properties": {
+        "body": {
+          "type": "string",
+        },
+        "formData": {
+          "type": "object",
+        },
+        "fullResponse": {
+          "default": false,
+          "type": "boolean",
+        },
+        "headers": {
+          "type": "object",
+        },
+        "instanceId": {
+          "type": "string",
+        },
+        "maxResponseBytes": {
+          "default": 65536,
+          "type": "number",
+        },
+        "method": {
+          "type": "string",
+        },
+        "omit": {
+          "items": {
+            "type": "string",
+          },
+          "type": "array",
+        },
+        "select": {
+          "items": {
+            "type": "string",
+          },
+          "type": "array",
+        },
+        "timeout": {
+          "type": "number",
+        },
+        "url": {
+          "type": "string",
+        },
+      },
+      "required": [
+        "url",
+      ],
+      "type": "object",
+    },
+    "name": "chrome_network_request",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+    },
+    "inputSchema": {
+      "properties": {
+        "action": {
+          "default": "a11y",
+          "enum": [
+            "a11y",
+            "report",
+            "snapshot",
+            "diff",
+            "frames",
+            "collect",
+            "focus",
+          ],
+          "type": "string",
+        },
+        "engine": {
+          "default": "axe",
+          "enum": [
+            "axe",
+            "lite",
+          ],
+          "type": "string",
+        },
+        "fields": {
+          "items": {
+            "type": "string",
+          },
+          "type": "array",
+        },
+        "format": {
+          "default": "markdown",
+          "enum": [
+            "markdown",
+            "json",
+          ],
+          "type": "string",
+        },
+        "frameId": {
+          "type": "number",
+        },
+        "includeContrast": {
+          "default": false,
+          "type": "boolean",
+        },
+        "instanceId": {
+          "type": "string",
+        },
+        "limit": {
+          "default": 100,
+          "type": "number",
+        },
+        "maxIssues": {
+          "default": 200,
+          "type": "number",
+        },
+        "maxNodes": {
+          "type": "number",
+        },
+        "name": {
+          "type": "string",
+        },
+        "nameContains": {
+          "type": "string",
+        },
+        "omit": {
+          "items": {
+            "type": "string",
+          },
+          "type": "array",
+        },
+        "role": {
+          "type": "string",
+        },
+        "scope": {
+          "type": "string",
+        },
+        "select": {
+          "items": {
+            "type": "string",
+          },
+          "type": "array",
+        },
+        "selector": {
+          "type": "string",
+        },
+        "snapshotId": {
+          "type": "string",
+        },
+        "tabId": {
+          "type": "number",
+        },
+        "targetSnapshotId": {
+          "type": "string",
+        },
+        "within": {
+          "type": "string",
+        },
+      },
+      "type": "object",
+    },
+    "name": "chrome_page_audit",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+    },
+    "inputSchema": {
+      "properties": {
+        "filePath": {
+          "type": "string",
+        },
+        "instanceId": {
+          "type": "string",
+        },
+        "landscape": {
+          "type": "boolean",
+        },
+        "marginBottom": {
+          "type": "number",
+        },
+        "marginLeft": {
+          "type": "number",
+        },
+        "marginRight": {
+          "type": "number",
+        },
+        "marginTop": {
+          "type": "number",
+        },
+        "paperHeight": {
+          "type": "number",
+        },
+        "paperWidth": {
+          "type": "number",
+        },
+        "printBackground": {
+          "type": "boolean",
+        },
+        "returnBase64": {
+          "type": "boolean",
+        },
+        "scale": {
+          "type": "number",
+        },
+        "tabId": {
+          "type": "number",
+        },
+        "windowId": {
+          "type": "number",
+        },
+      },
+      "type": "object",
+    },
+    "name": "chrome_print_pdf",
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false,
+    },
+    "inputSchema": {
+      "properties": {
+        "action": {
+          "enum": [
+            "status",
+            "set",
+            "clear",
+            "test",
+          ],
+          "type": "string",
+        },
+        "enabled": {
+          "type": "boolean",
+        },
+        "includeSettings": {
+          "default": false,
+          "type": "boolean",
+        },
+        "instanceId": {
+          "type": "string",
+        },
+        "profile": {
+          "properties": {
+            "host": {
+              "type": "string",
+            },
+            "id": {
+              "type": "string",
+            },
+            "name": {
+              "type": "string",
+            },
+            "password": {
+              "type": "string",
+            },
+            "port": {
+              "type": "number",
+            },
+            "type": {
+              "enum": [
+                "http",
+                "https",
+                "socks4",
+                "socks5",
+              ],
+              "type": "string",
+            },
+            "username": {
+              "type": "string",
+            },
+          },
+          "required": [
+            "host",
+            "port",
+          ],
+          "type": "object",
+        },
+        "profileId": {
+          "type": "string",
+        },
+        "rules": {
+          "items": {
+            "properties": {
+              "action": {
+                "enum": [
+                  "direct",
+                  "proxy",
+                ],
+                "type": "string",
+              },
+              "enabled": {
+                "type": "boolean",
+              },
+              "id": {
+                "type": "string",
+              },
+              "name": {
+                "type": "string",
+              },
+              "profileId": {
+                "type": "string",
+              },
+              "targets": {
+                "items": {
+                  "type": "string",
+                },
+                "type": "array",
+              },
+            },
+            "required": [
+              "targets",
+              "action",
+            ],
+            "type": "object",
+          },
+          "type": "array",
+        },
+      },
+      "required": [
+        "action",
+      ],
+      "type": "object",
+    },
+    "name": "chrome_proxy",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": true,
+    },
+    "inputSchema": {
+      "properties": {
+        "depth": {
+          "type": "number",
+        },
+        "filter": {
+          "type": "string",
+        },
+        "frameId": {
+          "type": "number",
+        },
+        "full": {
+          "default": false,
+          "type": "boolean",
+        },
+        "instanceId": {
+          "type": "string",
+        },
+        "maxLines": {
+          "default": 300,
+          "type": "number",
+        },
+        "offset": {
+          "default": 0,
+          "type": "number",
+        },
+        "omit": {
+          "items": {
+            "type": "string",
+          },
+          "type": "array",
+        },
+        "refId": {
+          "type": "string",
+        },
+        "select": {
+          "items": {
+            "type": "string",
+          },
+          "type": "array",
+        },
+        "tabId": {
+          "type": "number",
+        },
+        "windowId": {
+          "type": "number",
+        },
+      },
+      "type": "object",
+    },
+    "name": "chrome_read_page",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+    },
+    "inputSchema": {
+      "properties": {
+        "instanceId": {
+          "type": "string",
+        },
+        "requests": {
+          "items": {
+            "properties": {
+              "description": {
+                "type": "string",
+              },
+              "id": {
+                "type": "string",
+              },
+              "name": {
+                "type": "string",
+              },
+            },
+            "required": [
+              "name",
+            ],
+            "type": "object",
+          },
+          "type": "array",
+        },
+        "tabId": {
+          "type": "number",
+        },
+        "timeoutMs": {
+          "type": "number",
+        },
+        "windowId": {
+          "type": "number",
+        },
+      },
+      "required": [
+        "requests",
+      ],
+      "type": "object",
+    },
+    "name": "chrome_request_element_selection",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+    },
+    "inputSchema": {
+      "properties": {
+        "annotate": {
+          "default": false,
+          "type": "boolean",
+        },
+        "background": {
+          "type": "boolean",
+        },
+        "device": {
+          "enum": [
+            "iphone-se",
+            "iphone-14",
+            "iphone-15-pro-max",
+            "pixel-7",
+            "pixel-8",
+            "galaxy-s23",
+            "ipad-mini",
+            "ipad-air",
+            "ipad-pro-12",
+            "surface-pro-7",
+            "desktop-1280",
+            "desktop-1440",
+            "desktop-1920",
+            "macbook-air-13",
+          ],
+          "type": "string",
+        },
+        "devices": {
+          "items": {
+            "enum": [
+              "iphone-se",
+              "iphone-14",
+              "iphone-15-pro-max",
+              "pixel-7",
+              "pixel-8",
+              "galaxy-s23",
+              "ipad-mini",
+              "ipad-air",
+              "ipad-pro-12",
+              "surface-pro-7",
+              "desktop-1280",
+              "desktop-1440",
+              "desktop-1920",
+              "macbook-air-13",
+            ],
+            "type": "string",
+          },
+          "type": "array",
+        },
+        "format": {
+          "enum": [
+            "png",
+            "jpeg",
+          ],
+          "type": "string",
+        },
+        "fullPage": {
+          "default": false,
+          "type": "boolean",
+        },
+        "height": {
+          "type": "number",
+        },
+        "includeTextBase64": {
+          "default": false,
+          "type": "boolean",
+        },
+        "instanceId": {
+          "type": "string",
+        },
+        "name": {
+          "type": "string",
+        },
+        "quality": {
+          "type": "number",
+        },
+        "savePng": {
+          "default": false,
+          "type": "boolean",
+        },
+        "selector": {
+          "type": "string",
+        },
+        "storeBase64": {
+          "default": true,
+          "type": "boolean",
+        },
+        "tabId": {
+          "type": "number",
+        },
+        "width": {
+          "type": "number",
+        },
+        "windowId": {
+          "type": "number",
+        },
+      },
+      "type": "object",
+    },
+    "name": "chrome_screenshot",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+    },
+    "inputSchema": {
+      "properties": {
+        "behavior": {
+          "enum": [
+            "auto",
+            "smooth",
+            "instant",
+          ],
+          "type": "string",
+        },
+        "deltaX": {
+          "type": "number",
+        },
+        "deltaY": {
+          "type": "number",
+        },
+        "instanceId": {
+          "type": "string",
+        },
+        "selector": {
+          "type": "string",
+        },
+        "tabId": {
+          "type": "number",
+        },
+        "windowId": {
+          "type": "number",
+        },
+        "x": {
+          "type": "number",
+        },
+        "y": {
+          "type": "number",
+        },
+      },
+      "type": "object",
+    },
+    "name": "chrome_scroll",
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+    },
+    "inputSchema": {
+      "properties": {
+        "action": {
+          "default": "list",
+          "enum": [
+            "list",
+            "get",
+            "set",
+            "remove",
+            "clear",
+            "export",
+            "import",
+          ],
+          "type": "string",
+        },
+        "confirm": {
+          "type": "boolean",
+        },
+        "database": {
+          "type": "string",
+        },
+        "entries": {
+          "type": "object",
+        },
+        "frameId": {
+          "type": "number",
+        },
+        "includeValues": {
+          "type": "boolean",
+        },
+        "instanceId": {
+          "type": "string",
+        },
+        "key": {
+          "type": [
+            "string",
+            "number",
+          ],
+        },
+        "keys": {
+          "items": {
+            "type": "string",
+          },
+          "type": "array",
+        },
+        "limit": {
+          "type": "number",
+        },
+        "offset": {
+          "type": "number",
+        },
+        "omit": {
+          "items": {
+            "type": "string",
+          },
+          "type": "array",
+        },
+        "scope": {
+          "enum": [
+            "local",
+            "session",
+            "indexeddb",
+          ],
+          "type": "string",
+        },
+        "select": {
+          "items": {
+            "type": "string",
+          },
+          "type": "array",
+        },
+        "store": {
+          "type": "string",
+        },
+        "tabId": {
+          "type": "number",
+        },
+        "value": {
+          "type": "string",
+        },
+      },
+      "type": "object",
+    },
+    "name": "chrome_storage",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+    },
+    "inputSchema": {
+      "properties": {
+        "instanceId": {
+          "type": "string",
+        },
+        "tabId": {
+          "type": "number",
+        },
+        "takeover": {
+          "type": "boolean",
+        },
+        "windowId": {
+          "type": "number",
+        },
+      },
+      "required": [
+        "tabId",
+      ],
+      "type": "object",
+    },
+    "name": "chrome_switch_tab",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false,
+    },
+    "inputSchema": {
+      "properties": {
+        "base64Data": {
+          "type": "string",
+        },
+        "fileName": {
+          "type": "string",
+        },
+        "filePath": {
+          "type": "string",
+        },
+        "fileUrl": {
+          "type": "string",
+        },
+        "frameId": {
+          "type": "number",
+        },
+        "instanceId": {
+          "type": "string",
+        },
+        "multiple": {
+          "type": "boolean",
+        },
+        "selector": {
+          "type": "string",
+        },
+        "tabId": {
+          "type": "number",
+        },
+        "windowId": {
+          "type": "number",
+        },
+      },
+      "required": [
+        "selector",
+      ],
+      "type": "object",
+    },
+    "name": "chrome_upload_file",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false,
+    },
+    "inputSchema": {
+      "properties": {
+        "action": {
+          "enum": [
+            "get",
+            "set",
+            "clear",
+            "list_presets",
+          ],
+          "type": "string",
+        },
+        "groupId": {
+          "type": "string",
+        },
+        "groupName": {
+          "type": "string",
+        },
+        "host": {
+          "type": "string",
+        },
+        "instanceId": {
+          "type": "string",
+        },
+        "limit": {
+          "type": "number",
+        },
+        "offset": {
+          "type": "number",
+        },
+        "patchNavigator": {
+          "type": "boolean",
+        },
+        "platform": {
+          "type": "string",
+        },
+        "presetId": {
+          "type": "string",
+        },
+        "query": {
+          "type": "string",
+        },
+        "scope": {
+          "enum": [
+            "global",
+            "site",
+          ],
+          "type": "string",
+        },
+        "ua": {
+          "type": "string",
+        },
+      },
+      "required": [
+        "action",
+      ],
+      "type": "object",
+    },
+    "name": "chrome_user_agent",
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false,
+    },
+    "inputSchema": {
+      "properties": {
+        "action": {
+          "default": "list",
+          "enum": [
+            "status",
+            "list",
+            "get",
+            "save",
+            "delete",
+            "set_enabled",
+            "reorder",
+            "run",
+            "import",
+            "export",
+          ],
+          "type": "string",
+        },
+        "enabled": {
+          "type": "boolean",
+        },
+        "fileNames": {
+          "items": {
+            "type": "string",
+          },
+          "type": "array",
+        },
+        "files": {
+          "items": {
+            "type": "string",
+          },
+          "type": "array",
+        },
+        "id": {
+          "type": "string",
+        },
+        "ids": {
+          "items": {
+            "type": "string",
+          },
+          "type": "array",
+        },
+        "includeCode": {
+          "type": "boolean",
+        },
+        "instanceId": {
+          "type": "string",
+        },
+        "script": {
+          "properties": {
+            "allFrames": {
+              "type": "boolean",
+            },
+            "author": {
+              "type": "string",
+            },
+            "code": {
+              "type": "string",
+            },
+            "connects": {
+              "items": {
+                "type": "string",
+              },
+              "type": "array",
+            },
+            "description": {
+              "type": "string",
+            },
+            "enabled": {
+              "type": "boolean",
+            },
+            "excludes": {
+              "items": {
+                "type": "string",
+              },
+              "type": "array",
+            },
+            "grants": {
+              "items": {
+                "type": "string",
+              },
+              "type": "array",
+            },
+            "homepage": {
+              "type": "string",
+            },
+            "includes": {
+              "items": {
+                "type": "string",
+              },
+              "type": "array",
+            },
+            "matchType": {
+              "enum": [
+                "pattern",
+                "contains",
+                "regex",
+                "manual",
+              ],
+              "type": "string",
+            },
+            "matchValue": {
+              "type": "string",
+            },
+            "name": {
+              "type": "string",
+            },
+            "namespace": {
+              "type": "string",
+            },
+            "order": {
+              "type": "number",
+            },
+            "requires": {
+              "items": {
+                "type": "string",
+              },
+              "type": "array",
+            },
+            "runAt": {
+              "enum": [
+                "document_start",
+                "document_end",
+                "document_idle",
+              ],
+              "type": "string",
+            },
+            "version": {
+              "type": "string",
+            },
+          },
+          "type": "object",
+        },
+        "tabId": {
+          "type": "number",
+        },
+        "text": {
+          "type": "string",
+        },
+      },
+      "type": "object",
+    },
+    "name": "chrome_user_scripts",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+    },
+    "inputSchema": {
+      "properties": {
+        "instanceId": {
+          "type": "string",
+        },
+        "intervalMs": {
+          "type": "number",
+        },
+        "navigation": {
+          "type": "boolean",
+        },
+        "selector": {
+          "type": "string",
+        },
+        "tabId": {
+          "type": "number",
+        },
+        "text": {
+          "type": "string",
+        },
+        "timeoutMs": {
+          "type": "number",
+        },
+        "urlContains": {
+          "type": "string",
+        },
+        "windowId": {
+          "type": "number",
+        },
+      },
+      "type": "object",
+    },
+    "name": "chrome_wait_for",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false,
+    },
+    "inputSchema": {
+      "properties": {
+        "action": {
+          "default": "status",
+          "enum": [
+            "status",
+            "toggle",
+          ],
+          "type": "string",
+        },
+        "instanceId": {
+          "type": "string",
+        },
+        "tabId": {
+          "type": "number",
+        },
+      },
+      "type": "object",
+    },
+    "name": "chrome_web_editor",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+    },
+    "inputSchema": {
+      "properties": {
+        "action": {
+          "enum": [
+            "status",
+            "set",
+          ],
+          "type": "string",
+        },
+        "blockAdditional": {
+          "type": "boolean",
+        },
+        "blockEnumeration": {
+          "type": "boolean",
+        },
+        "blockSupport": {
+          "type": "boolean",
+        },
+        "enabled": {
+          "type": "boolean",
+        },
+        "instanceId": {
+          "type": "string",
+        },
+        "policy": {
+          "enum": [
+            "default",
+            "default_public_interface_only",
+            "disable_non_proxied_udp",
+          ],
+          "type": "string",
+        },
+      },
+      "required": [
+        "action",
+      ],
+      "type": "object",
+    },
+    "name": "chrome_webrtc",
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+    },
+    "inputSchema": {
+      "properties": {
+        "action": {
+          "enum": [
+            "create",
+            "resize",
+            "move",
+            "focus",
+            "minimize",
+            "maximize",
+            "restore",
+            "close",
+          ],
+          "type": "string",
+        },
+        "focused": {
+          "type": "boolean",
+        },
+        "height": {
+          "type": "number",
+        },
+        "instanceId": {
+          "type": "string",
+        },
+        "left": {
+          "type": "number",
+        },
+        "state": {
+          "enum": [
+            "normal",
+            "minimized",
+            "maximized",
+            "fullscreen",
+          ],
+          "type": "string",
+        },
+        "takeover": {
+          "type": "boolean",
+        },
+        "top": {
+          "type": "number",
+        },
+        "url": {
+          "type": "string",
+        },
+        "width": {
+          "type": "number",
+        },
+        "windowId": {
+          "type": "number",
+        },
+      },
+      "required": [
+        "action",
+      ],
+      "type": "object",
+    },
+    "name": "chrome_window",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+    },
+    "inputSchema": {
+      "properties": {
+        "full": {
+          "default": false,
+          "type": "boolean",
+        },
+        "includeTitles": {
+          "default": true,
+          "type": "boolean",
+        },
+        "instanceId": {
+          "type": "string",
+        },
+        "limit": {
+          "default": 100,
+          "type": "number",
+        },
+      },
+      "type": "object",
+    },
+    "name": "get_windows_and_tabs",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+    },
+    "inputSchema": {
+      "properties": {
+        "insightName": {
+          "type": "string",
+        },
+        "instanceId": {
+          "type": "string",
+        },
+        "tabId": {
+          "type": "number",
+        },
+        "timeoutMs": {
+          "type": "number",
+        },
+      },
+      "type": "object",
+    },
+    "name": "performance_analyze_insight",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+    },
+    "inputSchema": {
+      "properties": {
+        "autoStop": {
+          "type": "boolean",
+        },
+        "durationMs": {
+          "type": "number",
+        },
+        "instanceId": {
+          "type": "string",
+        },
+        "reload": {
+          "type": "boolean",
+        },
+        "tabId": {
+          "type": "number",
+        },
+      },
+      "type": "object",
+    },
+    "name": "performance_start_trace",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+    },
+    "inputSchema": {
+      "properties": {
+        "filenamePrefix": {
+          "type": "string",
+        },
+        "instanceId": {
+          "type": "string",
+        },
+        "saveToDownloads": {
+          "type": "boolean",
+        },
+        "tabId": {
+          "type": "number",
+        },
+      },
+      "type": "object",
+    },
+    "name": "performance_stop_trace",
+  },
+]
+`;

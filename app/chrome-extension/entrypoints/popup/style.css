@@ -1,0 +1,319 @@
+/* Popup global reset + tokens shared with the sidepanel agent theme. */
+:root {
+  /* Font system */
+  font-family:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  line-height: 1.6;
+  font-weight: 400;
+
+  /* Fallback palette (overridden by .agent-theme tokens on #app descendants) */
+  --primary-color: var(--ac-accent, #ac4d2f);
+  --primary-dark: var(--ac-accent-hover, #963f26);
+  --success-color: var(--ac-success, #1b7046);
+  --warning-color: var(--ac-warning, #85560f);
+  --error-color: var(--ac-danger, #b23a35);
+  --info-color: var(--ac-info, #2563a8);
+
+  --text-primary: var(--ac-text, #211f1b);
+  --text-secondary: var(--ac-text-muted, #5d574d);
+  --text-muted: var(--ac-text-muted, #5d574d);
+  --text-light: var(--ac-text-subtle, #6f685c);
+
+  --bg-primary: var(--ac-surface, #fffefb);
+  --bg-secondary: var(--ac-bg, #f6f4ef);
+  --bg-tertiary: var(--ac-surface-muted, #efebe3);
+  --bg-overlay: var(--ac-surface-overlay, #fffefb);
+  --border-color: var(--ac-border, #e2ddd2);
+  --border-light: var(--ac-border, #e2ddd2);
+
+  --shadow-sm: var(--ac-shadow-card, 0 1px 2px rgba(56, 45, 30, 0.06));
+  --shadow-md: var(--ac-shadow-card, 0 3px 10px rgba(56, 45, 30, 0.06));
+  --shadow-lg: var(--ac-shadow-float, 0 10px 30px -8px rgba(56, 45, 30, 0.18));
+  --shadow-xl: var(--ac-shadow-float, 0 10px 30px -8px rgba(56, 45, 30, 0.18));
+
+  /* Spacing system */
+  --spacing-xs: 4px;
+  --spacing-sm: 8px;
+  --spacing-md: 12px;
+  --spacing-lg: 16px;
+  --spacing-xl: 20px;
+  --spacing-2xl: 24px;
+  --spacing-3xl: 32px;
+
+  /* Radii */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-2xl: 16px;
+
+  /* Motion */
+  --transition-fast: 0.15s ease;
+  --transition-normal: 0.3s ease;
+  --transition-slow: 0.5s ease;
+
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-text-size-adjust: 100%;
+  color-scheme: light;
+
+  /* Core aliases mirrored at the document root so html/body/scrollbars and
+     selection use the active theme before/outside #app as well. */
+  --ac-bg: #f6f4ef;
+  --ac-text: #211f1b;
+  --ac-scrollbar-thumb: #cfc8ba;
+  --ac-scrollbar-thumb-hover: #a69e8f;
+  --ac-selection-bg: #f3d6c8;
+  --ac-selection-text: #4b2115;
+  --ac-focus-color: #ac4d2f;
+}
+
+/* Match the document canvas to the active theme so the popup's outer corners
+   never reveal a light bleed in dark mode. */
+html {
+  background: var(--ac-bg, #f6f4ef);
+  color: var(--ac-text, #211f1b);
+}
+:root[data-agent-theme='dark-console'] {
+  color-scheme: dark;
+  background: #161513;
+  --ac-bg: #161513;
+  --ac-text: #f0ece4;
+  --ac-scrollbar-thumb: rgba(240, 236, 228, 0.18);
+  --ac-scrollbar-thumb-hover: rgba(240, 236, 228, 0.32);
+  --ac-selection-bg: rgba(227, 154, 123, 0.28);
+  --ac-selection-text: #fff8f3;
+  --ac-focus-color: #e39a7b;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-agent-theme]) {
+    color-scheme: dark;
+    background: #161513;
+    --ac-bg: #161513;
+    --ac-text: #f0ece4;
+    --ac-scrollbar-thumb: rgba(240, 236, 228, 0.18);
+    --ac-scrollbar-thumb-hover: rgba(240, 236, 228, 0.32);
+    --ac-selection-bg: rgba(227, 154, 123, 0.28);
+    --ac-selection-text: #fff8f3;
+    --ac-focus-color: #e39a7b;
+  }
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--ac-bg, #f6f4ef);
+}
+
+body {
+  width: 400px;
+  min-height: 500px;
+  max-height: 600px;
+  overflow: hidden;
+  font-family: inherit;
+  color: var(--ac-text, #211f1b);
+}
+
+#app {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background: var(--ac-bg, #f6f4ef);
+  color: var(--ac-text, #211f1b);
+}
+
+a {
+  color: var(--ac-link, var(--primary-color));
+  text-decoration: none;
+  transition: color var(--transition-fast);
+}
+
+a:hover {
+  color: var(--ac-link-hover, var(--primary-dark));
+}
+
+button {
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  border: none;
+  background: none;
+  cursor: pointer;
+  transition:
+    background-color var(--transition-fast),
+    color var(--transition-fast),
+    border-color var(--transition-fast),
+    box-shadow var(--transition-fast),
+    opacity var(--transition-fast),
+    transform var(--transition-fast),
+    outline-color var(--transition-fast);
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+input,
+textarea,
+select {
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  border: 1px solid var(--ac-border-strong, var(--border-color));
+  border-radius: var(--ac-radius-inner, 8px);
+  padding: var(--spacing-sm) var(--spacing-md);
+  background: var(--ac-surface-inset, var(--bg-primary));
+  color: var(--ac-text, var(--text-primary));
+  color-scheme: inherit;
+  transition:
+    background-color var(--transition-fast),
+    color var(--transition-fast),
+    border-color var(--transition-fast),
+    box-shadow var(--transition-fast),
+    opacity var(--transition-fast),
+    transform var(--transition-fast),
+    outline-color var(--transition-fast);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--ac-text-placeholder, var(--text-muted));
+  opacity: 1;
+}
+
+input:focus,
+textarea:focus,
+select:focus {
+  outline: none;
+  border-color: var(--ac-focus-color, var(--primary-color));
+  box-shadow: 0 0 0 3px var(--ac-focus-ring, rgba(172, 77, 47, 0.28));
+}
+
+/* Scrollbars inherit the theme tokens and keep the corner transparent. */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: var(--ac-scrollbar-thumb, var(--border-color));
+  border: 2px solid transparent;
+  background-clip: content-box;
+  border-radius: var(--ac-radius-pill, 999px);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--ac-scrollbar-thumb-hover, var(--text-muted));
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+::selection {
+  background: var(--ac-selection-bg, rgba(172, 77, 47, 0.2));
+  color: var(--ac-selection-text, var(--text-primary));
+}
+
+:focus-visible {
+  outline: 2px solid var(--ac-focus-color, var(--primary-color));
+  outline-offset: 2px;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes slideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes scaleIn {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (max-width: 420px) {
+  :root {
+    --spacing-xs: 3px;
+    --spacing-sm: 6px;
+    --spacing-md: 10px;
+    --spacing-lg: 14px;
+    --spacing-xl: 18px;
+    --spacing-2xl: 22px;
+    --spacing-3xl: 28px;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --border-color: var(--ac-text-muted, #5d574d);
+    --text-muted: var(--ac-text, #211f1b);
+  }
+  * {
+    border-color: var(--ac-text-muted, #5d574d);
+  }
+}
+
+@media (forced-colors: active) {
+  :focus-visible {
+    outline-color: Highlight;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .recording-pill::after {
+    animation: none !important;
+    opacity: 0.45;
+  }
+}

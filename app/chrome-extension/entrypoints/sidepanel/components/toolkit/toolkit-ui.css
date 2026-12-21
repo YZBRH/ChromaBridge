@@ -1,0 +1,375 @@
+.tk-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.tk-section {
+  padding: 12px;
+  border: 1px solid var(--ac-border, #e2ddd2);
+  border-radius: var(--ac-radius-card, 12px);
+  background: var(--ac-surface, #fffefb);
+}
+.tk-section h3 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 650;
+}
+.tk-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 32px;
+}
+.tk-row + .tk-row {
+  margin-top: 8px;
+}
+/* Labels describe a control and should stay on one line; the adjacent hint
+   is the flexible item that wraps when space is tight. */
+.tk-row > .tk-switch {
+  flex: none;
+  white-space: nowrap;
+}
+.tk-row > .tk-hint {
+  min-width: 0;
+}
+.tk-row-label {
+  flex: none;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--ac-text-muted, #5d574d);
+}
+.tk-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.tk-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+}
+.tk-field label {
+  font-size: 11px;
+  color: var(--ac-text-muted, #5d574d);
+}
+.tk-field input,
+.tk-field select,
+.tk-field textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 7px 9px;
+  border: 1px solid var(--ac-border, #e2ddd2);
+  border-radius: var(--ac-radius-inner, 8px);
+  background: var(--ac-surface-inset, #f4f1ea);
+  color: var(--ac-text, #211f1b);
+  font: inherit;
+  font-size: 12px;
+}
+.tk-field textarea {
+  min-height: 64px;
+  resize: vertical;
+  font-family: var(--ac-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+}
+.tk-field input:focus,
+.tk-field select:focus,
+.tk-field textarea:focus {
+  outline: 2px solid var(--ac-focus-color, #ac4d2f);
+  outline-offset: -1px;
+}
+.tk-inline {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+}
+.tk-seg {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: var(--ac-radius-inner, 8px);
+  background: var(--ac-surface-muted, #efebe3);
+}
+.tk-seg button {
+  border: 0;
+  background: transparent;
+  /* #6b7280 on #f3f4f6 is 4.48:1 (just under AA for 12px text). Mixing
+     toward the foreground keeps the same hue while clearing 4.5:1. */
+  color: color-mix(in srgb, var(--ac-text, #211f1b) 72%, var(--ac-surface-muted, #efebe3));
+  padding: 5px 10px;
+  border-radius: max(0px, calc(var(--ac-radius-inner, 8px) - 2px));
+  font-size: 12px;
+  cursor: pointer;
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.tk-seg button.active {
+  background: var(--ac-surface-raised, var(--ac-surface, #fffefb));
+  color: var(--ac-text, #211f1b);
+  box-shadow: var(--ac-shadow-segment, 0 1px 2px rgba(56, 45, 30, 0.12));
+}
+.tk-seg-wide {
+  display: flex;
+  width: 100%;
+}
+.tk-seg-wide button {
+  flex: 1;
+  padding: 6px 10px;
+}
+
+@media (max-width: 340px) {
+  .tk-seg {
+    flex-wrap: wrap;
+  }
+  .tk-seg button {
+    padding-inline: 6px;
+    white-space: nowrap;
+  }
+}
+.tk-btn {
+  border: 1px solid var(--ac-border, #e2ddd2);
+  background: var(--ac-surface, #fffefb);
+  color: var(--ac-text, #211f1b);
+  border-radius: var(--ac-radius-button, 8px);
+  padding: 7px 12px;
+  font-size: 12px;
+  cursor: pointer;
+  min-height: 32px;
+}
+.tk-btn.primary {
+  border-color: var(--ac-accent, #ac4d2f);
+  background: var(--ac-accent, #ac4d2f);
+  color: var(--ac-accent-contrast, #fffaf7);
+  font-weight: 600;
+}
+.tk-btn.primary:hover:not(:disabled) {
+  border-color: var(--ac-accent-hover, #963f26);
+  background: var(--ac-accent-hover, #963f26);
+}
+.tk-btn.small {
+  padding: 4px 8px;
+  font-size: 11px;
+  min-height: 32px;
+}
+.tk-btn.ghost {
+  border-color: transparent;
+  background: transparent;
+  color: var(--ac-text-muted, #5d574d);
+}
+.tk-btn.danger {
+  color: var(--ac-danger, #b23a35);
+  border-color: var(--ac-danger-border, #e3b2ac);
+}
+.tk-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+/* Disabled controls are exempt from WCAG contrast, but fading the whole
+   primary button crushed its label to ~2:1. Use opaque muted surfaces so the
+   state stays legible while still reading as unavailable. */
+.tk-btn.primary:disabled {
+  opacity: 1;
+  border-color: var(--ac-border, #e2ddd2);
+  background: var(--ac-surface-muted, #efebe3);
+  color: var(--ac-text-muted, #5d574d);
+}
+.tk-btn:focus-visible,
+.tk-icon-btn:focus-visible,
+.tk-seg button:focus-visible,
+.tk-list-item:focus-visible {
+  outline: 2px solid var(--ac-focus-color, #ac4d2f);
+  outline-offset: 2px;
+}
+/* Inset rings for controls that fill a clipped track or scroll list. */
+.tk-seg button:focus-visible,
+.tk-list-item:focus-visible {
+  outline-offset: -2px;
+}
+.tk-switch input:focus-visible,
+.tk-chip input:focus-visible {
+  outline: 2px solid var(--ac-focus-color, #ac4d2f);
+  outline-offset: 2px;
+}
+.tk-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
+.tk-hint {
+  font-size: 11px;
+  color: var(--ac-text-subtle, #6f685c);
+  line-height: 1.5;
+}
+.tk-warn {
+  font-size: 11px;
+  color: var(--ac-warning, #85560f);
+  background: var(--ac-warning-bg, #f7eed8);
+  border: 1px solid var(--ac-warning-border, #e0c88f);
+  border-radius: var(--ac-radius-inner, 8px);
+  padding: 8px;
+  line-height: 1.5;
+}
+.tk-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.tk-chip {
+  padding: 2px 8px;
+  min-height: 24px;
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--ac-radius-pill, 999px);
+  background: var(--ac-accent-subtle, #eef2ff);
+  color: color-mix(in srgb, var(--ac-accent) 45%, var(--ac-text, #211f1b));
+  font-size: 11px;
+}
+.tk-table {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.tk-table-row {
+  display: grid;
+  grid-template-columns: 32px 1fr 1fr 64px 32px;
+  gap: 6px;
+  align-items: center;
+}
+.tk-table-row.redirect {
+  grid-template-columns: 32px 1fr 1fr 32px;
+}
+/* Narrow side panel: give header name/value a usable width by moving the
+   value onto a second line instead of squeezing both into ~60px. */
+@media (max-width: 370px) {
+  .tk-table-row:not(.redirect) {
+    grid-template-columns: 32px minmax(0, 1fr) 64px 32px;
+  }
+  .tk-table-row:not(.redirect) > input.tk-value-input {
+    grid-column: 2 / 4;
+    grid-row: 2;
+  }
+}
+.tk-table-row input[type='checkbox'],
+.tk-table-row input[type='radio'] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--ac-accent, #ac4d2f);
+}
+.tk-check {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  min-height: 32px;
+  cursor: pointer;
+}
+.tk-table-row input:not([type='checkbox']):not([type='radio']),
+.tk-table-row select {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 32px;
+  padding: 5px 7px;
+  border: 1px solid var(--ac-border, #e2ddd2);
+  border-radius: var(--ac-radius-inner, 8px);
+  background: var(--ac-surface-inset, #f4f1ea);
+  color: var(--ac-text, #211f1b);
+  font-size: 11px;
+}
+.tk-icon-btn {
+  border: 0;
+  background: transparent;
+  color: var(--ac-text-muted, #5d574d);
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+  width: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--ac-radius-inner, 8px);
+}
+.tk-list {
+  max-height: 260px;
+  overflow: auto;
+  border: 1px solid var(--ac-border, #e2ddd2);
+  border-radius: var(--ac-radius-inner, 8px);
+}
+.tk-list-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  border-bottom: 1px solid var(--ac-border, #e2ddd2);
+  font-size: 12px;
+}
+.tk-list-item:last-child {
+  border-bottom: 0;
+}
+.tk-list-item .meta {
+  margin-left: auto;
+  color: var(--ac-text-subtle, #6f685c);
+  font-size: 10px;
+}
+.tk-empty-inline {
+  padding: 14px 8px;
+  text-align: center;
+  color: var(--ac-text-subtle, #6f685c);
+  font-size: 12px;
+}
+.tk-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  min-height: 32px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.tk-switch input {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+/* Persistent save action: the network rules form is long, so the primary
+   action must stay reachable without scrolling. The toolkit page already
+   reserves 104px of bottom padding, and the bar leaves room for the floating
+   navigator trigger on the right. */
+.tk-savebar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 10px 64px calc(10px + env(safe-area-inset-bottom)) 14px;
+  border-top: 1px solid var(--ac-border, #e2ddd2);
+  background: color-mix(in srgb, var(--ac-surface, #fffefb) 92%, transparent);
+  backdrop-filter: blur(8px);
+}
+.tk-savebar-hint {
+  margin-right: auto;
+  min-width: 0;
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--ac-text-muted, #5d574d);
+}
+.tk-savebar .tk-btn {
+  flex: none;
+  white-space: nowrap;
+}
+@media (max-width: 380px) {
+  .tk-savebar {
+    padding-right: 58px;
+  }
+  .tk-savebar-hint {
+    display: none;
+  }
+}

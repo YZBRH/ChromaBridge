@@ -1,0 +1,73 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+.output
+stats.html
+stats-*.json
+.wxt
+web-ext.config.ts
+dist
+dist-standalone
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+*.onnx
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+
+# Prevent npm metadata pollution
+false/
+metadata-v1.3/
+registry.npmmirror.com/
+registry.npmjs.com/
+
+other/
+tools_optimize.md
+Agents.md
+CLAUDE.md
+
+**/*/coverage/*
+
+.docs/
+.claude/
+# local workspace
+tmp/
+
+# build artifact copied into the extension
+app/chrome-extension/public/bridge/*.mjs
+
+# Agent user-test harness (local only)
+app/native-server/tmp-usertest/
+
+# Build/test-critical generated sources must stay tracked. wxt.config.ts imports
+# build/inject-scripts-minify.ts, CI runs tests/build, and the content script
+# fetches toolkit/tech/db.scan.json at runtime. Keep the negations explicit so a
+# future broad build/* or *.json rule cannot silently drop them.
+!app/chrome-extension/build/
+!app/chrome-extension/build/inject-scripts-minify.ts
+!app/chrome-extension/tests/build/
+!app/chrome-extension/public/toolkit/tech/db.scan.json
+!app/chrome-extension/public/toolkit/tech/*.snapshot.json
+
+# Delivery artifacts may embed test RSA private keys; never commit them.
+delivery/antidebug-challenge/assets/app.js
+delivery/**/*.pem
+delivery/**/id_rsa*

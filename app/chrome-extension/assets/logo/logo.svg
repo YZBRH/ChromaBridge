@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" fill="none" role="img" aria-labelledby="cmp-logo-title cmp-logo-desc">
+  <title id="cmp-logo-title">ChromaBridge (霁桥) — Prism Span logo</title>
+  <desc id="cmp-logo-desc">Bright chroma app icon: a white arch bridge sliced into three prism segments with a rising sun above it (霁桥), on a teal-to-violet gradient tile with a warm sunrise glow.</desc>
+  <!--
+    ChromaBridge logo v3 — Prism Span · 棱镜虹桥 (512 x 512 grid, coordinates exact):
+    - Tile:   x=32, y=32, 448 x 448, rx=100 (6.25% margin each side, r 22.3% of tile side).
+              32-unit inset lands on whole pixels at 16/32/48/96/128 px exports
+              (transparent margin 1/2/3/6/8 px; tile 14/28/42/84/112 px).
+    - Arch:   half-annulus centred (256, 342), outer R 152, inner R 100 (stroke 52),
+              0-180 deg. Split into 3 prism segments by two radial negative-space slits
+              24 wide at mid-radius, centred at 54 and 126 deg.
+    - Deck:   x=70..442, y=342..390 (372 x 48, r=24); top edge = arch springing line.
+    - Sun:    circle (256, 134) r=30. Mark bounds x 70..442, y 104..390; optical centre (256, 247).
+    - Tile:   teal -> cyan -> blue -> violet ramp with bottom-right sunrise glow, top sheen,
+              bottom shade and 5-unit inner rim. No outer shadow; nothing paints outside the tile.
+    - Mark:   #FFFFFF glyph; optional drop shadow (dy 9, stdDeviation 11, #051B3D 32%).
+    - Exports: app/chrome-extension/public/icon/{16,32,48,96,128}.png are rasterised from
+      this master by scripts/generate-logo-icons.py (direct 1x transparent Chrome render,
+      then tile-rect mask + zero RGB under alpha=0).
+    Regenerate PNGs and preview sheets with: python3 scripts/generate-logo-icons.py
+  -->
+  <defs>
+    <linearGradient id="cbA-tile-grad" gradientUnits="userSpaceOnUse" x1="40" y1="36" x2="470" y2="476">
+      <stop offset="0" stop-color="#16BFA6"/>
+      <stop offset="0.22" stop-color="#0D9C90"/>
+      <stop offset="0.46" stop-color="#0CA9DF"/>
+      <stop offset="0.68" stop-color="#2F63EE"/>
+      <stop offset="0.87" stop-color="#6A46F2"/>
+      <stop offset="1" stop-color="#8A45EE"/>
+    </linearGradient>
+    <radialGradient id="cbA-sunrise" gradientUnits="userSpaceOnUse" cx="476" cy="470" r="236">
+      <stop offset="0" stop-color="#FFC25E" stop-opacity="0.96"/>
+      <stop offset="0.45" stop-color="#FF7F4E" stop-opacity="0.58"/>
+      <stop offset="1" stop-color="#FF5C86" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="cbA-sheen" gradientUnits="userSpaceOnUse" x1="256" y1="32" x2="256" y2="322">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.30"/>
+      <stop offset="0.55" stop-color="#FFFFFF" stop-opacity="0.05"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="cbA-shade" gradientUnits="userSpaceOnUse" x1="256" y1="300" x2="256" y2="480">
+      <stop offset="0" stop-color="#04102E" stop-opacity="0"/>
+      <stop offset="1" stop-color="#04102E" stop-opacity="0.26"/>
+    </linearGradient>
+    <linearGradient id="cbA-rim" gradientUnits="userSpaceOnUse" x1="96" y1="40" x2="416" y2="476">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.62"/>
+      <stop offset="0.42" stop-color="#FFFFFF" stop-opacity="0.1"/>
+      <stop offset="1" stop-color="#071430" stop-opacity="0.24"/>
+    </linearGradient>
+    <clipPath id="cbA-tile-clip">
+      <rect x="32" y="32" width="448" height="448" rx="100"/>
+    </clipPath>
+    <filter id="cbA-mark-shadow" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="9" stdDeviation="11" flood-color="#051B3D" flood-opacity="0.32"/>
+    </filter>
+  </defs>
+  <g id="tile">
+    <rect x="32" y="32" width="448" height="448" rx="100" fill="url(#cbA-tile-grad)"/>
+    <g clip-path="url(#cbA-tile-clip)">
+      <rect x="32" y="32" width="448" height="448" fill="url(#cbA-sunrise)"/>
+      <rect x="32" y="32" width="448" height="448" fill="url(#cbA-sheen)"/>
+      <rect x="32" y="32" width="448" height="448" fill="url(#cbA-shade)"/>
+      <rect x="34.5" y="34.5" width="443" height="443" rx="97.5" fill="none" stroke="url(#cbA-rim)" stroke-width="5"/>
+    </g>
+  </g>
+  <g id="mark" fill="#FFFFFF" filter="url(#cbA-mark-shadow)">
+    <path id="arch-left" d="M408 342 A152 152 0 0 0 356.65 228.1 L322.22 267.06 A100 100 0 0 1 356 342 Z"/>
+    <path id="arch-crown" d="M333.23 211.08 A152 152 0 0 0 178.77 211.08 L205.19 255.87 A100 100 0 0 1 306.81 255.87 Z"/>
+    <path id="arch-right" d="M155.35 228.1 A152 152 0 0 0 104 342 L156 342 A100 100 0 0 1 189.78 267.06 Z"/>
+    <rect id="deck" x="70" y="342" width="372" height="48" rx="24"/>
+    <circle id="sun" cx="256" cy="134" r="30"/>
+  </g>
+</svg>

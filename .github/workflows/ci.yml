@@ -1,0 +1,325 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality-gate:
+    name: Quality gate (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build shared package
+        run: pnpm build:shared
+
+      - name: Verify generated tool docs are current
+        run: |
+          set -euo pipefail
+          node scripts/generate-tools-doc.mjs
+          pnpm exec prettier --write docs/TOOLS.md docs/TOOLS_zh.md
+          git diff --exit-code docs/TOOLS.md docs/TOOLS_zh.md
+
+      - name: Typecheck (wasm-simd excluded)
+        run: pnpm typecheck
+
+      - name: Prepare WXT types (.wxt/tsconfig.json)
+        run: pnpm --filter chromabridge-extension exec wxt prepare
+
+      - name: Typecheck extension Vue SFCs (vue-tsc)
+        run: pnpm --filter chromabridge-extension compile
+
+      - name: Lint all packages (shared, native bridge, extension)
+        run: |
+          set -euo pipefail
+          pnpm --filter chromabridge-shared lint
+          pnpm --filter chromabridge-bridge lint
+          pnpm --filter chromabridge-extension lint
+
+      - name: Prettier check (docs, notices, E2E harness, check scripts)
+        run: >-
+          pnpm exec prettier --check
+          "README.md"
+          "README_zh.md"
+          "SECURITY.md"
+          "THIRD_PARTY_NOTICES.md"
+          "STANDALONE.md"
+          "docs/*.md"
+          ".github/workflows/ci.yml"
+          "scripts/check-manifest-version.mjs"
+          "scripts/check-manifest-version.test.mjs"
+          "tests/e2e/**/*.mjs"
+
+      - name: Prettier check (all packages - shared, native bridge, extension)
+        run: |
+          set -euo pipefail
+          pnpm exec prettier --check "packages/shared/src/**/*.{js,ts,json}"
+          pnpm exec prettier --check "app/native-server/src/**/*.{js,ts,json}"
+          pnpm exec prettier --check "app/chrome-extension/**/*.{js,ts,vue,json,md}"
+
+      # One run per suite: coverage mode executes the whole test set, so a
+      # separate functional run would duplicate work. Root `pnpm test` keeps
+      # `--coverage=false` for fast local runs.
+      - name: Tests with coverage (extension + native)
+        run: pnpm test:coverage
+
+      - name: Agent guide tests
+        run: pnpm test:agent-guide
+
+      - name: Version check script tests
+        run: node --test scripts/check-manifest-version.test.mjs
+
+      - name: Upload coverage reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-reports-node${{ matrix.node }}
+          path: |
+            app/chrome-extension/coverage/
+            app/native-server/coverage/
+          if-no-files-found: warn
+          retention-days: 14
+
+      # These are imported/fetched by the build or by CI tests. If they are
+      # untracked, a clean checkout cannot build even though local runs pass.
+      - name: Verify build-critical files are tracked
+        if: matrix.node == 22
+        run: |
+          set -euo pipefail
+          for f in \
+            app/chrome-extension/build/inject-scripts-minify.ts \
+            app/chrome-extension/tests/build/inject-scripts-minify.test.ts \
+            app/chrome-extension/public/toolkit/tech/db.scan.json; do
+            if ! git ls-files --error-unmatch "$f" >/dev/null 2>&1; then
+              echo "::error::$f is not tracked; a clean checkout cannot build or test. Commit it."
+              exit 1
+            fi
+          done
+
+      - name: Build standalone extension (embeds bridge)
+        run: pnpm build:standalone
+
+      # Production minify guard: verifies the built .output/chrome-mv3/
+      # inject-scripts are the deterministic minified artifacts within the
+      # 272 KiB budget. It fails hard when the build output is missing.
+      - name: Production minify guard (verify built inject-script artifacts)
+        run: >-
+          CHROME_MCP_VERIFY_PRODUCTION_OUTPUT=1
+          pnpm --filter chromabridge-extension exec vitest run
+          tests/build/inject-scripts-minify.test.ts --coverage=false
+
+      - name: Package extension zip
+        if: matrix.node == 22
+        run: pnpm --filter chromabridge-extension zip
+
+      - name: Verify built manifest version
+        if: matrix.node == 22
+        run: pnpm check:version
+
+      - name: Stage release artifacts
+        if: matrix.node == 22
+        run: |
+          set -euo pipefail
+          VERSION=$(node -p "require('./package.json').version")
+          rm -rf .release-staging
+          mkdir -p .release-staging
+          cp "app/chrome-extension/.output/chromabridge-extension-v${VERSION}.zip" .release-staging/
+          cp app/native-server/dist-standalone/chromabridge-bridge.mjs \
+            ".release-staging/chromabridge-bridge-v${VERSION}.mjs"
+          docs=(
+            "使用说明.md"
+            "插件编写手册.md"
+            "mcp-config.example.json"
+            "RELEASE_NOTES.md"
+            "SECURITY.md"
+            "TOOLS.md"
+            "THIRD_PARTY_NOTICES.md"
+            "LICENSE"
+            "LICENSES/GPL-3.0.txt"
+            "LICENSES/MPL-2.0.txt"
+          )
+          mkdir -p .release-staging/LICENSES
+          for f in "${docs[@]}"; do
+            cp "releases/v${VERSION}/${f}" ".release-staging/${f}"
+          done
+          expected=(
+            "chromabridge-extension-v${VERSION}.zip"
+            "chromabridge-bridge-v${VERSION}.mjs"
+            "${docs[@]}"
+          )
+          for f in "${expected[@]}"; do
+            if [ ! -s ".release-staging/${f}" ]; then
+              echo "::error::missing expected release file: ${f}"
+              exit 1
+            fi
+          done
+          echo "Staged ${#expected[@]} release files:"
+          printf '  %s\n' "${expected[@]}"
+
+      - name: Generate and verify checksums
+        if: matrix.node == 22
+        run: |
+          set -euo pipefail
+          VERSION=$(node -p "require('./package.json').version")
+          node scripts/release-checksums.mjs --dir .release-staging
+          cd .release-staging
+          expected=(
+            "chromabridge-extension-v${VERSION}.zip"
+            "chromabridge-bridge-v${VERSION}.mjs"
+            "使用说明.md"
+            "插件编写手册.md"
+            "mcp-config.example.json"
+            "RELEASE_NOTES.md"
+            "SECURITY.md"
+            "TOOLS.md"
+            "THIRD_PARTY_NOTICES.md"
+            "LICENSE"
+            "LICENSES/GPL-3.0.txt"
+            "LICENSES/MPL-2.0.txt"
+          )
+          actual=$(wc -l < SHA256SUMS.txt)
+          if [ "${actual}" -ne "${#expected[@]}" ]; then
+            echo "::error::SHA256SUMS.txt has ${actual} entries, expected ${#expected[@]}"
+            exit 1
+          fi
+          for f in "${expected[@]}"; do
+            if ! grep -Fq "  ${f}" SHA256SUMS.txt; then
+              echo "::error::checksum missing for ${f}"
+              exit 1
+            fi
+          done
+          sha256sum -c SHA256SUMS.txt
+
+      - name: Upload release artifacts
+        if: matrix.node == 22
+        uses: actions/upload-artifact@v4
+        with:
+          name: chromabridge-release
+          path: .release-staging/
+          if-no-files-found: error
+          retention-days: 14
+
+  e2e-linux:
+    name: Real-Chrome E2E (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Chromium (Chrome for Testing) and Xvfb
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y xvfb
+          LINE=$(npx -y @puppeteer/browsers install chrome@stable --path "$RUNNER_TEMP/chrome" | tail -n 1)
+          CHROME_BIN=$(printf '%s\n' "$LINE" | awk '{print $NF}')
+          if [ ! -x "$CHROME_BIN" ]; then
+            CHROME_BIN=$(find "$RUNNER_TEMP/chrome" -type f -name chrome -perm -111 | head -n 1)
+          fi
+          test -x "$CHROME_BIN"
+          "$CHROME_BIN" --version
+          echo "CHROME_MCP_E2E_CHROMIUM=$CHROME_BIN" >> "$GITHUB_ENV"
+
+      - name: Build standalone extension and bridge
+        run: pnpm build:standalone
+
+      - name: Run real-Chrome E2E suite
+        env:
+          CHROME_MCP_E2E_REQUIRE: '1'
+          CHROME_MCP_BACKGROUND_NO_SANDBOX: '1'
+        run: xvfb-run -a pnpm test:e2e
+
+      - name: Upload E2E logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-logs
+          path: |
+            app/chrome-extension/.output/
+            app/native-server/dist-standalone/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  os-smoke:
+    name: OS smoke (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build shared package
+        run: pnpm build:shared
+
+      - name: Typecheck (wasm-simd excluded)
+        run: pnpm typecheck
+
+      - name: Agent guide tests
+        run: pnpm test:agent-guide
+
+      - name: Version check script tests
+        run: node --test scripts/check-manifest-version.test.mjs
