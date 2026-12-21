@@ -1,0 +1,209 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing release tag to publish (e.g. v1.0.1)'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
+
+jobs:
+  verify-and-package:
+    name: Verify and package release
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && format('refs/tags/{0}', github.event.inputs.tag) || github.ref }}
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Check tag matches package version
+        run: |
+          set -euo pipefail
+          VERSION=$(node -p "require('./package.json').version")
+          if [ "${RELEASE_TAG}" != "v${VERSION}" ]; then
+            echo "::error::Tag ${RELEASE_TAG} does not match package version ${VERSION}"
+            exit 1
+          fi
+          test -d "releases/v${VERSION}"
+          test -f "releases/v${VERSION}/RELEASE_NOTES.md"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build shared package
+        run: pnpm build:shared
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Prepare WXT types
+        run: pnpm --filter chromabridge-extension exec wxt prepare
+
+      - name: Typecheck extension Vue SFCs
+        run: pnpm --filter chromabridge-extension compile
+
+      - name: Lint all packages
+        run: |
+          set -euo pipefail
+          pnpm --filter chromabridge-shared lint
+          pnpm --filter chromabridge-bridge lint
+          pnpm --filter chromabridge-extension lint
+
+      - name: Tests (extension + native bridge)
+        run: pnpm test
+
+      - name: Agent guide and version check tests
+        run: |
+          pnpm test:agent-guide
+          node --test scripts/check-manifest-version.test.mjs
+
+      - name: Build standalone extension (embeds bridge)
+        run: pnpm build:standalone
+
+      - name: Package extension zip
+        run: pnpm --filter chromabridge-extension zip
+
+      - name: Verify built manifest version
+        run: pnpm check:version
+
+      - name: Stage release artifacts
+        run: |
+          set -euo pipefail
+          VERSION=$(node -p "require('./package.json').version")
+          rm -rf .release-staging
+          mkdir -p .release-staging
+          cp "app/chrome-extension/.output/chromabridge-extension-v${VERSION}.zip" .release-staging/
+          cp app/native-server/dist-standalone/chromabridge-bridge.mjs \
+            ".release-staging/chromabridge-bridge-v${VERSION}.mjs"
+          docs=(
+            "使用说明.md"
+            "插件编写手册.md"
+            "mcp-config.example.json"
+            "RELEASE_NOTES.md"
+            "SECURITY.md"
+            "TOOLS.md"
+            "THIRD_PARTY_NOTICES.md"
+            "LICENSE"
+            "LICENSES/GPL-3.0.txt"
+            "LICENSES/MPL-2.0.txt"
+          )
+          mkdir -p .release-staging/LICENSES
+          for f in "${docs[@]}"; do
+            cp "releases/v${VERSION}/${f}" ".release-staging/${f}"
+          done
+          expected=(
+            "chromabridge-extension-v${VERSION}.zip"
+            "chromabridge-bridge-v${VERSION}.mjs"
+            "${docs[@]}"
+          )
+          for f in "${expected[@]}"; do
+            if [ ! -s ".release-staging/${f}" ]; then
+              echo "::error::missing expected release file: ${f}"
+              exit 1
+            fi
+          done
+          echo "Staged ${#expected[@]} release files:"
+          printf '  %s\n' "${expected[@]}"
+
+      - name: Generate and verify checksums
+        run: |
+          set -euo pipefail
+          VERSION=$(node -p "require('./package.json').version")
+          node scripts/release-checksums.mjs --dir .release-staging
+          cd .release-staging
+          expected=(
+            "chromabridge-extension-v${VERSION}.zip"
+            "chromabridge-bridge-v${VERSION}.mjs"
+            "使用说明.md"
+            "插件编写手册.md"
+            "mcp-config.example.json"
+            "RELEASE_NOTES.md"
+            "SECURITY.md"
+            "TOOLS.md"
+            "THIRD_PARTY_NOTICES.md"
+            "LICENSE"
+            "LICENSES/GPL-3.0.txt"
+            "LICENSES/MPL-2.0.txt"
+          )
+          actual=$(wc -l < SHA256SUMS.txt)
+          if [ "${actual}" -ne "${#expected[@]}" ]; then
+            echo "::error::SHA256SUMS.txt has ${actual} entries, expected ${#expected[@]}"
+            exit 1
+          fi
+          for f in "${expected[@]}"; do
+            if ! grep -Fq "  ${f}" SHA256SUMS.txt; then
+              echo "::error::checksum missing for ${f}"
+              exit 1
+            fi
+          done
+          sha256sum -c SHA256SUMS.txt
+
+      - name: Upload release assets artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-assets
+          path: .release-staging/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Publish GitHub Release
+    needs: verify-and-package
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Download release assets
+        uses: actions/download-artifact@v4
+        with:
+          name: release-assets
+          path: .release-staging
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="${RELEASE_TAG}"
+          TITLE="霁桥 ChromaBridge ${TAG}"
+          if gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" --repo "${GITHUB_REPOSITORY}" --clobber .release-staging/*
+            gh release edit "${TAG}" --repo "${GITHUB_REPOSITORY}" \
+              --title "${TITLE}" \
+              --notes-file .release-staging/RELEASE_NOTES.md \
+              --latest
+          else
+            gh release create "${TAG}" --repo "${GITHUB_REPOSITORY}" \
+              --title "${TITLE}" \
+              --notes-file .release-staging/RELEASE_NOTES.md \
+              --latest \
+              .release-staging/*
+          fi

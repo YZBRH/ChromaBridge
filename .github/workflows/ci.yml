@@ -75,7 +75,7 @@ jobs:
           "THIRD_PARTY_NOTICES.md"
           "STANDALONE.md"
           "docs/*.md"
-          ".github/workflows/ci.yml"
+          ".github/workflows/*.yml"
           "scripts/check-manifest-version.mjs"
           "scripts/check-manifest-version.test.mjs"
           "tests/e2e/**/*.mjs"
