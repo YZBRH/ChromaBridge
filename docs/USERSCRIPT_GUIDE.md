@@ -733,22 +733,8 @@ window.addEventListener('pagehide', () => registration.remove(), { once: true })
 
 ## 11. 发布要求（维护者）
 
-每次发布新版本时，`releases/vX.Y.Z/` 目录**必须**附带本手册的副本：
+每次发布新版本时，Release workflow 会自动把本手册（`docs/USERSCRIPT_GUIDE.md`）作为 `插件编写手册.md` 打入唯一发布的整合压缩包 `chromabridge-vX.Y.Z.zip`：
 
-- 文件名：`插件编写手册.md`；
-- 内容：与 `docs/USERSCRIPT_GUIDE.md` 保持一致（发布时复制）；
-- 同时在 `releases/README.md` 的文件表中列出该手册；
-- 若 GM 能力有增删，先更新 `docs/USERSCRIPT_GUIDE.md`，再打包，避免手册与实现脱节。
-
-发布目录建议结构：
-
-```text
-releases/vX.Y.Z/
-├── chromabridge-extension-vX.Y.Z.zip
-├── chromabridge-bridge-vX.Y.Z.mjs
-├── 插件编写手册.md
-├── 使用说明.md
-├── RELEASE_NOTES.md
-├── mcp-config.example.json
-└── SHA256SUMS.txt
-```
+- 内容与 `docs/USERSCRIPT_GUIDE.md` 保持一致，无需再维护 `releases/` 副本；
+- 若 GM 能力有增删，先更新 `docs/USERSCRIPT_GUIDE.md`，再打 tag 发布；
+- Release 只发布整合压缩包，内含扩展包、转发器、`使用说明.md`、本手册、`RELEASE_NOTES.md`、`mcp-config.example.json`、许可文本与 `SHA256SUMS.txt`。

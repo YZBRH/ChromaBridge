@@ -161,7 +161,7 @@ Prerequisites: run `pnpm build:standalone` first, and install Chromium/Chrome fo
 | ------------------------------- | -------------------------------------------------------------------------------------- |
 | `CHROME_MCP_E2E_CHROMIUM`       | Chrome/Chromium executable path (falls back to `CHROME_MCP_BROWSER_PATH`, PATH/system) |
 | `CHROME_MCP_E2E_EXTENSION_PATH` | Unpacked extension dir (default `app/chrome-extension/.output/chrome-mv3`)             |
-| `CHROME_MCP_E2E_BRIDGE_PATH`    | Single-file bridge (default built bundle, then `releases/v<version>/...`)              |
+| `CHROME_MCP_E2E_BRIDGE_PATH`    | Single-file bridge (default built bundle, or set `CHROME_MCP_E2E_BRIDGE_PATH`)         |
 | `CHROME_MCP_E2E_REQUIRE=1`      | Fail instead of skipping when prerequisites are missing                                |
 | `CHROME_MCP_E2E_SKIP=1`         | Skip unconditionally                                                                   |
 | `CHROME_MCP_E2E_KEEP_TMP=1`     | Keep temp dir for debugging                                                            |

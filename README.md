@@ -125,20 +125,16 @@ Release v1.0.1 ships a **2.82 MB** extension zip (79 files, 10.38 MB unpacked) a
 
 ### Latest release (v1.0.1)
 
-| File                                                                                                     | Description                           |
-| -------------------------------------------------------------------------------------------------------- | ------------------------------------- |
-| [`releases/v1.0.1/chromabridge-extension-v1.0.1.zip`](releases/v1.0.1/chromabridge-extension-v1.0.1.zip) | Chrome extension (Manifest V3)        |
-| [`releases/v1.0.1/chromabridge-bridge-v1.0.1.mjs`](releases/v1.0.1/chromabridge-bridge-v1.0.1.mjs)       | Single-file zero-dependency bridge    |
-| [`releases/v1.0.1/使用说明.md`](releases/v1.0.1/使用说明.md)                                             | Detailed installation guide (Chinese) |
-| [`releases/v1.0.1/RELEASE_NOTES.md`](releases/v1.0.1/RELEASE_NOTES.md)                                   | Release notes                         |
-| [`releases/v1.0.1/SHA256SUMS.txt`](releases/v1.0.1/SHA256SUMS.txt)                                       | SHA-256 checksums                     |
+| File                                                                                                                | Description                     |
+| ------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| [`chromabridge-v1.0.1.zip`](https://github.com/YZBRH/ChromaBridge/releases/download/v1.0.1/chromabridge-v1.0.1.zip) | Single combined release archive |
 
-All releases and their checksums are indexed in [`releases/README.md`](releases/README.md). Verify with `cd releases/v1.0.1 && sha256sum -c SHA256SUMS.txt`.
+Each [GitHub Release](https://github.com/YZBRH/ChromaBridge/releases) publishes one combined archive. It contains `chromabridge-extension-v1.0.1.zip`, `chromabridge-bridge-v1.0.1.mjs`, `使用说明.md`, `插件编写手册.md`, `TOOLS.md`, `SECURITY.md`, `RELEASE_NOTES.md`, `mcp-config.example.json`, license files and `SHA256SUMS.txt`. Verify after extracting with `cd chromabridge-v1.0.1 && sha256sum -c SHA256SUMS.txt`.
 
 ### Quick start
 
-1. **Load the extension** — unzip the release package, open `chrome://extensions`, enable **Developer mode**, click **Load unpacked** and select the folder containing `manifest.json`. The release extension ID is `cdkefhjjhbjddbbgginjcefgiamkkghp`.
-2. **Get the bridge** — use `chromabridge-bridge-v1.0.1.mjs` from `releases/v1.0.1/`, or click **Download bridge** in the popup (the same file is embedded in the extension).
+1. **Load the extension** — unzip `chromabridge-v1.0.1.zip`, unzip the included `chromabridge-extension-v1.0.1.zip`, open `chrome://extensions`, enable **Developer mode**, click **Load unpacked** and select the folder containing `manifest.json`. The release extension ID is `cdkefhjjhbjddbbgginjcefgiamkkghp`.
+2. **Get the bridge** — use `chromabridge-bridge-v1.0.1.mjs` from the extracted release archive, or click **Download bridge** in the popup (the same file is embedded in the extension).
 3. **Generate a pairing token**:
 
    ```bash
@@ -253,6 +249,7 @@ Rotate the pairing token by restarting the bridge with a new value and entering 
 | [Visual Editor](docs/VisualEditor.md) · [可视化编辑器](docs/VisualEditor_zh.md)     | In-page editor and property panel                          |
 | [MCP client config](docs/mcp-cli-config.md)                                         | Claude Code, Codex and generic client examples             |
 | [Troubleshooting](docs/TROUBLESHOOTING.md) · [故障排除](docs/TROUBLESHOOTING_zh.md) | Common setup and network issues                            |
+| [Install guide (Chinese)](docs/INSTALL_zh.md)                                       | Detailed installation and pairing guide                    |
 | [Windows install](docs/WINDOWS_INSTALL_zh.md)                                       | Windows / WSL2 notes (Chinese)                             |
 | [Standalone bridge](STANDALONE.md)                                                  | Zero-install bridge runtime, pairing, routing              |
 | [Security](SECURITY.md)                                                             | Trust boundaries, token model, policy                      |

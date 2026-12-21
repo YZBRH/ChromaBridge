@@ -125,20 +125,16 @@ v1.0.1 发布包为 **2.82 MB** 扩展 zip（79 个文件，解压 10.38 MB）�
 
 ### 最新版本（v1.0.1）
 
-| 文件                                                                                                     | 说明                       |
-| -------------------------------------------------------------------------------------------------------- | -------------------------- |
-| [`releases/v1.0.1/chromabridge-extension-v1.0.1.zip`](releases/v1.0.1/chromabridge-extension-v1.0.1.zip) | Chrome 扩展（Manifest V3） |
-| [`releases/v1.0.1/chromabridge-bridge-v1.0.1.mjs`](releases/v1.0.1/chromabridge-bridge-v1.0.1.mjs)       | 零依赖单文件转发器         |
-| [`releases/v1.0.1/使用说明.md`](releases/v1.0.1/使用说明.md)                                             | 详细安装说明               |
-| [`releases/v1.0.1/RELEASE_NOTES.md`](releases/v1.0.1/RELEASE_NOTES.md)                                   | 版本说明                   |
-| [`releases/v1.0.1/SHA256SUMS.txt`](releases/v1.0.1/SHA256SUMS.txt)                                       | SHA-256 校验和             |
+| 文件                                                                                                                | 说明               |
+| ------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| [`chromabridge-v1.0.1.zip`](https://github.com/YZBRH/ChromaBridge/releases/download/v1.0.1/chromabridge-v1.0.1.zip) | 单一整合发布压缩包 |
 
-全部版本与校验信息见 [`releases/README.md`](releases/README.md)。可用 `cd releases/v1.0.1 && sha256sum -c SHA256SUMS.txt` 校验。
+每个 [GitHub Release](https://github.com/YZBRH/ChromaBridge/releases) 只发布一个整合压缩包，内含 `chromabridge-extension-v1.0.1.zip`、`chromabridge-bridge-v1.0.1.mjs`、`使用说明.md`、`插件编写手册.md`、`TOOLS.md`、`SECURITY.md`、`RELEASE_NOTES.md`、`mcp-config.example.json`、许可文本与 `SHA256SUMS.txt`。解压后可执行 `cd chromabridge-v1.0.1 && sha256sum -c SHA256SUMS.txt` 校验。
 
 ### 快速开始
 
-1. **加载扩展**：解压发布包，打开 `chrome://extensions`，开启「开发者模式」，点击「加载已解压的扩展程序」，选择包含 `manifest.json` 的目录。发布版扩展 ID 为 `cdkefhjjhbjddbbgginjcefgiamkkghp`。
-2. **获取转发器**：使用 `releases/v1.0.1/` 中的 `chromabridge-bridge-v1.0.1.mjs`，或点击 popup 里的「下载转发器」（扩展内嵌同一文件）。
+1. **加载扩展**：解压 `chromabridge-v1.0.1.zip`，再解压其中的 `chromabridge-extension-v1.0.1.zip`，打开 `chrome://extensions`，开启「开发者模式」，点击「加载已解压的扩展程序」，选择包含 `manifest.json` 的目录。发布版扩展 ID 为 `cdkefhjjhbjddbbgginjcefgiamkkghp`。
+2. **获取转发器**：使用解压出的整合包中的 `chromabridge-bridge-v1.0.1.mjs`，或点击 popup 里的「下载转发器」（扩展内嵌同一文件）。
 3. **生成配对码**：
 
    ```bash
@@ -253,6 +249,7 @@ pnpm agent:init -- --dir /path/to/project
 | [可视化编辑器](docs/VisualEditor_zh.md) · [Visual Editor](docs/VisualEditor.md)     | 页面内编辑器与属性面板                     |
 | [MCP 客户端配置](docs/mcp-cli-config.md)                                            | Claude Code、Codex 与通用客户端示例        |
 | [故障排除](docs/TROUBLESHOOTING_zh.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) | 常见安装与网络问题                         |
+| [安装说明](docs/INSTALL_zh.md)                                                      | 详细安装、配对与配置指南                   |
 | [Windows 安装说明](docs/WINDOWS_INSTALL_zh.md)                                      | Windows / WSL2 配置                        |
 | [独立转发器说明](STANDALONE.md)                                                     | 零安装转发器、配对与路由                   |
 | [安全说明](SECURITY.md)                                                             | 信任边界、令牌模型与策略                   |

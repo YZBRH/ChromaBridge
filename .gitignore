@@ -88,10 +88,6 @@ app/native-server/tmp-usertest/
 !app/chrome-extension/public/toolkit/tech/db.scan.json
 !app/chrome-extension/public/toolkit/tech/*.snapshot.json
 
-# Delivery artifacts may embed test RSA private keys; never commit them.
-delivery/antidebug-challenge/assets/app.js
-delivery/**/*.pem
-delivery/**/id_rsa*
-
-# Local design exploration scratch (not part of releases)
-delivery/logo-redesign/
+# Local release/design artifacts (not tracked)
+/delivery/
+/releases/

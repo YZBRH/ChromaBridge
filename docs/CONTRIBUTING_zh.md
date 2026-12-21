@@ -139,7 +139,7 @@ HTTP 测试页面与临时 Chromium 实例，结束后清理进程和临时 prof
 | ------------------------------- | --------------------------------------------------------------------------- |
 | `CHROME_MCP_E2E_CHROMIUM`       | Chrome/Chromium 可执行文件（回退 `CHROME_MCP_BROWSER_PATH`、PATH/系统路径） |
 | `CHROME_MCP_E2E_EXTENSION_PATH` | 解压扩展目录（默认 `app/chrome-extension/.output/chrome-mv3`）              |
-| `CHROME_MCP_E2E_BRIDGE_PATH`    | 单文件转发器（默认构建产物，其次 `releases/v<版本>/...`）                   |
+| `CHROME_MCP_E2E_BRIDGE_PATH`    | 单文件转发器（默认构建产物，或设置 `CHROME_MCP_E2E_BRIDGE_PATH`）           |
 | `CHROME_MCP_E2E_REQUIRE=1`      | 缺少前提时失败而不是跳过                                                    |
 | `CHROME_MCP_E2E_SKIP=1`         | 强制跳过                                                                    |
 | `CHROME_MCP_E2E_KEEP_TMP=1`     | 保留临时目录便于调试                                                        |

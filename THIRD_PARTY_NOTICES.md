@@ -34,7 +34,7 @@
 
 ## 许可证与 GPL-3.0 源码提供
 
-- 项目自身代码以 **MIT** 许可证发布，完整文本见仓库根目录 `LICENSE`。每个发行包的 `releases/vX.Y.Z/` 目录同时附带 `LICENSE` 与 `THIRD_PARTY_NOTICES.md`。
+- 项目自身代码以 **MIT** 许可证发布，完整文本见仓库根目录 `LICENSE`。每个 GitHub Release 发布的整合压缩包 `chromabridge-vX.Y.Z.zip` 同时附带 `LICENSE` 与 `THIRD_PARTY_NOTICES.md`。
 - 上文 Wappalyzer 技术指纹数据集按 **GPL-3.0** 分发。GPL-3.0 完整文本随仓库提供于 `LICENSES/GPL-3.0.txt`（上游：<https://www.gnu.org/licenses/gpl-3.0.txt>）；MPL-2.0 完整文本随仓库提供于 `LICENSES/MPL-2.0.txt`。
 - 对应源码提供（GPL-3.0 §3）：数据集来自 `oasm-platform/webappanalyzer`（<https://github.com/oasm-platform/webappanalyzer>）及 `simple-wappalyzer` 2.0.4；本项目筛选/派生后由仓库内 `scripts/build-tech-scan-db.mjs` 生成 `app/chrome-extension/public/toolkit/tech/db.json` 与 `db.scan.json`。这些脚本与源数据随本仓库公开；自本版本发布起至少三年内，可通过同一仓库或联系发布者获取对应源码。
 - GPL-3.0 仅适用于上述第三方数据集及其派生数据文件，不改变项目自身代码的 MIT 许可。

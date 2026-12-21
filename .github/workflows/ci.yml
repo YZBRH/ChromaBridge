@@ -152,11 +152,20 @@ jobs:
           set -euo pipefail
           VERSION=$(node -p "require('./package.json').version")
           rm -rf release-staging
-          mkdir -p release-staging
+          mkdir -p release-staging/LICENSES
           cp "app/chrome-extension/.output/chromabridge-extension-v${VERSION}.zip" release-staging/
           cp app/native-server/dist-standalone/chromabridge-bridge.mjs \
             "release-staging/chromabridge-bridge-v${VERSION}.mjs"
-          docs=(
+          cp docs/INSTALL_zh.md "release-staging/使用说明.md"
+          cp docs/USERSCRIPT_GUIDE.md "release-staging/插件编写手册.md"
+          cp docs/TOOLS.md release-staging/TOOLS.md
+          cp docs/mcp-config.example.json release-staging/mcp-config.example.json
+          node scripts/extract-release-notes.mjs --version "${VERSION}" --out release-staging/RELEASE_NOTES.md
+          cp SECURITY.md THIRD_PARTY_NOTICES.md LICENSE release-staging/
+          cp LICENSES/GPL-3.0.txt LICENSES/MPL-2.0.txt release-staging/LICENSES/
+          expected=(
+            "chromabridge-extension-v${VERSION}.zip"
+            "chromabridge-bridge-v${VERSION}.mjs"
             "使用说明.md"
             "插件编写手册.md"
             "mcp-config.example.json"
@@ -167,15 +176,6 @@ jobs:
             "LICENSE"
             "LICENSES/GPL-3.0.txt"
             "LICENSES/MPL-2.0.txt"
-          )
-          mkdir -p release-staging/LICENSES
-          for f in "${docs[@]}"; do
-            cp "releases/v${VERSION}/${f}" "release-staging/${f}"
-          done
-          expected=(
-            "chromabridge-extension-v${VERSION}.zip"
-            "chromabridge-bridge-v${VERSION}.mjs"
-            "${docs[@]}"
           )
           for f in "${expected[@]}"; do
             if [ ! -s "release-staging/${f}" ]; then
