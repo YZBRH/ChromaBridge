@@ -96,10 +96,6 @@
 - 浅色与深色主题采用暖中性语义色板，覆盖 popup、侧边栏、工具集、工作流、Builder、welcome 与安装页，并通过 WCAG AA/AAA 对比度校验。
 - 原创 **「Prism Span · 棱镜虹桥」** Logo（v3）：白色单跨拱桥被两道径向切口分为三段棱镜，上方一轮日出，配青绿→紫罗兰渐变圆角底（`#0D9C90` 锚点）。提供 `logo.svg`、去底渐变 `logo-mark.svg`、`currentColor` 单色 `logo-mono.svg`，以及 Chrome 直接渲染的 16/32/48/96/128 px 图标（`scripts/generate-logo-icons.py`）。
 
-<p align="center">
-  <img src="delivery/ui-redesign/logo/preview-light-dark.png" width="680" alt="霁桥 ChromaBridge Prism Span Logo 预览">
-</p>
-
 ### 精简与提速
 
 v1.0.1 发布包为 **2.82 MB** 扩展 zip（79 个文件，解压 10.38 MB）与 **1.14 MB** 零依赖单文件转发器。布局引擎由 ELK 换为 dagre；`read_page` 读取 2 万行页面从 25.3s 降至 62ms（单次遍历最多 4,000 行、20,000 访问节点预算、属性截断 160 字符、响应上限 256 KiB）；截图约 43–70ms，burst 超时 0。

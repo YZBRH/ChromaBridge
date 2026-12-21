@@ -96,10 +96,6 @@ Full details: [`SECURITY.md`](SECURITY.md).
 - Light and dark themes with a warm-neutral palette and WCAG AA/AAA contrast across popup, sidepanel, toolkit, workflows, builder, welcome and install.
 - Original **“Prism Span · 棱镜虹桥”** logo (v3): a white single-span arch bridge split into three prism segments under a rising sun, on a teal→violet gradient tile (`#0D9C90` anchor). Variants: `logo.svg`, `logo-mark.svg` (gradient mark), `logo-mono.svg` (`currentColor` mono), and 16/32/48/96/128 px Chrome icons rendered directly by headless Chrome (`scripts/generate-logo-icons.py`).
 
-<p align="center">
-  <img src="delivery/ui-redesign/logo/preview-light-dark.png" width="680" alt="ChromaBridge Prism Span logo preview">
-</p>
-
 ### Lean and fast
 
 Release v1.0.1 ships a **2.82 MB** extension zip (79 files, 10.38 MB unpacked) and a **1.14 MB** single-file bridge. Layout uses dagre (ELK removed); `read_page` on a 20k-line page dropped from 25.3s to 62ms (max 4,000 rows per traversal, 20k visited-node budget, 160-char attributes, 256 KiB response cap); screenshots take ~43–70ms with zero burst timeouts.
