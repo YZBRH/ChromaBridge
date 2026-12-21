@@ -28,10 +28,30 @@ dist-standalone
 *.sw?
 *.onnx
 
-# Environment variables
+# Environment variables (keep example templates)
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
+!*.env.example
+
+# Secrets, keys and local databases (never commit)
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.crt
+id_rsa*
+id_ed25519*
+*.db
+*.sqlite
+*.sqlite3
+*.tsbuildinfo
+
+# OS metadata
+Thumbs.db
+desktop.ini
 
 # Prevent npm metadata pollution
 false/
@@ -71,3 +91,6 @@ app/native-server/tmp-usertest/
 delivery/antidebug-challenge/assets/app.js
 delivery/**/*.pem
 delivery/**/id_rsa*
+
+# Local design exploration scratch (not part of releases)
+delivery/logo-redesign/

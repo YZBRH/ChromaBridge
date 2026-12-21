@@ -1,84 +1,155 @@
-> **独立项目**：霁桥（ChromaBridge）作为独立项目维护（源自 MIT 协议的 mcp-chrome，版权与许可声明保留在 [LICENSE](LICENSE)）。已移除 native messaging 宿主与 `npm i -g mcp-chrome-bridge`，改为零安装单文件转发器 + 默认静默执行；插件本身不含 AI/LLM 功能，模型由 MCP 客户端提供。安装方式见 [STANDALONE.md](STANDALONE.md)。
+<p align="center">
+  <img src="app/chrome-extension/public/icon/128.png" width="112" height="112" alt="霁桥 ChromaBridge Logo">
+</p>
 
-# 霁桥 ChromaBridge 🚀
+<h1 align="center">霁桥 · ChromaBridge</h1>
 
-[![许可证: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.8+-blue.svg)](https://www.typescriptlang.org/)
-[![Chrome 扩展](https://img.shields.io/badge/Chrome-Extension-green.svg)](https://developer.chrome.com/docs/extensions/)
+<p align="center">
+  <strong>让 AI Agent 直接驱动你日常使用的真实 Chrome 浏览器。</strong><br>
+  本地优先的 Chrome 扩展 + 零依赖单文件 MCP 转发器 —— 无需 Playwright，无云端、无遥测。
+</p>
 
-> 🌟 **让chrome浏览器变成你的智能助手** - 让AI接管你的浏览器，将您的浏览器转变为强大的 AI 控制自动化工具。
+<p align="center">
+  <img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="许可证：MIT">
+  <img src="https://img.shields.io/badge/Chrome-116%2B-green.svg" alt="Chrome 116+">
+  <img src="https://img.shields.io/badge/Node.js-22%2B-339933.svg" alt="Node.js 22+">
+  <img src="https://img.shields.io/badge/TypeScript-5.8%2B-3178C6.svg" alt="TypeScript 5.8+">
+  <img src="https://img.shields.io/badge/version-1.0.1-blue.svg" alt="版本 1.0.1">
+</p>
 
-**📖 文档**: [English](README.md) | [中文](README_zh.md)
-
-> 项目仍处于早期阶段，正在紧锣密鼓开发中，后续将有更多新功能，以及稳定性等的提升，如遇bug，请轻喷
+<p align="center">
+  <a href="README.md">English</a> | <strong>中文</strong>
+</p>
 
 ---
 
-## 🎯 什么是霁桥？
+## 简介
 
-霁桥（ChromaBridge）是一个基于chrome插件的 **模型上下文协议 (MCP) 服务器**，它将您的 Chrome 浏览器功能暴露给 Claude 等 AI 助手，实现复杂的浏览器自动化与内容分析。与传统的浏览器自动化工具（如playwright）不同，**霁桥**直接使用您日常使用的chrome浏览器，基于现有的用户习惯和配置、登录态，让各种大模型或者各种chatbot都可以接管你的浏览器，真正成为你的日常助手
+**霁桥（ChromaBridge）** 是一个完全本地运行的 **模型上下文协议 (MCP) 服务器**，通过 Chrome 扩展把真实 Chrome/Chromium 浏览器暴露给任意 MCP 客户端 —— Claude Code、Codex 或你自己的 Agent。模型可以读取页面、点击、输入、截图、捕获网络流量、运行用户脚本并自动化工作流。
 
-## ✨ 船新的功能(2025/12/30)
+与基于 Playwright 的浏览器 MCP 不同，霁桥直接使用你日常的 Chrome 浏览器：浏览器配置、Cookie、登录态、扩展与设置全部保留。项目由一个 Manifest V3 Chrome 扩展与一个运行在 Node.js 22+ 上的零依赖单文件转发器组成。所有数据留在本机，没有账号系统、云服务或遥测。扩展本身不包含任何 LLM 或 API Key，模型由 MCP 客户端提供。
 
-- **让Claude Code/Codex也能使用的可视化编辑器**, 更多详情请看: [VisualEditor](docs/VisualEditor_zh.md)
+> **独立项目**：霁桥（ChromaBridge）源自 MIT 协议的 `mcp-chrome`，并在 [`LICENSE`](LICENSE) 与 [`app/chrome-extension/LICENSE`](app/chrome-extension/LICENSE) 中保留上游版权与许可声明。项目已移除 native messaging 宿主与全局 npm 安装，改为零安装单文件转发器与默认静默执行；插件本身不含内置 AI/LLM 功能。详见 [`STANDALONE.md`](STANDALONE.md)。
 
-## ✨ 核心特性
+---
 
-- 😁 **chatbot/模型无关**：让任意你喜欢的llm或chatbot客户端或agent来自动化操作你的浏览器
-- ⭐️ **使用你原本的浏览器**：无缝集成用户本身的浏览器环境（你的配置、登录态等）
-- 💻 **完全本地运行**：纯本地运行的mcp server，保证用户隐私
-- 🚄 **Streamable http**：Streamable http的连接方式
-- 🏎 **跨标签页** 跨标签页的上下文
-- 🧩 **用户脚本**：按顺序执行的 JS 片段，支持 URL 触发、手动运行、拖拽排序、静默开关，内置 CSDN 去广告/免登录与复制限制解除脚本；支持导入/导出 Tampermonkey 兼容的 `.user.js` 文件，并提供完整的 GM 兼容层（存储与值监听、`@require`/`@resource`、`GM_xmlhttpRequest` 二进制/上传进度、`GM_download`、`GM_cookie`、标签页存储、系统通知、`GM_openInTab`、`GM_webRequest`、`GM.*` Promise 命名空间等）。访问 `.user.js` 链接会打开内置安装页。编写方法见 [用户脚本编写手册](docs/USERSCRIPT_GUIDE.md)
-- 🌐 **52 种工具**：支持截图、网络监控（HAR/WebSocket/GraphQL）与 Mock、交互操作、无障碍/DOM 审计（快照与 diff）、14 个设备预设、存储查看、书签管理、浏览历史、多实例路由与批量编排、最多 8 个独立隔离后台浏览器（默认临时 profile，停止即删除；可显式保留）等
-- 🛠 **Web 工具集**：网络调试（请求头/响应头与正则重定向、常用预设、CDP 请求/响应拦截、cURL/原始报文发包工作台、HAR 1.2 导出/导入、WebSocket 帧/GraphQL 捕获、API 集合/环境与 `{{var}}`、重放确认与响应 diff，以及内嵌 UA 设置与共享站点分组）、Wappalyzer 风格技术栈展示、Proxifier 风格代理服务器/分流规则/代理池（轮询、随机、FOFA 拉取与测活）、WebRTC 隐私（页面级屏蔽、本地泄露检测、browserleaks.com/webrtc）；对应 5 个 MCP 工具。详见 [Web 工具集文档](docs/WEB_TOOLKIT.md)
-- 🔒 **策略与原样输出**：URL 允许/拦截规则、只读模式、工具白/黑名单；工具结果与捕获数据（Cookie、存储、控制台、网络/HAR/WebSocket/GraphQL、页面审计、JavaScript 输出）原样返回，不做脱敏。桥接文件读写限制在白名单根目录内，下载仅允许 https 并拒绝私有地址（路径穿越/SSRF 加固），CORS 精确匹配 Origin、校验发送方、交出 token 前先证明 hub 身份，GM 桥接使用 MessagePort encrypt-then-MAC（每执行独立密钥 + 序列号），并从后台浏览器剥离桥接环境变量
-- 🎯 **可操作性等待**：点击/填充会等待元素可见、稳定、可用且可命中，失败返回结构化原因
-- 🧭 **工具分档**：`minimal` / `core` / `full` 控制 `tools/list` 体积；注解标明只读/破坏性工具。只读/禁用工具与非 `full` 的动态流程工具会从 `tools/list` 裁剪，结果受紧凑 JSON 预算（`CHROME_MCP_MAX_RESULT_BYTES`，默认 512 KiB）与各工具分页参数约束
-- 🎨 **主题与 Logo**：深色主题重设计，采用暖中性语义色板并校验 WCAG AA/AAA 对比度，覆盖 popup、侧边栏、工具集、工作流、builder、welcome 与安装页；边角修复（popup 原生全幅画框，移除内圆角轮廓与 inset 描边环；统一圆角令牌，修复双重边框、teleported 深色对话框、焦点环裁剪与滚动条角落，覆盖 popup/sidepanel/toolkit/builder/welcome/install）；全新原创「Prism Span · 棱镜虹桥」Logo 替换上游猫头鹰——白色单跨拱桥被两道径向切口分为三段棱镜，上方升起太阳，配青绿→紫罗兰渐变圆角方块（`#0D9C90` 锚点）、日出辉光与玻璃高光/内描边；提供渐变 `logo-mark.svg` 与 `currentColor` 单色加粗 `logo-mono.svg`，Chrome 直接渲染 16/32/48/96/128 px PNG（整数像素透明内边距、透明圆角、alpha=0 处 RGB 清零、无光晕/杂边），重新生成预览与边缘检查图（`scripts/generate-logo-icons.py`），并在 popup/安装页头部加入小号品牌图标
-- ⚡ **精简与提速**：当前发布 zip 2.82 MB（2,818,879 B；解包 79 个文件 / 10.38 MB），零依赖单文件转发器 1.14 MB；ELK 改为 dagre；`read_page` 读取 2 万行页面 25.3s → 62ms（单次遍历最多返回 4,000 行，访问节点工作预算 20,000，属性截断 160 字符，响应上限 256 KiB），截图约 43–70ms、burst 超时 0。当前版本：[v1.0.1](releases/v1.0.1/RELEASE_NOTES.md)（在 v1.0.0 基础上的界面本地化与布局修复版本：修复中文 / English 实时切换在 popup、builder、welcome、安装页、侧边栏、工具集、用户脚本、工作流、response viewer 与注入浮层中的布局与文案问题；沿用 52 个工具与 minimal / core / full 分档、零安装单文件转发器、GM 兼容层、录放、Web 工具集 / WebRTC / 代理池；扩展 152 文件 / 1,646 通过 + 1 跳过，转发器 15 suites / 362 通过，agent-guide 12/12）
-- 🧪 **文档与安全模型**：[工具参考](docs/TOOLS.md)、[SECURITY.md](SECURITY.md)、[CHANGELOG.md](CHANGELOG.md)
+## 功能
 
-## 🆚 与同类项目对比
+### 52 个浏览器工具
 
-| 对比维度           | 基于Playwright的MCP Server                                          | 基于Chrome插件的MCP Server                                    |
-| ------------------ | ------------------------------------------------------------------- | ------------------------------------------------------------- |
-| **资源占用**       | ❌ 需启动独立浏览器进程，需要安装Playwright依赖，下载浏览器二进制等 | ✅ 无需启动独立的浏览器进程，直接利用用户已打开的Chrome浏览器 |
-| **用户会话复用**   | ❌ 需重新登录                                                       | ✅ 自动使用已登录状态                                         |
-| **浏览器环境保持** | ❌ 干净环境缺少用户设置                                             | ✅ 完整保留用户环境                                           |
-| **API访问权限**    | ⚠️ 受限于Playwright API                                             | ✅ Chrome原生API全访问                                        |
-| **启动速度**       | ❌ 需启动浏览器进程                                                 | ✅ 只需激活插件                                               |
-| **响应速度**       | 50-200ms进程间通信                                                  | ✅ 更快                                                       |
+- **浏览器与实例管理**：标签页/窗口管理、切换与关闭、跨标签页上下文、最多 8 个独立隔离后台浏览器（默认临时 profile，停止即删除，可显式保留 profile），以及 `chrome_batch` 在最多 8 个实例上并行执行同一工具。
+- **页面读取与脚本**：以无障碍树读取页面并返回可操作 ref、读取页面文本/HTML、CSS 命中的规则与计算样式、axe-core 无障碍审计 / DOM 快照与 diff、控制台捕获、JavaScript 执行。
+- **交互与输入**：按标签/选择器/ref/坐标点击，表单填充（`chrome_fill_form` 支持 probe 与 dryRun）、键盘、悬停、滚动、文件上传与人工接管元素选择。点击与填充会等待元素可见、稳定、可用且可命中，失败返回结构化原因。
+- **截图与媒体**：页面/元素截图（14 个设备预设）、`chrome_computer` 交互循环、GIF 录制与 PDF 打印。
+- **网络、代理与隐私**：HAR 1.2 捕获/导出/导入、WebSocket 帧、GraphQL 操作、网络 Mock、持久化请求头/重定向规则、代理服务器/代理链/代理池/分流规则、WebRTC IP 泄露防护。
+- **模拟、存储与数据**：视口/UA/地理位置/时区/媒体/网络/CPU 覆盖，localStorage/sessionStorage/IndexedDB、Cookie、历史记录与书签管理。
+- **工具集与用户脚本**：技术栈识别、持久化 User-Agent 覆盖、用户脚本管理、页面加载前 init 脚本、页面内可视化编辑器。
+- **等待、对话框与标注**：等待选择器/文本/URL/加载、alert/confirm/prompt 处理、下载等待、元素选择器与已保存元素标注。
+- **性能**：启动/停止/分析性能 trace 与洞察。
+- **工具分档**：`minimal` / `core` / `full` 控制 `tools/list` 体积；标注只读/破坏性工具，裁剪只读/禁用工具，并用紧凑 JSON 结果预算（`CHROME_MCP_MAX_RESULT_BYTES`，默认 512 KiB）及各工具分页参数控制响应大小。完整列表见 [工具参考](docs/TOOLS_zh.md)。
 
-## 🚀 快速开始
+### 使用你原本的浏览器
 
-本项目已移除全局安装的 `mcp-chrome-bridge` 与原生消息宿主。只需安装 Chrome 扩展和单文件转发器，并用配对码把两者配对。
+霁桥直接接入日常使用的 Chrome 配置，而不是启动一个干净、未登录的 Playwright 浏览器 —— 无需重新登录，不丢失扩展和 Cookie，也不用额外下载 Chromium。同时也支持托管的隔离无头后台浏览器，用于不想影响主会话的任务。
+
+### 零安装单文件转发器
+
+单个 `chromabridge-bridge.mjs`（约 1.14 MB，零 npm 依赖）即可通过 stdio 或 Streamable HTTP 暴露扩展能力：
+
+- `--stdio` 供拉起子进程的 MCP 客户端使用；`http://127.0.0.1:12307/mcp`（以及 `/sse`、`/messages`）供 Streamable HTTP 客户端使用。
+- 一个配对码同时保护扩展↔转发器 WebSocket 与本机 HTTP MCP 端点；通过 `CHROME_MCP_BRIDGE_TOKEN` 或 `Authorization: Bearer` 传递，绝不要放进 URL。
+- 支持 hub 复用、默认路由失败即报错、仅监听回环地址，以及策略参数（`--read-only`、`--tool-profile`、`--allowed-*`、`--disable-tool`、后台浏览器参数等）。
+
+### 用户脚本与 GM 兼容层
+
+按顺序执行的 JS 片段，支持 URL 触发、手动运行、拖拽排序与静默开关。支持导入/导出 Tampermonkey 兼容的 `.user.js` 文件，访问 `.user.js` 链接会打开内置安装页，并提供完整 GM 兼容层：存储与值监听、`@require`/`@resource`、二进制/上传进度 `GM_xmlhttpRequest`、`GM_download`、`GM_cookie`、标签页存储、系统通知、`GM_openInTab`、`GM_webRequest` 与 Promise 风格的 `GM.*` 命名空间等。详见 [用户脚本编写手册](docs/USERSCRIPT_GUIDE.md)。
+
+### 录制回放、可视化编辑器与元素标注
+
+- **录制回放 / 工作流**：把浏览器操作录制为可重放的工作流，在 Builder 中编辑流程、配置定时/事件触发、运行并查看结果。
+- **Web Editor v2**：直接在页面上编辑文本与样式；通过属性面板查看设计令牌、CSS、Props 与 DOM；支持元素选择器、面包屑与盒模型控制。
+- **元素标注与无障碍**：在页面上保存标注，提取无障碍树，并在自动化无法定位时让用户通过元素选择器指定目标。
+- **注入浮层**：录制器、标注面板、代理状态与 Web 编辑器均跟随当前界面语言，并受视口范围约束。
+
+### Web 工具集
+
+内置完整的浏览器端网络调试与隐私工具，提供 5 个 MCP 工具：
+
+- **网络调试**：请求头/响应头、正则重定向、常用预设、CDP 请求/响应拦截、cURL/原始报文工作台、HAR 1.2 导出/导入、WebSocket 帧与 GraphQL 捕获、带 `{{var}}` 的 API 集合/环境、重放确认与响应 diff。
+- **技术栈识别**：Wappalyzer 风格的服务器、框架、CMS、CDN、统计与 WAF 识别。
+- **代理**：代理服务器、代理链、代理池（轮询/随机、FOFA 拉取与测活）、分流规则与出口检测。
+- **WebRTC 隐私**：页面级屏蔽、本地泄露检测与 `browserleaks.com/webrtc`。
+- 内嵌 User-Agent 设置、站点分组、WebRTC 与代理工具。详见 [Web 工具集文档](docs/WEB_TOOLKIT.md)。
+
+### 策略、安全与隐私
+
+- **默认本地运行**：转发器只监听 `127.0.0.1`；无远程遥测、无账号、无云同步。扩展设置保存在 `chrome.storage.local`；可选转发器配置位于 `~/.config/chrome-mcp-plus/config.json`（可用 `--config` / `CHROME_MCP_CONFIG` 覆盖）。
+- **策略控制**：URL 允许/拦截规则、只读模式、工具白/黑名单与分档。文件读写仅允许白名单根目录；下载仅允许 HTTPS 并拒绝私有地址（路径穿越/SSRF 加固）；HTTP 端点使用精确 Origin CORS 与发送方校验；交出 token 前先证明 hub 身份；GM 桥接使用 MessagePort encrypt-then-MAC（每次执行独立密钥 + 序列号）；后台浏览器会剥离桥接环境变量。
+- **原样输出**：工具结果与捕获数据（Cookie、存储、控制台、网络/HAR/WebSocket/GraphQL、页面审计、JavaScript 输出）**原样返回，不做脱敏**。请将输出与页面内容视为不可信，分享给模型或写入日志前先检查。
+- **没有隐藏模型**：扩展不包含 LLM、API Key 或遥测。页面文本是不可信输入，可能包含提示词注入 —— 不要让模型未经审查就执行页面里的指令。
+
+完整说明见 [`SECURITY.md`](SECURITY.md)。
+
+### 双语界面与主题
+
+- 可在 popup、侧边栏、welcome、安装页、Builder 与 response-viewer 头部实时切换**中文 / English** 界面。选择保存在 `chrome.storage.local` 的 `uiLocale` 中，已打开的扩展页面与注入浮层实时同步，无需重新加载，重启后保持。
+- 浅色与深色主题采用暖中性语义色板，覆盖 popup、侧边栏、工具集、工作流、Builder、welcome 与安装页，并通过 WCAG AA/AAA 对比度校验。
+- 原创 **「Prism Span · 棱镜虹桥」** Logo（v3）：白色单跨拱桥被两道径向切口分为三段棱镜，上方一轮日出，配青绿→紫罗兰渐变圆角底（`#0D9C90` 锚点）。提供 `logo.svg`、去底渐变 `logo-mark.svg`、`currentColor` 单色 `logo-mono.svg`，以及 Chrome 直接渲染的 16/32/48/96/128 px 图标（`scripts/generate-logo-icons.py`）。
+
+<p align="center">
+  <img src="delivery/ui-redesign/logo/preview-light-dark.png" width="680" alt="霁桥 ChromaBridge Prism Span Logo 预览">
+</p>
+
+### 精简与提速
+
+v1.0.1 发布包为 **2.82 MB** 扩展 zip（79 个文件，解压 10.38 MB）与 **1.14 MB** 零依赖单文件转发器。布局引擎由 ELK 换为 dagre；`read_page` 读取 2 万行页面从 25.3s 降至 62ms（单次遍历最多 4,000 行、20,000 访问节点预算、属性截断 160 字符、响应上限 256 KiB）；截图约 43–70ms，burst 超时 0。
+
+### 与同类方案对比
+
+| 维度       | 基于 Playwright 的 MCP 服务器                    | 霁桥 ChromaBridge（Chrome 扩展） |
+| ---------- | ------------------------------------------------ | -------------------------------- |
+| 资源占用   | 需启动独立浏览器，安装 Playwright 与浏览器二进制 | 直接驱动已打开的 Chrome          |
+| 会话复用   | 需要重新登录                                     | 直接复用现有登录态与 Cookie      |
+| 浏览器环境 | 干净环境缺少用户设置与扩展                       | 完整保留浏览器环境               |
+| API 能力   | 受限于 Playwright API                            | 可调用 Chrome 原生扩展 API       |
+| 启动速度   | 需启动浏览器进程                                 | 只需激活扩展                     |
+| 通信方式   | 50–200ms 进程间通信                              | 扩展↔本地转发器直连              |
+
+---
+
+## 下载与安装
 
 ### 环境要求
 
-- **Chrome/Chromium 116+**（清单声明 `minimum_chrome_version: "116"`；动态 `userScripts` API 在 Chrome 120+ 生效，116–119 使用回退注入）。
-- **运行单文件转发器需要 Node.js 22+**（转发器启动时强制检查）。从源码构建或开发同样需要 **Node.js 22+**（根 `engines`；CI 测试 Node.js 22 与 24）。
-- **包含 `manifest.json` 的解压扩展目录** — `releases/` 压缩包解压后的目录，或源码构建产物 `app/chrome-extension/.output/chrome-mv3`。
+- **Chrome / Chromium 116+**（`minimum_chrome_version: "116"`；动态 `userScripts` 在 Chrome 120+ 生效，116–119 使用回退注入）。
+- **Node.js 22+**（运行单文件转发器；从源码构建同样需要。CI 测试 Node.js 22 与 24）。
 - 本地 MCP 客户端，如 Claude Code、Codex。
-- 品牌版 Chrome 可以手动加载扩展；但可选的托管后台浏览器通过 `--load-extension` 启动，品牌版 Chrome/Edge 可能忽略该参数。后台浏览器请使用 Chromium 或 Chrome for Testing，或者用 `--no-background` 启动转发器。
+- 包含 `manifest.json` 的解压扩展目录（发布包解压目录，或源码构建产物 `app/chrome-extension/.output/chrome-mv3`）。
+- 品牌版 Chrome 可以手动加载扩展。可选的托管后台浏览器通过 `--load-extension` 启动，品牌版 Chrome/Edge 可能忽略该参数 —— 请使用 Chromium 或 Chrome for Testing，或用 `--no-background` 启动转发器。
 
-1. **加载扩展**
+### 最新版本（v1.0.1）
 
-   解压 [`releases/`](releases/) 中的安装包，在 `chrome://extensions` 开启开发者模式，点击「加载已解压的扩展程序」，选择包含 `manifest.json` 的目录。扩展 ID 为 `cdkefhjjhbjddbbgginjcefgiamkkghp`（源码构建输出在 `app/chrome-extension/.output/chrome-mv3`；若使用自定义 `CHROME_EXTENSION_KEY`，请用 `--allow-origin <扩展ID>` 启动转发器，本地开发也可临时使用 `--any-origin`）。
+| 文件                                                                                                     | 说明                       |
+| -------------------------------------------------------------------------------------------------------- | -------------------------- |
+| [`releases/v1.0.1/chromabridge-extension-v1.0.1.zip`](releases/v1.0.1/chromabridge-extension-v1.0.1.zip) | Chrome 扩展（Manifest V3） |
+| [`releases/v1.0.1/chromabridge-bridge-v1.0.1.mjs`](releases/v1.0.1/chromabridge-bridge-v1.0.1.mjs)       | 零依赖单文件转发器         |
+| [`releases/v1.0.1/使用说明.md`](releases/v1.0.1/使用说明.md)                                             | 详细安装说明               |
+| [`releases/v1.0.1/RELEASE_NOTES.md`](releases/v1.0.1/RELEASE_NOTES.md)                                   | 版本说明                   |
+| [`releases/v1.0.1/SHA256SUMS.txt`](releases/v1.0.1/SHA256SUMS.txt)                                       | SHA-256 校验和             |
 
-2. **获取转发器**
+全部版本与校验信息见 [`releases/README.md`](releases/README.md)。可用 `cd releases/v1.0.1 && sha256sum -c SHA256SUMS.txt` 校验。
 
-   使用 [`releases/`](releases/) 中的 `chromabridge-bridge-v1.0.1.mjs`（见 [`releases/v1.0.1/`](releases/v1.0.1/)）；也可以点击 popup 里的「下载转发器」（扩展内置了同一文件）。
+### 快速开始
 
-3. **生成配对码**
+1. **加载扩展**：解压发布包，打开 `chrome://extensions`，开启「开发者模式」，点击「加载已解压的扩展程序」，选择包含 `manifest.json` 的目录。发布版扩展 ID 为 `cdkefhjjhbjddbbgginjcefgiamkkghp`。
+2. **获取转发器**：使用 `releases/v1.0.1/` 中的 `chromabridge-bridge-v1.0.1.mjs`，或点击 popup 里的「下载转发器」（扩展内嵌同一文件）。
+3. **生成配对码**：
 
    ```bash
    node -e "console.log(require('crypto').randomBytes(16).toString('hex'))"
    ```
 
-4. **注册 MCP 服务**
-
-   推荐用环境变量传 token（不会出现在进程参数里）：
+4. **注册 MCP 服务**：推荐用环境变量传递配对码，避免出现在进程参数中：
 
    ```bash
    claude mcp add chromabridge -e CHROME_MCP_BRIDGE_TOKEN=<配对码> -- node ~/tools/chromabridge-bridge.mjs --stdio
@@ -98,9 +169,7 @@
    }
    ```
 
-   仍支持 `--token <配对码>` 作为备选，但它会出现在 `ps`/进程列表里，优先使用环境变量。
-
-   也可以手动常驻转发器并使用 Streamable HTTP：
+   仍支持 `--token <配对码>`，但它会出现在 `ps`/进程列表中。使用 Streamable HTTP 时可直接常驻转发器：
 
    ```bash
    CHROME_MCP_BRIDGE_TOKEN=<配对码> node chromabridge-bridge.mjs
@@ -108,273 +177,123 @@
    # 请求头：Authorization: Bearer <配对码>
    ```
 
-5. **在扩展中配对**
+5. **在扩展中配对**：打开 popup，在配对码输入框中填写同一个值，点击「保存并连接」。握手成功后状态变为已连接（绿色）。
 
-   打开 popup，在「配对码」中输入同一个值，点击「保存并连接」。状态变为「已连接」即成功。
+同一个配对码同时保护扩展↔转发器 WebSocket 与本机 HTTP MCP 端点。只通过 `Authorization: Bearer <配对码>` 请求头传递，不要放进 URL，并保持监听地址为 `127.0.0.1`。更多客户端配置见 [`docs/mcp-cli-config.md`](docs/mcp-cli-config.md)，完整流程见 [`STANDALONE.md`](STANDALONE.md)。
 
-同一个配对码同时保护扩展与转发器之间的 WebSocket，以及本机 HTTP MCP 端点（`/mcp`、`/sse`、`/messages`）：只通过 `Authorization: Bearer <配对码>` 请求头传递，不要放进 URL。转发器只监听 `127.0.0.1`，不要暴露到局域网。
+### 后台浏览器与扩展路径
 
-完整说明见 [STANDALONE.md](STANDALONE.md) 和 [`releases/v1.0.1/使用说明.md`](releases/v1.0.1/使用说明.md)。
-
-### 后台浏览器、扩展路径与默认路由失败即报错
-
-默认情况下转发器还会启动一个静默的托管后台 Chromium 实例，使工具调用不打扰日常浏览器；省略 `instanceId` 时即路由到该实例。启动它需要找到：
-
-- **Chrome/Chromium 可执行文件**：设置 `CHROME_MCP_BROWSER_PATH`（或传 `--browser-path`），否则会探测 Linux、macOS、Windows 常见安装路径。优先使用 Chromium 或 Chrome for Testing。
-- **包含 `manifest.json` 的解压扩展目录**：设置 `CHROME_MCP_EXTENSION_PATH`（或传 `--extension-path`）。未显式设置时，转发器依次查找当前工作目录与脚本目录下的 `app/chrome-extension/.output/chrome-mv3`、`extension`，再查找 `~/.config/chrome-mcp-plus/extension`、`~/apps/chrome-mcp-plus`、`~/chrome-mcp-plus`。不在仓库目录运行转发器时，建议显式设置 `CHROME_MCP_EXTENSION_PATH`。
-
-托管后台浏览器通过 `--remote-debugging-pipe` 通信（不开放 TCP DevTools 端口），使用临时 profile，停止、空闲超时、崩溃或转发器退出时会删除，除非设置了 `profile` 或 `retainProfile`。品牌版 Chrome/Edge 可能静默忽略 `--load-extension`，后台浏览器请使用 Chromium 或 Chrome for Testing（手动在品牌版 Chrome 中加载扩展不受影响）。
-
-**默认路由失败即报错：** 后台浏览已启用（默认）时，如果省略 `instanceId` 的调用无法启动或连接后台浏览器——例如扩展路径缺失、品牌版 Chrome 忽略 `--load-extension`、Linux 以 root 运行且未设置 `CHROME_MCP_BACKGROUND_NO_SANDBOX=1`——调用会返回可操作的错误，而不是静默改用已配对的用户浏览器。请显式传 `instanceId: "user"` 指定用户浏览器，或用 `--no-background`（`CHROME_MCP_BACKGROUND=0`）启动转发器；显式禁用后台后，省略路由才会使用已连接的用户/活动浏览器。显式调用 `chrome_background_browser {action: "start"}` 在扩展目录缺失时也会快速失败。
-
-### WSL2：Linux 转发器 + Windows Chrome
-
-当转发器运行在 WSL2、扩展加载在 Windows Chrome 中时：
-
-1. 按上文在 WSL2 中以配对码运行转发器。
-2. 在 Windows 11 22H2+ 上启用 WSL2 镜像网络（`%UserProfile%\.wslconfig`）：
-
-   ```ini
-   [wsl2]
-   networkingMode=mirrored
-   ```
-
-   镜像网络让 Windows 与 WSL2 共享 `localhost`，Windows Chrome 可直接连接 WSL2 内的 `ws://127.0.0.1:12307/bridge`（或你的 `--port`）。旧版 Windows 请手动端口转发，或改在 Windows 侧运行转发器。
-
-3. 在 Windows Chrome 中加载解压扩展，并在 popup 中填写相同的配对码与端口。
-4. 选择后台浏览器的运行位置：
-   - **直接使用 Windows Chrome（无需 Linux 浏览器）：** 工具调用传 `instanceId: "user"`，或用 `--no-background` 启动转发器，让默认路由使用已配对的 Windows 浏览器。
-   - **在 WSL2 内使用托管后台浏览器：** 在 Linux 侧安装 Chromium（`sudo apt-get update && sudo apt-get install -y chromium`，或使用发行版对应的 Chromium 包），在 Linux 侧解压扩展，并设置 `CHROME_MCP_BROWSER_PATH=/usr/bin/chromium` 与 `CHROME_MCP_EXTENSION_PATH=/path/to/unpacked-extension`。private 模式为无头模式，不依赖显示环境；regular/有界面模式需要 WSLg 或 X server。
+默认情况下转发器还会托管一个静默后台 Chromium 实例，避免工具调用打扰日常浏览器（省略 `instanceId` 即路由到该实例；传 `instanceId: "user"` 指定已配对的浏览器）。不在仓库目录运行转发器时，请通过 `CHROME_MCP_BROWSER_PATH`（或 `--browser-path`）指定 Chromium 可执行文件，通过 `CHROME_MCP_EXTENSION_PATH`（或 `--extension-path`）指定解压扩展目录。托管浏览器使用 `--remote-debugging-pipe`（不开放 TCP DevTools 端口），临时 profile 在停止/空闲/崩溃/转发器退出时删除，除非设置 `profile`/`retainProfile`。若启用后台浏览却无法启动，调用会失败并返回可操作错误，不会静默使用主浏览器；用 `--no-background`（`CHROME_MCP_BACKGROUND=0`）可改变默认路由。WSL2（Linux 转发器 + Windows Chrome）配置见 [`docs/TROUBLESHOOTING_zh.md`](docs/TROUBLESHOOTING_zh.md) 与发布版使用说明。
 
 ### Agent 上手
 
-用 `pnpm agent:init -- --dir /path/to/project`（或
-`node scripts/install-agent-guide.mjs --dir /path/to/project`）把霁桥（ChromaBridge）
-的 Agent 指南安装到项目：写入 `.claude/chromabridge.md`，并在已有的
-`CLAUDE.md`/`AGENTS.md` 中插入带标记的块（`<!-- chromabridge:begin -->` /
-`<!-- chromabridge:end -->`）；`--init` 在缺失时创建 `CLAUDE.md`，
-`--no-claude` 只打印块，`--print` 预览指南。更名前的项目会从旧版
-`.claude/chrome-mcp-plus.md` 文件与 `<!-- chrome-mcp-plus:begin/end -->` 标记迁移。详见
-[docs/AGENT_GUIDE.md](docs/AGENT_GUIDE.md)。
+把霁桥 Agent 指南安装到目标项目：
 
-## 🛠️ 可用工具
+```bash
+pnpm agent:init -- --dir /path/to/project
+# 或：node scripts/install-agent-guide.mjs --dir /path/to/project
+```
 
-完整工具列表：[完整工具列表](docs/TOOLS_zh.md)
-
-<details>
-<summary><strong>🗂️ 浏览器与实例管理 (8个工具)</strong></summary>
-
-- `get_windows_and_tabs` - 列出所有浏览器窗口和标签页
-- `chrome_list_instances` - 列出已连接的 Chrome 实例，并可用 `instanceId` 指定目标
-- `chrome_background_browser` - 启动 1-8 个独立隔离后台浏览器，按 id/全部停止，可显式保留 profile
-- `chrome_batch` - 在最多 8 个实例上并行执行同一个浏览器工具
-- `chrome_navigate` - 导航到 URL、前进/后退或刷新标签页
-- `chrome_switch_tab` - 切换当前活动标签页
-- `chrome_close_tabs` - 按 id 或 URL 关闭标签页
-- `chrome_window` - 创建、调整、移动、聚焦或关闭浏览器窗口
-
-</details>
-
-<details>
-<summary><strong>📖 页面读取与脚本 (6个工具)</strong></summary>
-
-- `chrome_read_page` - 以无障碍树读取可见元素并返回可操作 ref
-- `chrome_get_web_content` - 获取页面文本或 HTML
-- `chrome_get_css_styles` - 查看命中的 CSS 规则与计算样式
-- `chrome_page_audit` - axe-core/axe-lite 无障碍审计、iframe 清单、节点字段抽取、DOM 快照与 diff
-- `chrome_console` - 以快照或缓冲区模式捕获控制台输出
-- `chrome_javascript` - 在标签页执行 JavaScript 并返回结果（超长时截断）
-
-</details>
-
-<details>
-<summary><strong>🎯 交互与输入 (8个工具)</strong></summary>
-
-- `chrome_click_element` - 按标签、选择器、ref 或坐标点击；events/native 策略
-- `chrome_fill_or_select` - 填充或选择表单元素
-- `chrome_fill_form` - 按 ref/标签/fillJson 批量填表，支持 probe、dryRun 与 advance
-- `chrome_keyboard` - 发送按键、组合键或文本
-- `chrome_hover` - 悬停元素以触发菜单、提示或悬停样式
-- `chrome_scroll` - 滚动到指定位置、按增量滚动或将元素滚入视野
-- `chrome_upload_file` - 向文件输入框上传本地或已下载文件
-- `chrome_request_element_selection` - 自动化无法定位时让用户手动选择元素
-
-</details>
-
-<details>
-<summary><strong>📸 截图与媒体 (4个工具)</strong></summary>
-
-- `chrome_screenshot` - 捕获页面或元素，支持设备预设
-- `chrome_computer` - 用鼠标/键盘驱动页面并截图
-- `chrome_gif_recorder` - 将标签页活动录制为动态 GIF
-- `chrome_print_pdf` - 将标签页渲染为 PDF
-
-</details>
-
-<details>
-<summary><strong>🌐 网络、代理与隐私 (6个工具)</strong></summary>
-
-- `chrome_network_capture` - 捕获流量，导出/导入 HAR 1.2、WebSocket 帧与 GraphQL
-- `chrome_network_request` - 携带浏览器 Cookie 与上下文发送 HTTP 请求
-- `chrome_network_mock` - 按标签页 Mock 响应（状态/响应头/正文/中止/延迟）
-- `chrome_http_rules` - 管理持久化的请求头与重定向规则
-- `chrome_proxy` - 配置代理服务器、链式代理、代理池与分流规则
-- `chrome_webrtc` - 配置 WebRTC IP 泄露防护与设备枚举屏蔽
-
-</details>
-
-<details>
-<summary><strong>💾 模拟、存储与数据 (7个工具)</strong></summary>
-
-- `chrome_emulate` - 覆盖视口、UA、地理位置、时区、媒体、网络与 CPU
-- `chrome_storage` - 查看/编辑 localStorage、sessionStorage 或 IndexedDB
-- `chrome_cookies` - 读取、设置、删除或清空 Cookie
-- `chrome_history` - 按文本与时间范围搜索浏览历史
-- `chrome_bookmark_search` - 按标题与 URL 搜索书签
-- `chrome_bookmark_add` - 添加书签
-- `chrome_bookmark_delete` - 按 id 或 URL 删除书签
-
-</details>
-
-<details>
-<summary><strong>🧰 Web 工具集与用户脚本 (5个工具)</strong></summary>
-
-- `chrome_detect_tech` - 识别页面的服务器、框架、CMS、CDN、统计与 WAF
-- `chrome_user_agent` - 全局或按站点管理持久化 UA 覆盖
-- `chrome_user_scripts` - 管理用户脚本（列表、保存、运行、导入、导出）
-- `chrome_init_script` - 注册页面加载前执行的脚本
-- `chrome_web_editor` - 切换页面内文本/样式编辑与元素查看
-
-</details>
-
-<details>
-<summary><strong>⏳ 等待、对话框与标注 (5个工具)</strong></summary>
-
-- `chrome_wait_for` - 等待选择器、文本、URL 变化或标签页加载
-- `chrome_handle_dialog` - 接受或关闭 alert/confirm/prompt 对话框
-- `chrome_handle_download` - 等待浏览器下载并返回详情
-- `chrome_element_marker` - 启动、停止或切换元素选择浮层
-- `chrome_element_markers` - 列出、获取、保存、更新或删除元素标注
-
-</details>
-
-<details>
-<summary><strong>⚡ 性能 (3个工具)</strong></summary>
-
-- `performance_start_trace` - 启动性能 trace，可选择重新加载页面
-- `performance_stop_trace` - 停止 trace，可选择保存到下载目录
-- `performance_analyze_insight` - 汇总最近一次性能 trace
-
-</details>
-
-## 🧪 使用示例
-
-### ai帮你总结网页内容然后自动控制excalidraw画图
-
-prompt: [excalidraw-prompt](prompt/excalidraw-prompt.md)
-指令：帮我总结当前页面内容，然后画个图帮我理解
-https://www.youtube.com/watch?v=3fBPdUBWVz0
-
-https://github.com/user-attachments/assets/f14f79a6-9390-4821-8296-06d020bcfc07
-
-### ai先分析图片的内容元素，然后再自动控制excalidraw把图片模仿出来
-
-prompt: [excalidraw-prompt](prompt/excalidraw-prompt.md)|[content-analize](prompt/content-analize.md)
-指令：先看下图片是否能用excalidraw画出来，如果则列出所需的步骤和元素，然后画出来
-https://www.youtube.com/watch?v=tEPdHZBzbZk
-
-https://github.com/user-attachments/assets/4f0600c1-bb1e-4b57-85ab-36c8bdf71c68
-
-### ai自动帮你注入脚本并修改网页的样式
-
-prompt: [modify-web-prompt](prompt/modify-web.md)
-指令：帮我修改当前页面的样式，去掉广告
-https://youtu.be/twI6apRKHsk
-
-https://github.com/user-attachments/assets/aedbe98d-e90c-4a58-a4a5-d888f7293d8e
-
-### ai自动帮你捕获网络请求
-
-指令：我想知道小红书的搜索接口是哪个，响应体结构是什么样的
-https://youtu.be/1hHKr7XKqnQ
-
-https://github.com/user-attachments/assets/dc7e5cab-b9af-4b9a-97ce-18e4837318d9
-
-### ai帮你分析你的浏览记录
-
-指令：分析一下我近一个月的浏览记录
-https://youtu.be/jf2UZfrR2Vk
-
-https://github.com/user-attachments/assets/31b2e064-88c6-4adb-96d7-50748b826eae
-
-### 网页对话
-
-指令：翻译并总结当前网页
-https://youtu.be/FlJKS9UQyC8
-
-https://github.com/user-attachments/assets/aa8ef2a1-2310-47e6-897a-769d85489396
-
-### ai帮你自动截图（网页截图）
-
-指令：把huggingface的首页截个图
-https://youtu.be/7ycK6iksWi4
-
-https://github.com/user-attachments/assets/65c6eee2-6366-493d-a3bd-2b27529ff5b3
-
-### ai帮你自动截图（元素截图）
-
-指令：把huggingface首页的图标截取下来
-https://youtu.be/ev8VivANIrk
-
-https://github.com/user-attachments/assets/d0cf9785-c2fe-4729-a3c5-7f2b8b96fe0c
-
-### ai帮你管理书签
-
-指令：将当前页面添加到书签中，放到合适的文件夹
-https://youtu.be/R_83arKmFTo
-
-https://github.com/user-attachments/assets/15a7d04c-0196-4b40-84c2-bafb5c26dfe0
-
-### 自动关闭网页
-
-指令：关闭所有shadcn相关的网页
-https://youtu.be/2wzUT6eNVg4
-
-https://github.com/user-attachments/assets/83de4008-bb7e-494d-9b0f-98325cfea592
-
-## 🤝 贡献指南
-
-我们欢迎贡献！请查看 [CONTRIBUTING_zh.md](docs/CONTRIBUTING_zh.md) 了解详细指南。
-
-## 🚧 未来发展路线图
-
-我们对霁桥（ChromaBridge）的未来发展有着激动人心的计划：
-
-- [ ] 身份认证
-
-- [ ] 录制与回放
-
-- [ ] 工作流自动化
-
-- [ ] 增强浏览器支持（Firefox 扩展）
+会写入 `.claude/chromabridge.md`，并在已有 `CLAUDE.md`/`AGENTS.md` 中插入带标记的块；旧版安装会自动迁移。详见 [`docs/AGENT_GUIDE.md`](docs/AGENT_GUIDE.md)。
 
 ---
 
-**想要为这些功能中的任何一个做贡献？** 查看我们的[贡献指南](docs/CONTRIBUTING_zh.md)并加入我们的开发社区！
+## 使用示例
 
-## 📄 许可证
+在 MCP 客户端里试试下面的指令（示例 prompt 位于 [`prompt/`](prompt/)）：
 
-本项目采用 MIT 许可证 - 详见 [LICENSE](LICENSE) 文件。第三方声明与 GPL-3.0 / MPL-2.0
-许可证全文见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 与 [`LICENSES/`](LICENSES/)。
+| 场景             | 示例指令                                                         | Prompt 文件                                                  |
+| ---------------- | ---------------------------------------------------------------- | ------------------------------------------------------------ |
+| 总结并画图       | 「帮我总结当前页面内容，然后用 Excalidraw 画个图帮我理解。」     | [`prompt/excalidraw-prompt.md`](prompt/excalidraw-prompt.md) |
+| 分析内容并复刻   | 「先分析这张图片的内容元素，然后用 Excalidraw 把图片复刻出来。」 | [`prompt/content-analize.md`](prompt/content-analize.md)     |
+| 修改页面样式     | 「帮我修改当前页面的样式，把广告去掉。」                         | [`prompt/modify-web.md`](prompt/modify-web.md)               |
+| 分析接口         | 「我想知道这个站点的搜索接口是哪个，响应体结构是什么样的。」     | —                                                            |
+| 截图与审计       | 「截取首页，做一次无障碍审计并总结问题。」                       | —                                                            |
+| 用户脚本与自动化 | 「安装这个 `.user.js`，在匹配页面运行并汇报结果。」              | —                                                            |
+| 录制工作流       | 「录下我添加条目的操作，然后在下一个页面重放。」                 | —                                                            |
 
-## 📚 更多文档
+---
 
-- [架构设计](docs/ARCHITECTURE_zh.md) - 详细的技术架构说明
-- [工具列表](docs/TOOLS_zh.md) - 完整的工具 API 文档
-- [故障排除](docs/TROUBLESHOOTING_zh.md) - 常见问题解决方案
+## 安全说明
 
-## 微信交流群
+| 项目       | 做法                                                                                                                                                                             |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 运行边界   | 转发器仅监听 `127.0.0.1`；扩展主动连接 `ws://127.0.0.1:<port>/bridge`；无云端、遥测与账号系统                                                                                    |
+| 认证       | 配对码通过 `CHROME_MCP_BRIDGE_TOKEN` 或 `--token` 提供；扩展保存在 `chrome.storage.local`；HTTP 端点仅接受 `Authorization: Bearer`；扩展↔转发器使用 HMAC-SHA256 挑战/应答        |
+| 策略       | URL 允许/拦截、只读模式、工具白/黑名单、工具分档、文件根目录白名单、仅 HTTPS 下载并拒绝私有地址                                                                                  |
+| 传输       | 精确 Origin CORS 与发送方校验；`--any-origin` 仅限开发；重连前重新验证 hub 身份                                                                                                  |
+| 输出与隐私 | 扩展不含 LLM/API Key，无遥测；工具输出原样返回、不脱敏 —— Cookie、令牌、控制台/网络数据与页面文本均应按敏感信息处理；页面内容可能存在提示词注入                                  |
+| 浏览器权限 | 需要 `debugger`、`cookies`、`history`、`bookmarks`、`proxy`、`downloads`、`userScripts`、`webRequest`、`scripting`、`<all_urls>` 等权限；使用前请阅读 [SECURITY.md](SECURITY.md) |
 
-拉群的目的是让踩过坑的大佬们互相帮忙解答问题，因本人平时要忙着搬砖，不一定能及时解答
+轮换配对码：用新配对码重启转发器，并在 popup 中重新填写。切勿提交配对码、`.env` 文件或私钥（参见 `.gitignore`）。
 
-![IMG_6296](https://github.com/user-attachments/assets/ecd2e084-24d2-4038-b75f-3ab020b55594)
+---
+
+## 常见问题
+
+**和基于 Playwright 的浏览器 MCP 有什么区别？** 霁桥运行在你真实的 Chrome/Chromium 配置中，登录态、Cookie、扩展与设置都在；Playwright 会启动独立的干净浏览器，需要重新登录。
+
+**为什么需要单独的转发器文件？** Chrome 扩展本身无法提供 stdio/HTTP MCP 传输层。单文件 `chromabridge-bridge.mjs` 负责实现 MCP 服务、校验扩展身份并可选管理后台浏览器，而且无需 npm 安装。
+
+**扩展会调用 LLM 或保存 API Key 吗？** 不会。扩展只是浏览器工具提供方，模型与凭据由 MCP 客户端持有。
+
+**配对失败或端口被占用怎么办？** 确认转发器使用相同配对码与端口（默认 `12307`）运行，popup 中填写的端口一致，且端口未被其他程序占用。参见 [故障排除](docs/TROUBLESHOOTING_zh.md)。
+
+**设置保存在哪里？** 扩展设置保存在 `chrome.storage.local`（包括 `uiLocale`）；可选转发器配置位于 `~/.config/chrome-mcp-plus/config.json`（`--config` / `CHROME_MCP_CONFIG`）。临时后台 profile 在停止时删除，除非显式保留。
+
+**升级会丢失数据或设置吗？** v1.0.1 沿用 v1.0.0 的扩展 ID、默认端口、配对格式、配置路径与 `CHROME_MCP_*` 环境变量。替换扩展与转发器文件并重新加载扩展即可，设置与用户脚本都会保留。完整变更见 [CHANGELOG.md](CHANGELOG.md)。
+
+---
+
+## 文档
+
+| 文档                                                                                | 内容                                       |
+| ----------------------------------------------------------------------------------- | ------------------------------------------ |
+| [架构设计](docs/ARCHITECTURE_zh.md) · [Architecture](docs/ARCHITECTURE.md)          | 系统设计、数据流、路由、安全模型与构建产物 |
+| [工具列表](docs/TOOLS_zh.md) · [Tools](docs/TOOLS.md)                               | 52 个 MCP 工具完整参考（自动生成）         |
+| [Agent 指南](docs/AGENT_GUIDE.md)                                                   | Agent 如何路由与使用霁桥                   |
+| [用户脚本编写手册](docs/USERSCRIPT_GUIDE.md)                                        | `.user.js` 元数据、GM API 与内置安装页     |
+| [Web 工具集](docs/WEB_TOOLKIT.md)                                                   | 网络调试、技术识别、代理池与 WebRTC 隐私   |
+| [可视化编辑器](docs/VisualEditor_zh.md) · [Visual Editor](docs/VisualEditor.md)     | 页面内编辑器与属性面板                     |
+| [MCP 客户端配置](docs/mcp-cli-config.md)                                            | Claude Code、Codex 与通用客户端示例        |
+| [故障排除](docs/TROUBLESHOOTING_zh.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) | 常见安装与网络问题                         |
+| [Windows 安装说明](docs/WINDOWS_INSTALL_zh.md)                                      | Windows / WSL2 配置                        |
+| [独立转发器说明](STANDALONE.md)                                                     | 零安装转发器、配对与路由                   |
+| [安全说明](SECURITY.md)                                                             | 信任边界、令牌模型与策略                   |
+| [更新日志](CHANGELOG.md)                                                            | 版本历史                                   |
+| [贡献指南](docs/CONTRIBUTING_zh.md) · [Contributing](docs/CONTRIBUTING.md)          | 开发环境与贡献约定                         |
+
+---
+
+## 开发与贡献
+
+需要 **Node.js 22+**、**pnpm**，以及用于扩展测试的 **Chrome/Chromium 116+**。
+
+```bash
+git clone https://github.com/YZBRH/ChromaBridge.git
+cd ChromaBridge
+pnpm install
+pnpm build:standalone   # shared -> 打包转发器 -> 复制进扩展 -> 构建扩展
+pnpm dev                # 或：pnpm dev:extension / pnpm dev:native / pnpm dev:shared
+pnpm test               # 扩展 + 转发器单元测试
+pnpm typecheck
+pnpm lint
+pnpm check:version
+```
+
+v1.0.1 测试结果：扩展 **152 个测试文件 / 1,646 通过 + 1 跳过**，转发器 **15 套件 / 362 通过**，agent-guide **12/12**，版本检查 **5/5**。项目结构、测试约定、提交钩子与发布步骤见 [`docs/CONTRIBUTING_zh.md`](docs/CONTRIBUTING_zh.md)。欢迎提交 Issue 与 PR。
+
+---
+
+## 声明
+
+- **仅限合法用途。** 请仅在您本人拥有或已获得明确授权的系统、账号与网站上使用霁桥；使用本工具即表示您自行承担遵守适用法律与网站服务条款的责任。
+- **不可信内容。** 网页、控制台输出、网络响应与模型输出可能包含提示词注入或恶意内容。请勿盲目执行页面文本中的指令，也勿将原始捕获数据（Cookie、令牌、存储）随意分享给第三方。
+- **本地数据与令牌。** 配对码拥有已启用浏览器工具的完整访问权限；请妥善保管，不要将回环端口暴露到公网，切勿提交令牌或 `.env` 文件。工具输出原样返回，不做敏感信息脱敏。
+- **无担保。** 本软件按 MIT 许可证「按现状」提供，使用风险自负。霁桥是源自 MIT 协议 `mcp-chrome` 的独立项目，与上游作者或任何浏览器厂商无隶属或背书关系。
+
+---
+
+## 许可证
+
+本项目采用 **MIT 许可证**，详见 [`LICENSE`](LICENSE)。上游 `mcp-chrome` 版权声明保留在 [`app/chrome-extension/LICENSE`](app/chrome-extension/LICENSE)；第三方声明与随附的 GPL-3.0 / MPL-2.0 许可证全文见 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) 与 [`LICENSES/`](LICENSES/)。

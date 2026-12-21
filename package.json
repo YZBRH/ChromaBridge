@@ -3,6 +3,15 @@
   "version": "1.0.1",
   "private": true,
   "author": "hangye",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/YZBRH/ChromaBridge.git"
+  },
+  "homepage": "https://github.com/YZBRH/ChromaBridge#readme",
+  "bugs": {
+    "url": "https://github.com/YZBRH/ChromaBridge/issues"
+  },
   "type": "module",
   "engines": {
     "node": ">=22.0.0"

@@ -28,8 +28,8 @@
 1. **Fork 并克隆仓库**
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/chromabridge.git
-cd chromabridge
+git clone https://github.com/YZBRH/ChromaBridge.git
+cd ChromaBridge
 ```
 
 2. **安装依赖**

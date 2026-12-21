@@ -28,8 +28,8 @@ We welcome contributions in many forms:
 1. **Fork and clone the repository**
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/chromabridge.git
-cd chromabridge
+git clone https://github.com/YZBRH/ChromaBridge.git
+cd ChromaBridge
 ```
 
 2. **Install dependencies**
