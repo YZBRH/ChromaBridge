@@ -35,5 +35,6 @@
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.11.0",
     "zod": "^3.24.4"
-  }
+  },
+  "description": "霁桥 ChromaBridge — shared tool schemas, profiles and types for the extension and bridge"
 }

@@ -1,7 +1,7 @@
 {
   "name": "chromabridge-bridge",
   "version": "1.0.1",
-  "description": "ChromaBridge bridge — zero-install local MCP bridge",
+  "description": "霁桥 ChromaBridge bridge — zero-install single-file local MCP bridge",
   "main": "dist/standalone/entry.js",
   "bin": {
     "chromabridge-bridge": "./dist/standalone/entry.js",

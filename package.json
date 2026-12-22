@@ -73,5 +73,5 @@
       "prettier --write"
     ]
   },
-  "description": "ChromaBridge — a standalone Chrome MCP browser-tool extension"
+  "description": "霁桥 ChromaBridge — local-first Chrome MCP server & extension: drive your real Chrome browser from AI agents (52 tools, user scripts, workflows, Web Toolkit)"
 }
