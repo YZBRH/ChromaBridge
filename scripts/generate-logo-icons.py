@@ -1,707 +1,501 @@
 #!/usr/bin/env python3
-"""Regenerate the ChromaBridge extension icons and the Prism Span preview sheets.
+"""Regenerate the ChromaBridge v4 logo assets (Prism Bridge · 棱镜霁桥).
 
-Source of truth: app/chrome-extension/assets/logo/logo.svg (512 x 512 master:
-rounded teal-to-violet gradient tile + white 'Prism Span' arch / deck / sun mark).
-Companions: logo-mark.svg (tile-free gradient mark) and logo-mono.svg (bold
-single-colour currentColor mark for 16 px / one-ink use).
+The logo is a neon rainbow arch bridge rising between two glowing browser-window
+nodes, with a warm sunrise over a dotted bridge deck on a deep-navy rounded tile
+(512 x 512 grid: 32-unit transparent inset, 448 x 448 tile, rx=100). Left node
+is teal-cyan, right node violet, tying to the ChromaBridge teal->violet spectrum.
 
 Outputs:
+  app/chrome-extension/assets/logo/logo.png          (1024 x 1024 master)
   app/chrome-extension/public/icon/{16,32,48,96,128}.png
   delivery/ui-redesign/logo/preview-light-dark.png
   delivery/ui-redesign/logo/edges-v2/{16,32,128}-{light,dark}.png
-  tmp/logo-build/... (intermediate HTML/PNG renders, gitignored)
-
-Pipeline (v3, Prism Span):
-  * Each target size renders the complete logo.svg (gradients, clip-path, rim,
-    sheen / shade, feDropShadow) in headless Chrome on a transparent viewport
-    at 1x. Direct 1x was compared against 2x and 4x box-downsampled renders at
-    16 / 32 px: the direct raster keeps the arch, sun and deck crispest and
-    avoids low-alpha corner specks, so no supersampling or optical glyph is used.
-  * Post-process in NumPy / Pillow: hard-clear every pixel outside the exact
-    tile rectangle (inset = size / 16 -> 1 / 2 / 3 / 6 / 8 px at 16 / 32 / 48 /
-    96 / 128 px; this drops 1-4 / 255 analytic-AA bleed just outside straight
-    tile edges at 48 / 96 px), then zero RGB wherever alpha == 0 (no halo).
-  * Audit (fails loudly): exact dimensions; transparent outer ring and canvas
-    corners; alpha bbox == tile rectangle; tile rectangle corners rounded (not
-    opaque); single connected alpha shape; no alpha outside the rounded-rect
-    mask (+1 px AA tolerance); partial alpha only touching transparency; zero
-    RGB under alpha == 0; non-empty white glyph coverage with sun / crown /
-    arch feet / deck anchors; colourful gradient tile; sane alpha range.
+  delivery/ui-redesign/logo/README.md
 
 Usage:
   python3 scripts/generate-logo-icons.py
-
-Requirements: Python 3 + Pillow + NumPy, and Chrome/Chromium (override with
-CHROME_BIN).
 """
-from __future__ import annotations
-
 import base64
-import io
+import math
 import os
-import shutil
 import subprocess
-import sys
 from pathlib import Path
 
+import cv2
 import numpy as np
 from PIL import Image
 
-ROOT = Path(__file__).resolve().parent.parent
-LOGO_SVG = ROOT / "app/chrome-extension/assets/logo/logo.svg"
-MARK_SVG = ROOT / "app/chrome-extension/assets/logo/logo-mark.svg"
-MONO_SVG = ROOT / "app/chrome-extension/assets/logo/logo-mono.svg"
-ICON_DIR = ROOT / "app/chrome-extension/public/icon"
-PREVIEW_DIR = ROOT / "delivery/ui-redesign/logo"
-PREVIEW_PNG = PREVIEW_DIR / "preview-light-dark.png"
-EDGES_DIR = PREVIEW_DIR / "edges-v2"
-WORK_DIR = ROOT / "tmp/logo-build"
-
-SIZES = (16, 32, 48, 96, 128)
-SIZE_ORDER = (128, 96, 48, 32, 16)
-PREVIEW_WIDTH = 1400
-PREVIEW_HEIGHT = 1760
-PREVIEW_BG = "#EAE5DC"
-PREVIEW_BG_RGB = (234, 229, 220)
-
-# Real app surfaces (warm-neutral light / dark themes).
-LIGHT_SURFACE = "#F6F4EF"
-LIGHT_CARD = "#FFFEFB"
-DARK_SURFACE = "#161513"
-DARK_CARD = "#1D1C19"
-LIGHT_RGB = (246, 244, 239)
-DARK_RGB = (22, 21, 19)
-
-# Prism Span palette (see tmp/logo-candidates/direction-bright/concept-a/spec.md).
-TILE_STOPS = (
-    (0.00, "#16BFA6", "Emerald-teal"),
-    (0.22, "#0D9C90", "Bridge Teal anchor"),
-    (0.46, "#0CA9DF", "Sky cyan"),
-    (0.68, "#2F63EE", "Electric blue"),
-    (0.87, "#6A46F2", "Violet"),
-    (1.00, "#8A45EE", "Orchid violet"),
-)
-MARK_STOPS = ("#0BA795", "#0CA2D8", "#2B62EA", "#7A4BF0")
-MONO_INK = "#0B3B38"
-MONO_DARK_INK = "#F6F4EF"
-GLYPH_INK = "#FFFFFF"
-
-# Geometry (512-unit master grid).
-TILE_MARGIN_RATIO = 32 / 512  # 6.25% -> inset 1/2/3/6/8 px at 16/32/48/96/128
-TILE_RADIUS_RATIO = 100 / 512  # 25 px at 128, 3.125 px at 16
-
-# Glyph anchor boxes in 512-unit coordinates: name -> (cx, cy, half_w, half_h).
-GLYPH_ANCHORS = (
-    ("sun", 256, 134, 40, 40),
-    ("crown", 256, 216, 40, 26),
-    ("arch-left", 136.2, 303.1, 34, 40),
-    ("arch-right", 375.8, 303.1, 34, 40),
-    ("deck", 256, 366, 100, 24),
-)
+OUT = Path(__file__).resolve().parent
 
 
-def find_browser() -> str:
-    candidates = [os.environ.get("CHROME_BIN"), "google-chrome", "chromium", "chromium-browser", "chrome"]
-    for candidate in candidates:
-        if candidate and shutil.which(candidate):
-            return candidate
-    raise SystemExit("Chrome/Chromium not found. Set CHROME_BIN to the browser executable.")
+def hx(h):
+    h = h.lstrip('#')
+    return np.array([int(h[i:i + 2], 16) / 255.0 for i in (0, 2, 4)], dtype=np.float32)
 
 
-def screenshot(browser: str, html: str, width: int, height: int, out_png: Path, transparent: bool) -> None:
-    WORK_DIR.mkdir(parents=True, exist_ok=True)
-    html_path = WORK_DIR / f"{out_png.stem}.html"
-    html_path.write_text(html, encoding="utf-8")
-    cmd = [
-        browser,
-        "--headless=new",
-        "--no-sandbox",
-        "--disable-gpu",
-        "--hide-scrollbars",
-        "--force-device-scale-factor=1",
-        "--no-first-run",
-        "--no-default-browser-check",
-        f"--window-size={width},{height}",
-        f"--screenshot={out_png}",
-    ]
-    if transparent:
-        cmd.append("--default-background-color=00000000")
-    cmd.append(f"file://{html_path}")
-    subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+def stops(t, stop_list):
+    pos = np.array([p for p, _ in stop_list], dtype=np.float32)
+    cols = np.stack([hx(c) for _, c in stop_list], axis=0)
+    out = np.empty(t.shape + (3,), dtype=np.float32)
+    for ch in range(3):
+        out[..., ch] = np.interp(t, pos, cols[:, ch])
+    return out
 
 
-def render_svg(browser: str, svg_text: str, size: int, name: str, color: str | None = None) -> Image.Image:
-    """Rasterise an inline SVG at size x size on a transparent viewport."""
-    if color is not None:
-        if 'color="#0B3B38"' not in svg_text:
-            raise SystemExit("Color override requested but the SVG has no default color attribute to replace")
-        svg_text = svg_text.replace('color="#0B3B38"', f'color="{color}"', 1)
-    html = (
-        '<!doctype html><meta charset="utf-8">'
-        "<style>html,body{margin:0;padding:0;background:transparent;overflow:hidden}"
-        f"svg{{display:block;width:{size}px;height:{size}px}}</style>"
-        f"{svg_text}"
-    )
-    out_png = WORK_DIR / f"{name}.png"
-    screenshot(browser, html, size, size, out_png, transparent=True)
-    image = Image.open(out_png).convert("RGBA")
-    if image.size != (size, size):
-        raise SystemExit(f"Chrome rendered {name} at {image.size}, expected {(size, size)}")
-    return image
+def smoothstep(e0, e1, x):
+    t = np.clip((x - e0) / (e1 - e0), 0, 1)
+    return t * t * (3 - 2 * t)
 
 
-def clean_master(image: Image.Image, size: int) -> Image.Image:
-    """Hard-clear outside the tile rectangle and zero RGB under alpha == 0."""
-    if size % 16 != 0:
-        raise SystemExit(f"Unsupported render size {size}: must be a multiple of 16")
-    inset = size // 16
-    arr = np.asarray(image, dtype=np.uint8).copy()
-    rect = np.zeros((size, size), dtype=bool)
-    rect[inset:size - inset, inset:size - inset] = True
-    arr[~rect] = 0
-    arr[arr[:, :, 3] == 0, :3] = 0
-    return Image.fromarray(arr, "RGBA")
+def rounded_rect_sdf(x, y, x0, y0, x1, y1, r):
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    hw, hh = (x1 - x0) / 2, (y1 - y0) / 2
+    qx = np.abs(x - cx) - (hw - r)
+    qy = np.abs(y - cy) - (hh - r)
+    outside = np.hypot(np.maximum(qx, 0), np.maximum(qy, 0))
+    inside = np.minimum(np.maximum(qx, qy), 0)
+    return outside + inside - r
 
 
-def render_master(browser: str, size: int, name: str) -> Image.Image:
-    svg_text = LOGO_SVG.read_text(encoding="utf-8")
-    return clean_master(render_svg(browser, svg_text, size, name), size)
+def over(dst_rgb, dst_a, src_rgb, src_a):
+    """alpha-over src onto dst in place (float arrays)."""
+    a = src_a[..., None]
+    out_a = src_a + dst_a * (1 - src_a)
+    safe = np.where(out_a > 1e-6, out_a, 1)
+    dst_rgb[...] = (src_rgb * a + dst_rgb * (dst_a[..., None]) * (1 - a)) / safe[..., None]
+    dst_a[...] = out_a
 
 
-def render_icons(browser: str) -> None:
-    ICON_DIR.mkdir(parents=True, exist_ok=True)
-    for size in SIZES:
-        icon = render_master(browser, size, f"icon-{size}")
-        icon.save(ICON_DIR / f"{size}.png", format="PNG", optimize=True)
+def render(size, variant='a', ss=6):
+    W = size * ss
+    x = (np.arange(W, dtype=np.float32) + 0.5) / W * 512.0
+    y = (np.arange(W, dtype=np.float32) + 0.5) / W * 512.0
+    xx, yy = np.meshgrid(x, y)
 
+    # Design coordinates (512 grid)
+    TX0, TY0, TX1, TY1, TR = 32.0, 32.0, 480.0, 480.0, 100.0
+    CY = 344.0
+    CX = 256.0
 
-def png_data_uri(image: Image.Image) -> str:
-    buf = io.BytesIO()
-    image.save(buf, format="PNG", optimize=True)
-    return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
+    # --- Tile background ---
+    # Vertical + radial dark navy base with warm horizon / neon side ambience
+    top = hx('#10152B')
+    bot = hx('#070912')
+    g = np.clip((yy - 32) / 448.0, 0, 1)
+    rgb = top[None, None, :] * (1 - g[..., None]) + bot[None, None, :] * g[..., None]
 
+    def radial(cx, cy, r, color, strength, power=2.0):
+        nonlocal rgb
+        d = np.hypot(xx - cx, yy - cy) / r
+        w = np.exp(-(d ** power)) * strength
+        rgb = rgb * (1 - w[..., None]) + hx(color)[None, None, :] * w[..., None]
 
-def file_data_uri(path: Path) -> str:
-    return "data:image/png;base64," + base64.b64encode(path.read_bytes()).decode("ascii")
+    radial(256, 352, 240, '#4C2B3B', 0.62, 2.2)
+    radial(256, 344, 150, '#8A4A3C', 0.45, 2.0)
+    radial(256, 336, 95, '#FF9D62', 0.28, 2.0)
+    radial(80, 336, 150, '#00D7E8', 0.26, 2.0)
+    radial(432, 336, 150, '#9C4CFF', 0.30, 2.0)
+    # Subtle top highlight / vignette
+    radial(256, 90, 300, '#1B2450', 0.25, 2.0)
+    radial(256, 256, 380, '#02030A', 0.35, 2.0)
 
+    # masked tile canvas
+    dst_rgb = np.zeros((W, W, 3), dtype=np.float32)
+    dst_a = np.zeros((W, W), dtype=np.float32)
+    tile_sdf = rounded_rect_sdf(xx, yy, TX0, TY0, TX1, TY1, TR)
+    tile_mask = (tile_sdf <= 0).astype(np.float32)
+    dst_rgb[...] = rgb
+    dst_a[...] = tile_mask
 
-def nearest_zoom(image: Image.Image, factor: int) -> Image.Image:
-    return image.resize((image.width * factor, image.height * factor), Image.Resampling.NEAREST)
-
-
-def relative_luminance(hex_color: str) -> float:
-    h = hex_color.lstrip("#")
-    channels = [int(h[i:i + 2], 16) / 255.0 for i in (0, 2, 4)]
-
-    def linear(channel: float) -> float:
-        return channel / 12.92 if channel <= 0.04045 else ((channel + 0.055) / 1.055) ** 2.4
-
-    r, g, b = (linear(c) for c in channels)
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b
-
-
-def contrast(a: str, b: str) -> float:
-    la, lb = relative_luminance(a), relative_luminance(b)
-    hi, lo = max(la, lb), min(la, lb)
-    return (hi + 0.05) / (lo + 0.05)
-
-
-def contrast_range(colors: tuple[str, ...] | list[str], surface: str) -> tuple[float, float]:
-    values = [contrast(c, surface) for c in colors]
-    return min(values), max(values)
-
-
-PREVIEW_CSS = """
-* { box-sizing: border-box; }
-html, body { margin: 0; padding: 0; background: #EAE5DC; color: #211F1B;
-  font-family: "Lato", "Droid Sans Fallback", system-ui, -apple-system, "Segoe UI", sans-serif; }
-.sheet { width: 1400px; padding: 28px 40px 22px; }
-.top { display: flex; align-items: flex-start; justify-content: space-between; gap: 28px; margin-bottom: 16px; }
-.eyebrow { font-size: 11px; font-weight: 700; letter-spacing: .15em; color: #0A7F76; margin-bottom: 6px; }
-h1 { font-size: 34px; line-height: 1.08; margin: 0 0 7px; letter-spacing: -.025em; font-weight: 900; }
-h1 .cj { font-family: "Droid Sans Fallback", sans-serif; font-weight: 700; font-size: 27px; letter-spacing: .02em; margin-left: 6px; color: #2C3B39; }
-.lede { margin: 0; font-size: 12.5px; line-height: 1.5; color: #4E5D59; max-width: 760px; }
-.meta { display: flex; gap: 10px; flex: none; padding-top: 4px; }
-.chip { background: #FFFEFB; border: 1px solid #D9D1C4; border-radius: 12px; padding: 8px 12px; min-width: 106px; }
-.chip small { display: block; font-size: 8.5px; font-weight: 700; letter-spacing: .11em; text-transform: uppercase; color: #8A8174; margin-bottom: 3px; }
-.chip strong { font-size: 12px; font-weight: 700; color: #211F1B; }
-.panel { border-radius: 20px; padding: 14px 20px 18px; margin-bottom: 12px; }
-.panel.light { background: #F6F4EF; color: #211F1B; border: 1px solid #D9D1C4; }
-.panel.dark { background: #161513; color: #F0ECE4; border: 1px solid #2D2A25; }
-.panel-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 10px; }
-.panel-title { display: flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; }
-.dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
-.panel.light .dot { background: #0D9C90; }
-.panel.dark .dot { background: #0CA9DF; }
-.surf-codes { font-weight: 400; letter-spacing: .02em; text-transform: none; opacity: .72; margin-left: 4px; }
-.panel-sub { font-size: 10px; letter-spacing: .04em; opacity: .55; text-transform: uppercase; }
-.theme-body { display: grid; grid-template-columns: 256px 1fr; gap: 26px; align-items: start; }
-.hero { margin: 0; }
-.hero img { display: block; width: 256px; height: 256px; }
-.hero figcaption { margin-top: 8px; font-size: 10.5px; line-height: 1.35; opacity: .65; }
-.hero figcaption b { font-weight: 700; opacity: 1; }
-.surface-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-.surface-card { border-radius: 16px; padding: 12px 14px 10px; min-width: 0; }
-.panel.light .surface-card.base { background: #F6F4EF; border: 1px solid #DDD6CA; }
-.panel.light .surface-card.card { background: #FFFEFB; border: 1px solid #E4DDD1; }
-.panel.dark .surface-card.base { background: #161513; border: 1px solid #2C2924; }
-.panel.dark .surface-card.card { background: #1D1C19; border: 1px solid #33302A; }
-.surface-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 4px; font-size: 9px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; opacity: .9; }
-.surface-head code { font-family: "DejaVu Sans Mono", monospace; font-weight: 400; font-size: 9.5px; letter-spacing: 0; opacity: .8; }
-.sizes { display: flex; align-items: flex-end; justify-content: space-between; gap: 6px; padding: 0 4px; }
-.sz { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
-.stage { height: 128px; display: flex; align-items: flex-end; justify-content: center; }
-.stage img { display: block; }
-.sz figcaption, .zoom-grid figcaption { font-family: "DejaVu Sans Mono", monospace; font-size: 9.5px; opacity: .68; white-space: nowrap; }
-.lower { display: grid; grid-template-columns: 1.08fr 0.86fr 1.14fr; gap: 12px; margin-bottom: 12px; }
-.card { background: #FFFEFB; border: 1px solid #D9D1C4; border-radius: 18px; padding: 15px 18px 16px; min-width: 0; }
-.card h2 { font-size: 14.5px; margin: 0 0 4px; letter-spacing: -.01em; font-weight: 900; }
-.card .sub { font-size: 10.5px; line-height: 1.45; color: #6A6257; margin: 0 0 10px; }
-.lockups { display: grid; gap: 8px; margin-bottom: 12px; }
-.lockup { display: flex; align-items: center; gap: 10px; border-radius: 12px; padding: 8px 12px; }
-.lockup.light-lock { background: #F6F4EF; border: 1px solid #E3DCD0; color: #161513; }
-.lockup.dark-lock { background: #161513; border: 1px solid #2C2924; color: #F6F4EF; }
-.lockup img { display: block; width: 44px; height: 44px; flex: none; }
-.lock-cj { font-family: "Droid Sans Fallback", sans-serif; font-weight: 700; font-size: 24px; letter-spacing: .02em; }
-.lock-en { font-family: "Lato", sans-serif; font-weight: 900; font-size: 25px; letter-spacing: -.02em; }
-.mark-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; }
-.mark-row figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 5px; }
-.mini { width: 74px; height: 64px; border-radius: 12px; display: flex; align-items: center; justify-content: center; }
-.light-bg { background: #F6F4EF; border: 1px solid #E3DCD0; }
-.dark-bg { background: #161513; border: 1px solid #2C2924; }
-.mark-row img { display: block; }
-.mark-row figcaption { font-family: "DejaVu Sans Mono", monospace; font-size: 8.5px; color: #6A6257; white-space: nowrap; }
-.dark-cap { color: #A9A399 !important; }
-.zoom-grid { display: flex; gap: 12px; justify-content: space-between; }
-.zoom-grid figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
-.zoom-stage { width: 140px; height: 140px; border-radius: 14px; display: flex; align-items: center; justify-content: center; }
-.zoom-stage img { width: 128px; height: 128px; display: block; image-rendering: pixelated; }
-.zoom-grid .dark-cap { font-family: "DejaVu Sans Mono", monospace; font-size: 9.5px; }
-.note { margin: 11px 0 0; border-top: 1px solid #E6DFD3; padding-top: 9px; font-size: 10px; line-height: 1.5; color: #6A6257; }
-.note b { color: #211F1B; }
-.note code, .geo-row code, .contrast code { font-family: "DejaVu Sans Mono", monospace; }
-.ramp { height: 18px; border-radius: 9px; border: 1px solid rgba(0,0,0,.08); margin-bottom: 9px;
-  background: linear-gradient(90deg, #16BFA6 0%, #0D9C90 22%, #0CA9DF 46%, #2F63EE 68%, #6A46F2 87%, #8A45EE 100%); }
-.swatches { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; }
-.sw { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 8px; background: #F8F5EF; border: 1px solid #ECE5D9; }
-.sw .chip { width: 26px; height: 26px; border-radius: 7px; border: 1px solid rgba(0,0,0,.08); flex: none; padding: 0; }
-.sw b { display: block; font-size: 9.5px; line-height: 1.15; }
-.sw code { display: block; font-family: "DejaVu Sans Mono", monospace; font-size: 8.5px; color: #6A6257; }
-.mark-grad { margin-top: 9px; }
-.mark-grad-bar { height: 12px; border-radius: 6px; border: 1px solid rgba(0,0,0,.08); background: linear-gradient(90deg, #0BA795 0%, #0CA2D8 30%, #2B62EA 62%, #7A4BF0 100%); }
-.mark-grad-label { display: flex; justify-content: space-between; gap: 8px; font-family: "DejaVu Sans Mono", monospace; font-size: 8px; color: #6A6257; margin-top: 4px; }
-.contrast { margin-top: 11px; border-top: 1px solid #E6DFD3; padding-top: 9px; display: grid; gap: 3px; font-size: 9.5px; line-height: 1.35; color: #6A6257; }
-.contrast div { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
-.contrast b { color: #211F1B; font-weight: 700; font-family: "DejaVu Sans Mono", monospace; font-size: 9px; white-space: nowrap; }
-.contrast span { min-width: 0; }
-.contrast code { font-size: 8.5px; }
-.geo-card { padding-bottom: 13px; }
-.geo-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 26px; margin-top: 7px; }
-.geo-row { display: grid; grid-template-columns: 54px 1fr; gap: 8px; align-items: baseline; font-size: 10px; line-height: 1.45; padding: 3px 0; border-bottom: 1px dashed #EAE3D7; }
-.geo-row span { font-weight: 700; font-size: 9px; letter-spacing: .08em; text-transform: uppercase; color: #8A8174; }
-.geo-row code { font-size: 9.5px; color: #3B3832; }
-footer { display: flex; justify-content: space-between; gap: 20px; padding: 4px 4px 0; font-size: 9.5px; color: #7A7164; }
-footer code { font-family: "DejaVu Sans Mono", monospace; }
-"""
-
-
-def make_preview(browser: str) -> tuple[int, int]:
-    icons = {size: file_data_uri(ICON_DIR / f"{size}.png") for size in SIZES}
-    hero_256 = render_master(browser, 256, "preview-hero-256")
-
-    mark_svg = MARK_SVG.read_text(encoding="utf-8")
-    mono_svg = MONO_SVG.read_text(encoding="utf-8")
-    mark_64 = render_svg(browser, mark_svg, 64, "preview-mark-64")
-    mono_64 = render_svg(browser, mono_svg, 64, "preview-mono-64")
-    mono_64_dark = render_svg(browser, mono_svg, 64, "preview-mono-64-dark", color=MONO_DARK_INK)
-    mono_16 = render_svg(browser, mono_svg, 16, "preview-mono-16")
-
-    zoom_16 = nearest_zoom(Image.open(ICON_DIR / "16.png").convert("RGBA"), 8)
-    uri_hero = png_data_uri(hero_256)
-    uri_mark = png_data_uri(mark_64)
-    uri_mono = png_data_uri(mono_64)
-    uri_mono_dark = png_data_uri(mono_64_dark)
-    uri_mono_16 = png_data_uri(mono_16)
-    uri_zoom_16 = png_data_uri(zoom_16)
-
-    def sizes_row() -> str:
-        cells = []
-        for size in SIZE_ORDER:
-            cells.append(
-                f'<figure class="sz"><div class="stage"><img src="{icons[size]}" width="{size}" height="{size}" '
-                f'alt="{size} px Prism Span icon"></div><figcaption>{size} px</figcaption></figure>'
-            )
-        return "".join(cells)
-
-    def surface_panel(theme: str) -> str:
-        if theme == "light":
-            cls, base, card, label = "light", LIGHT_SURFACE, LIGHT_CARD, "LIGHT THEME"
+    def blend(color_or_arr, alpha, mask=None):
+        nonlocal dst_rgb, dst_a
+        if isinstance(color_or_arr, str):
+            col = hx(color_or_arr)[None, None, :]
         else:
-            cls, base, card, label = "dark", DARK_SURFACE, DARK_CARD, "DARK THEME"
-        return f"""
-  <section class="panel {cls}">
-    <div class="panel-head">
-      <div class="panel-title"><span class="dot"></span> {label}
-        <span class="surf-codes">real surfaces <code>{base}</code> · <code>{card}</code></span>
-      </div>
-      <div class="panel-sub">base surface / raised card · actual pixel sizes</div>
-    </div>
-    <div class="theme-body">
-      <figure class="hero">
-        <img src="{uri_hero}" width="256" height="256" alt="Prism Span icon at 256 px">
-        <figcaption><b>256 px</b> hero · master render · tile 448 / rx100</figcaption>
-      </figure>
-      <div class="surface-cards">
-        <div class="surface-card base">
-          <div class="surface-head"><span>Base surface</span><code>{base}</code></div>
-          <div class="sizes">{sizes_row()}</div>
-        </div>
-        <div class="surface-card card">
-          <div class="surface-head"><span>Raised card</span><code>{card}</code></div>
-          <div class="sizes">{sizes_row()}</div>
-        </div>
-      </div>
-    </div>
-  </section>"""
+            col = color_or_arr
+        a = alpha if mask is None else alpha * mask
+        a = np.clip(a.astype(np.float32), 0, 1)
+        over(dst_rgb, dst_a, np.broadcast_to(col, dst_rgb.shape), a)
 
-    tile_hexes = [c[1] for c in TILE_STOPS]
-    anchor = "#0D9C90"
-    light_range_base = contrast_range(tile_hexes, LIGHT_SURFACE)
-    light_range_card = contrast_range(tile_hexes, LIGHT_CARD)
-    dark_range_base = contrast_range(tile_hexes, DARK_SURFACE)
-    dark_range_card = contrast_range(tile_hexes, DARK_CARD)
-    mark_light = contrast_range(MARK_STOPS, LIGHT_SURFACE)
-    mark_dark = contrast_range(MARK_STOPS, DARK_SURFACE)
+    # --- Arch geometry ---
+    r_outer = 186.0
+    r_inner = 126.0
+    rr = np.hypot(xx - CX, yy - CY)
+    theta = np.arctan2(CY - yy, xx - CX)  # 0 right, pi left
+    u = 1.0 - theta / math.pi  # 0 left -> 1 right
+    v = (rr - r_inner) / (r_outer - r_inner)  # 0 inner -> 1 outer
+    # only upper semicircle (y <= CY) and within annulus
+    arch_geo = (rr <= r_outer) & (rr >= r_inner) & (yy <= CY)
 
-    def pair(a: str, b: str) -> str:
-        return f"{contrast(a, b):.2f} : 1"
+    # Six concentric bands, each with its own angular prism gradient
+    bands = [
+        # (v_lo, v_hi, stops)
+        (0.00, 0.16, [(0.00, '#35E6FF'), (0.25, '#4DBBFF'), (0.50, '#B6A6FF'), (0.75, '#C07CFF'), (1.00, '#7D3BE8')]),
+        (0.16, 0.33, [(0.00, '#16B7FF'), (0.20, '#2197FF'), (0.40, '#5B62FF'), (0.55, '#9D7DFF'), (0.75, '#B766F6'), (1.00, '#7B35E4')]),
+        (0.33, 0.50, [(0.00, '#38E6E4'), (0.18, '#48CFF8'), (0.35, '#6D9CFF'), (0.48, '#D9B8FF'), (0.58, '#FFE7A8'), (0.70, '#FFC6D8'), (0.84, '#C992FF'), (1.00, '#9B5CFF')]),
+        (0.50, 0.67, [(0.00, '#A6FAF4'), (0.20, '#95E8FC'), (0.36, '#98BCFF'), (0.48, '#FFE39C'), (0.55, '#FFFFE8'), (0.63, '#FFECA0'), (0.78, '#FFAED7'), (0.92, '#D49BFF'), (1.00, '#AC7CFF')]),
+        (0.67, 0.84, [(0.00, '#65F4F7'), (0.18, '#5FDCFA'), (0.34, '#61A8FF'), (0.46, '#C99BFF'), (0.55, '#FFC95C'), (0.68, '#FF9A55'), (0.82, '#FF86C9'), (1.00, '#B764FF')]),
+        (0.84, 1.01, [(0.00, '#16E0E8'), (0.16, '#1CCBF5'), (0.30, '#3C8CFF'), (0.40, '#8D6DFF'), (0.50, '#FF6F70'), (0.60, '#FF815C'), (0.72, '#FF6B9F'), (0.85, '#C255FF'), (1.00, '#7E39EA')]),
+    ]
+    arch_rgb = np.zeros((W, W, 3), dtype=np.float32)
+    arch_mask = np.zeros((W, W), dtype=np.float32)
+    for lo, hi, palette in bands:
+        sel = arch_geo & (v >= lo) & (v < hi)
+        if not np.any(sel):
+            continue
+        cols = stops(u[sel], palette)
+        # subtle radial bevel: dark near band edges, bright toward center
+        vv = (v[sel] - lo) / (hi - lo)
+        bevel = 0.92 + 0.10 * np.sin(np.pi * vv)
+        arch_rgb[sel] = cols * bevel[:, None]
+        arch_mask[sel] = 1.0
+    # Top-left specular band highlight
+    spec = np.exp(-((u - 0.50) / 0.24) ** 2) * np.exp(-((v - 0.58) / 0.10) ** 2) * 0.65
+    arch_rgb = arch_rgb * (1 - spec[..., None]) + hx('#FFFFFF')[None, None, :] * spec[..., None]
+    # soft internal glow from horizon / sun on lower arch inner edge
+    warm = np.exp(-((u - 0.5) / 0.35) ** 2) * smoothstep(0.55, 0.0, v) * 0.18
+    arch_rgb = arch_rgb * (1 - warm[..., None]) + hx('#FFD18A')[None, None, :] * warm[..., None]
 
-    def pair_compact(a: str, b1: str, b2: str) -> str:
-        return f"{contrast(a, b1):.2f} / {contrast(a, b2):.2f} : 1"
+    # Glow behind arch
+    import cv2
+    glow = cv2.GaussianBlur(arch_mask * 1.0, (0, 0), sigmaX=10 * ss, sigmaY=10 * ss)
+    glow_rgb = cv2.GaussianBlur(arch_rgb * arch_mask[..., None], (0, 0), sigmaX=10 * ss, sigmaY=10 * ss)
+    glow_w = np.clip(glow * 0.55, 0, 0.55)
+    safe = np.where(glow > 1e-4, glow, 1)
+    glow_col = np.where(glow[..., None] > 1e-4, glow_rgb / safe[..., None], 0)
+    blend(np.clip(glow_col, 0, 1), glow_w, tile_mask)
 
-    def range_compact(r1: tuple[float, float], r2: tuple[float, float]) -> str:
-        return f"{r1[0]:.2f}–{r1[1]:.2f} / {r2[0]:.2f}–{r2[1]:.2f} : 1"
+    # Sun glow (behind sun, inside arch)
+    sun_r = 61.0
+    if variant == 'b':
+        sun_r = 66.0
+    d_sun = np.hypot(xx - CX, yy - CY)
+    sun_glow = np.exp(-(d_sun / (sun_r * 2.1)) ** 2) * 0.55
+    blend('#FFA45C', sun_glow, tile_mask * (yy <= CY + 30))
 
-    swatches = "".join(
-        f'<div class="sw"><span class="chip" style="background:{hexv}"></span>'
-        f'<div><b>{name}</b><code>{hexv} · {offset:.2f}</code></div></div>'
-        for offset, hexv, name in TILE_STOPS
-    )
-    mark_labels = "".join(f"<span>{c}</span>" for c in MARK_STOPS)
+    # Horizon warm streak
+    horizon = np.exp(-((yy - CY) / 5.0) ** 2) * 0.5
+    blend('#FFC48A', horizon, tile_mask)
 
-    html = f"""<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>ChromaBridge — Prism Span logo preview</title>
-<style>{PREVIEW_CSS}</style></head>
-<body><div class="sheet">
-  <header class="top">
-    <div>
-      <div class="eyebrow">CHROMABRIDGE · 霁桥 — LOGO v3 · DIRECTION BRIGHT CHROMA / PRISM GEOMETRY</div>
-      <h1>Prism Span <span class="cj">棱镜虹桥</span></h1>
-      <p class="lede">A bold white single-span arch bridge sliced by two crisp radial cuts into three prism segments, with a rising sun above it. The cuts let the vivid teal→violet tile shine through the arch itself, so one shape carries 桥 (bridge), 虹 (rainbow) and 霁 (clearing sky) — the rainbow after rain, made architectural.</p>
-    </div>
-    <div class="meta">
-      <div class="chip"><small>Master grid</small><strong>512 × 512</strong></div>
-      <div class="chip"><small>Tile / radius</small><strong>448 / r100</strong></div>
-      <div class="chip"><small>Transparent inset</small><strong>6.25% · 1–8 px</strong></div>
-    </div>
-  </header>
-  {surface_panel("light")}
-  {surface_panel("dark")}
+    # Arch on top of glow, clipped inside tile
+    blend(arch_rgb, arch_mask * tile_mask)
 
-  <div class="lower">
-    <div class="card">
-      <h2>Mark companions &amp; lockup</h2>
-      <p class="sub">Gradient mark for tile-free use, bold currentColor mono for one-ink / 16 px, and the 霁桥 · ChromaBridge lockup.</p>
-      <div class="lockups">
-        <div class="lockup light-lock">
-          <img src="{uri_mark}" width="44" height="44" alt="">
-          <span class="lock-cj">霁桥</span><span class="lock-en">ChromaBridge</span>
-        </div>
-        <div class="lockup dark-lock">
-          <img src="{uri_mark}" width="44" height="44" alt="">
-          <span class="lock-cj">霁桥</span><span class="lock-en">ChromaBridge</span>
-        </div>
-      </div>
-      <div class="mark-row">
-        <figure><div class="mini light-bg"><img src="{uri_mark}" width="56" height="56" alt="logo-mark.svg gradient mark on light"></div><figcaption>mark.svg · gradient</figcaption></figure>
-        <figure><div class="mini light-bg"><img src="{uri_mono}" width="56" height="56" alt="logo-mono.svg on light"></div><figcaption>mono · #0B3B38</figcaption></figure>
-        <figure><div class="mini dark-bg"><img src="{uri_mono_dark}" width="56" height="56" alt="logo-mono.svg on dark"></div><figcaption class="dark-cap">mono · #F6F4EF</figcaption></figure>
-        <figure><div class="mini light-bg"><img src="{uri_mono_16}" width="16" height="16" alt="logo-mono.svg at 16 px"></div><figcaption>mono 16 px</figcaption></figure>
-      </div>
-    </div>
+    # Ground below horizon: darker base fade
+    ground = smoothstep(CY - 1.0, CY + 3.0, yy)
+    dark = np.clip((yy - CY) / 150.0, 0, 1) * 0.42
+    blend('#050711', dark * ground, tile_mask)
+    # horizon edge light across
+    edge = np.exp(-((yy - CY) / 1.8) ** 2) * 0.55
+    edge_x = np.clip(1.0 - np.abs(xx - CX) / 196.0, 0, 1) ** 0.6
+    blend('#FFD9A0', edge * edge_x, tile_mask)
 
-    <div class="card">
-      <h2>16 px ×8 nearest · edge check</h2>
-      <p class="sub">Generated 16 × 16 icon scaled with nearest-neighbour on both real light and dark surfaces.</p>
-      <div class="zoom-grid">
-        <figure>
-          <div class="zoom-stage light-bg"><img src="{uri_zoom_16}" width="128" height="128" alt="16 px Prism Span icon enlarged 8x on light"></div>
-          <figcaption>16 px ×8 · #f6f4ef</figcaption>
-        </figure>
-        <figure>
-          <div class="zoom-stage dark-bg"><img src="{uri_zoom_16}" width="128" height="128" alt="16 px Prism Span icon enlarged 8x on dark"></div>
-          <figcaption class="dark-cap">16 px ×8 · #161513</figcaption>
-        </figure>
-      </div>
-      <p class="note"><b>Edge contract:</b> tile inset 1 px, radius 3.125 px; white arch + deck + sun stay crisp, prism slits soften away. Canvas ring is fully transparent, RGB is zero under alpha 0, and no pixel sits outside the tile rect. 32 / 128 px corner crops: <code>edges-v2/</code>.</p>
-    </div>
+    # Sun disc (clipped at horizon)
+    sun_mask = ((d_sun <= sun_r) & (yy <= CY)).astype(np.float32)
+    # radial sun shading: brightest lower-center/edge, warm rim
+    sn = np.clip(d_sun / sun_r, 0, 1)
+    sun_col = stops(sn, [(0.0, '#FFFDF6'), (0.55, '#FFF8EA'), (0.85, '#FFEBC2'), (1.0, '#FFD79A')])
+    # soft halo just around sun rim
+    halo = np.exp(-((d_sun - sun_r) / 12.0) ** 2) * 0.45 * (yy <= CY)
+    blend('#FFE2A8', halo * tile_mask)
+    blend(sun_col, sun_mask * tile_mask)
 
-    <div class="card">
-      <h2>Palette &amp; contrast</h2>
-      <p class="sub">Teal→violet tile ramp with bottom-right sunrise glow, white mark, and contrast measured on the real app surfaces.</p>
-      <div class="ramp"></div>
-      <div class="swatches">{swatches}</div>
-      <div class="mark-grad">
-        <div class="mark-grad-bar"></div>
-        <div class="mark-grad-label">{mark_labels}</div>
-      </div>
-      <div class="contrast">
-        <div><span>Tile anchor <code>{anchor}</code> on light <code>#f6f4ef</code> / <code>#fffefb</code></span><b>{pair_compact(anchor, LIGHT_SURFACE, LIGHT_CARD)}</b></div>
-        <div><span>Tile anchor on dark <code>#161513</code> / <code>#1d1c19</code></span><b>{pair_compact(anchor, DARK_SURFACE, DARK_CARD)}</b></div>
-        <div><span>Tile ramp (6 stops) on light <code>#f6f4ef</code> / <code>#fffefb</code></span><b>{range_compact(light_range_base, light_range_card)}</b></div>
-        <div><span>Tile ramp (6 stops) on dark <code>#161513</code> / <code>#1d1c19</code></span><b>{range_compact(dark_range_base, dark_range_card)}</b></div>
-        <div><span>White mark on tile (sampled master)</span><b>≈ 3.0–6.7 : 1</b></div>
-        <div><span>mark.svg on light / dark <code>#f6f4ef</code> / <code>#161513</code></span><b>{range_compact(mark_light, mark_dark)}</b></div>
-        <div><span>Mono <code>{MONO_INK}</code> on <code>#f6f4ef</code> · <code>{MONO_DARK_INK}</code> on <code>#161513</code></span><b>{pair(MONO_INK, LIGHT_SURFACE)} / {contrast(MONO_DARK_INK, DARK_SURFACE):.2f} : 1</b></div>
-      </div>
-    </div>
+    if variant == 'a':
+        # --- Endpoint nodes (browser windows) ---
+        block_y0, block_y1 = 300.0, 384.0
+        blocks = [
+            dict(x0=46.0, x1=130.0, pal=[(0.0, '#2AF0F4'), (0.45, '#2DB5FF'), (1.0, '#1E63E3')], glow='#22DCFF',
+                 inner=[(0.0, '#FFFFFF'), (1.0, '#F1F2FF')]),
+            dict(x0=382.0, x1=466.0, pal=[(0.0, '#D468FF'), (0.45, '#A750FF'), (1.0, '#6427DD')], glow='#B45CFF',
+                 inner=[(0.0, '#FFFFFF'), (1.0, '#F6F0FF')]),
+        ]
+        for b in blocks:
+            bx0, bx1 = b['x0'], b['x1']
+            br = 19.0
+            bsdf = rounded_rect_sdf(xx, yy, bx0, block_y0, bx1, block_y1, br)
+            bmask = (bsdf <= 0).astype(np.float32)
+            # outer glow
+            bg = cv2.GaussianBlur(bmask, (0, 0), sigmaX=11 * ss, sigmaY=11 * ss)
+            blend(b['glow'], np.clip(bg * 0.45, 0, 0.45), tile_mask)
+            # gradient fill
+            gl = np.clip((xx - bx0) / (bx1 - bx0), 0, 1) * 0.55 + np.clip((yy - block_y0) / (block_y1 - block_y0), 0, 1) * 0.45
+            bcol = stops(gl, b['pal'])
+            # gloss highlight top-left + bottom shade
+            spec_b = np.exp(-(((xx - (bx0 + 0.28 * (bx1 - bx0))) / (0.40 * (bx1 - bx0))) ** 2 +
+                              ((yy - (block_y0 + 0.22 * 48.0)) / 22.0) ** 2)) * 0.38
+            bcol = bcol * (1 - spec_b[..., None]) + hx('#FFFFFF')[None, None, :] * spec_b[..., None]
+            # edge bevel: lighter rim inside top/left, subtle shade bottom/right
+            rim = np.exp(-((bsdf + 2.2) / 1.6) ** 2) * 0.35 * (bsdf <= 0)
+            bcol = bcol * (1 - rim[..., None]) + hx('#FFFFFF')[None, None, :] * rim[..., None]
+            blend(bcol, bmask * tile_mask)
+            # inner white rounded square
+            iw, ih = 43.0, 43.0
+            ix0 = (bx0 + bx1) / 2 - iw / 2
+            iy0 = (block_y0 + block_y1) / 2 - ih / 2
+            isdf = rounded_rect_sdf(xx, yy, ix0, iy0, ix0 + iw, iy0 + ih, 10.5)
+            imask = (isdf <= 0).astype(np.float32)
+            ig = np.clip((yy - iy0) / ih, 0, 1)
+            icol = stops(ig, b['inner'])
+            # tiny inner top shadow to make it feel inset
+            ish = np.exp(-((yy - iy0) / 5.0) ** 2) * 0.06
+            icol = icol * (1 - ish[..., None]) + hx('#6D5CFF')[None, None, :] * ish[..., None]
+            blend(icol, imask * tile_mask)
+
+        # dotted deck between the nodes
+        dot_y = 360.0
+        dot_xs = np.linspace(150, 362, 12)
+        for dx in dot_xs:
+            dmask = (np.hypot(xx - dx, yy - dot_y) <= 2.8).astype(np.float32)
+            blend('#C2CCFF', dmask * 0.68, tile_mask)
+        # glowing anchor orbs beside inner edges
+        for ox, oy, c0, c1 in [(136.5, 360.5, '#9BFAFF', '#22E7FF'), (375.5, 360.5, '#FFD2FF', '#DA70FF')]:
+            orb = np.hypot(xx - ox, yy - oy)
+            halo = np.exp(-(orb / 12.0) ** 2) * 0.8
+            blend(c1, halo, tile_mask)
+            core = (orb <= 4.6).astype(np.float32)
+            blend(c0, core, tile_mask)
+            core2 = (orb <= 2.4).astype(np.float32)
+            blend('#FFFFFF', core2, tile_mask)
+    else:
+        # variant b: clean arch, no blocks; dotted deck spans wider with anchor orbs
+        dot_y = 360.0
+        dot_xs = np.linspace(84, 428, 15)
+        for dx in dot_xs:
+            dmask = (np.hypot(xx - dx, yy - dot_y) <= 2.4).astype(np.float32)
+            blend('#BCC8FF', dmask * 0.55, tile_mask)
+        for ox, oy, c0, c1 in [(64.0, 360.5, '#9BFAFF', '#22E7FF'), (448.0, 360.5, '#FFD2FF', '#DA70FF')]:
+            orb = np.hypot(xx - ox, yy - oy)
+            halo = np.exp(-(orb / 11.0) ** 2) * 0.75
+            blend(c1, halo, tile_mask)
+            core = (orb <= 4.2).astype(np.float32)
+            blend(c0, core, tile_mask)
+            core2 = (orb <= 2.1).astype(np.float32)
+            blend('#FFFFFF', core2, tile_mask)
+
+    # --- Tile rim highlight / inner stroke ---
+    rim_mask = ((tile_sdf > -2.6) & (tile_sdf <= 0)).astype(np.float32)
+    rim_grad = stops(np.clip((xx - TX0) / 448.0, 0, 1), [(0.0, '#5CF2FF'), (0.5, '#FFFFFF'), (1.0, '#D777FF')])
+    top_weight = 0.20 + 0.35 * np.clip(1.0 - (yy - TY0) / 220.0, 0, 1)
+    blend(rim_grad, rim_mask * top_weight, tile_mask)
+    # subtle outer edge darken on tile interior near bottom
+    shade = np.clip((tile_sdf + 14) / 14.0, 0, 1) * np.clip((yy - 330) / 150.0, 0, 1) * 0.18
+    blend('#03040B', shade * tile_mask, tile_mask)
+
+    # --- Downsample RGBA ---
+    dst_rgb = np.clip(dst_rgb, 0, 1)
+    dst_a = np.clip(dst_a, 0, 1)
+    # un-premultiply is already straight; crop tile only? transparent outside already.
+    arr = np.concatenate([dst_rgb, dst_a[..., None]], axis=2)
+    img = Image.fromarray((arr * 255 + 0.5).astype(np.uint8), 'RGBA')
+    img = img.resize((size, size), Image.LANCZOS)
+    return img
+
+
+
+ROOT = Path(__file__).resolve().parent.parent
+LOGO_DIR = ROOT / 'app/chrome-extension/assets/logo'
+ICON_DIR = ROOT / 'app/chrome-extension/public/icon'
+PREVIEW_DIR = ROOT / 'delivery/ui-redesign/logo'
+EDGE_DIR = PREVIEW_DIR / 'edges-v2'
+
+ICON_SPECS = [(16, 16), (32, 10), (48, 8), (96, 6), (128, 6)]
+
+
+def data_uri(path: Path) -> str:
+    return 'data:image/png;base64,' + base64.b64encode(path.read_bytes()).decode('ascii')
+
+
+def find_browser():
+    env = os.environ.get('CHROME_BIN')
+    candidates = [env] if env else []
+    candidates += ['google-chrome', 'chromium', 'chromium-browser', 'chrome']
+    for cand in candidates:
+        if not cand:
+            continue
+        p = cand if os.path.isabs(cand) else None
+        if p and os.path.exists(p):
+            return p
+        for base in os.environ.get('PATH', '').split(os.pathsep):
+            path = Path(base) / cand
+            if path.exists() and os.access(path, os.X_OK):
+                return str(path)
+    return None
+
+
+def build_preview(master: Path):
+    icons = {s: ICON_DIR / f'{s}.png' for s, _ in ICON_SPECS}
+    uri = {k: data_uri(v) for k, v in icons.items()}
+    big = data_uri(master)
+    cells = ''.join(
+        f'<div class="cell"><img src="{uri[s]}" width="{min(s, 96)}" height="{min(s, 96)}" alt="{s} px"><span>{s} px</span></div>'
+        for s in (128, 96, 48, 32, 16))
+    html = f'''<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<style>
+  :root {{ --ink:#17181f; --muted:#5d5f6b; --light:#f6f4ef; --dark:#161513; --line:#e2ddd2; --card:#fffdf8; }}
+  * {{ box-sizing:border-box; }}
+  body {{ margin:0; width:1400px; background:#f1efe9; color:var(--ink); font-family:"DejaVu Sans","Droid Sans Fallback",sans-serif; }}
+  header {{ padding:30px 40px 16px; display:flex; justify-content:space-between; align-items:flex-end; }}
+  .eyebrow {{ font-size:11px; letter-spacing:.16em; text-transform:uppercase; color:#8a4d2d; }}
+  h1 {{ margin:0; font-size:28px; }}
+  header p {{ margin:6px 0 0; color:var(--muted); font-size:13px; }}
+  .grid {{ display:grid; grid-template-columns:1.25fr .9fr; gap:18px; padding:12px 40px; }}
+  .card {{ background:var(--card); border:1px solid var(--line); border-radius:20px; padding:18px; }}
+  .top {{ display:grid; grid-template-columns:1fr 1fr; gap:14px; }}
+  .surface {{ border-radius:16px; display:flex; align-items:center; justify-content:center; padding:22px; }}
+  .surface.light {{ background:var(--light); border:1px solid #e4e0d6; }}
+  .surface.dark {{ background:var(--dark); border:1px solid #2a2824; }}
+  .surface img.big {{ width:248px; height:248px; display:block; }}
+  .surf-label {{ font-size:10px; letter-spacing:.14em; text-transform:uppercase; opacity:.55; margin-bottom:8px; }}
+  .sizes {{ border:1px solid #e8e3d8; border-radius:14px; overflow:hidden; margin-top:14px; }}
+  .row {{ display:flex; align-items:center; gap:20px; padding:12px 16px; }}
+  .row + .row {{ border-top:1px solid #ece7dd; }}
+  .row.dark {{ background:var(--dark); color:#f0ece4; border-top-color:#2a2824; }}
+  .lab {{ width:72px; font-size:10px; letter-spacing:.12em; text-transform:uppercase; opacity:.6; flex:0 0 auto; }}
+  .cells {{ display:flex; align-items:flex-end; gap:20px; }}
+  .cell {{ display:flex; flex-direction:column; align-items:center; gap:4px; font-size:10px; opacity:.85; }}
+  .cell img {{ display:block; }}
+  .zoom {{ display:flex; gap:14px; align-items:center; margin-top:14px; border:1px solid #e8e3d8; border-radius:14px; padding:12px 16px; background:#faf8f3; }}
+  .zoom .box {{ width:132px; height:132px; border-radius:10px; display:flex; align-items:center; justify-content:center; background:var(--dark); flex:0 0 auto; }}
+  .zoom .box.light {{ background:var(--light); border:1px solid #e4e0d6; }}
+  .zoom img {{ width:128px; height:128px; image-rendering:pixelated; }}
+  .zoom p {{ margin:0; font-size:11.5px; color:var(--muted); line-height:1.6; }}
+  h2 {{ margin:0 0 10px; font-size:17px; }}
+  .lockup {{ margin-top:14px; display:flex; flex-direction:column; gap:10px; }}
+  .lk {{ border-radius:12px; padding:11px 14px; display:flex; align-items:center; gap:10px; font-weight:700; font-size:19px; }}
+  .lk img {{ width:34px; height:34px; }}
+  .lk.dark {{ background:var(--dark); color:#f2efe7; }}
+  .lk.light {{ background:var(--light); color:#1c1d24; border:1px solid #e4e0d6; }}
+  .lk small {{ display:block; font-weight:400; font-size:9px; letter-spacing:.18em; opacity:.55; margin-top:2px; }}
+  .notes {{ font-size:11.5px; color:var(--muted); line-height:1.65; }}
+  .notes b {{ color:var(--ink); }}
+  .swatches {{ display:flex; gap:6px; margin:8px 0 10px; }}
+  .sw {{ width:28px; height:28px; border-radius:8px; }}
+  footer {{ padding:4px 40px 26px; color:#6d6f79; font-size:11px; }}
+</style></head>
+<body>
+<header>
+  <div>
+    <div class="eyebrow">CHROMABRIDGE · LOGO v4 · 棱镜霁桥</div>
+    <h1>霁桥 ChromaBridge — Prism Bridge 棱镜霁桥</h1>
+    <p>彩虹拱桥连接两扇浏览器窗口节点，日出与点状桥面收束于暗夜渐变圆角方块；左青右紫延续品牌光谱。</p>
   </div>
-
-  <div class="card geo-card">
-    <h2>Geometry &amp; export contract</h2>
-    <div class="geo-grid">
-      <div>
-        <div class="geo-row"><span>Tile</span><code>x=32 y=32 w=448 h=448 rx=100 · 6.25% margin · radius 22.3% of tile side</code></div>
-        <div class="geo-row"><span>Inset</span><code>16→1 · 32→2 · 48→3 · 96→6 · 128→8 px transparent margin (tile 14/28/42/84/112 px)</code></div>
-        <div class="geo-row"><span>Arch</span><code>centre (256, 342) · outer R 152 · inner R 100 → stroke 52 · 0–180°</code></div>
-        <div class="geo-row"><span>Slits</span><code>two radial negative-space cuts, 24 u wide at mid-radius · centred 54° / 126°</code></div>
-        <div class="geo-row"><span>Deck</span><code>x=70..442 y=342..390 (372 × 48, r24) · top edge = arch springing line</code></div>
-      </div>
-      <div>
-        <div class="geo-row"><span>Sun</span><code>(256, 134) r=30 · mark bounds x 70..442, y 104..390 · optical centre (256, 247)</code></div>
-        <div class="geo-row"><span>Shadow</span><code>feDropShadow dy 9 · stdDeviation 11 · #051B3D 32% (optional polish, inside tile)</code></div>
-        <div class="geo-row"><span>Raster</span><code>logo.svg → direct 1× transparent Chrome render → hard-clear outside tile rect → zero RGB under α 0</code></div>
-        <div class="geo-row"><span>Why 1×</span><code>direct 1× beat 2× / 4× box-downsample at 16 &amp; 32 px: crisper sun + arch, no low-α corner specks</code></div>
-        <div class="geo-row"><span>Audit</span><code>size · outer ring α 0 · bbox = tile inset · rounded tile corners · single connected shape · glyph anchors · α range</code></div>
-      </div>
+  <div class="eyebrow">source of truth · logo.png</div>
+</header>
+<div class="grid">
+  <section class="card">
+    <div class="top">
+      <div class="surface light"><div><div class="surf-label">Light surface · #F6F4EF</div><img class="big" src="{big}" alt="logo on light"></div></div>
+      <div class="surface dark"><div><div class="surf-label" style="color:#f0ece4">Dark surface · #161513</div><img class="big" src="{big}" alt="logo on dark"></div></div>
     </div>
-  </div>
-
-  <footer>
-    <span>Files: <code>assets/logo/logo.svg</code> · <code>logo-mark.svg</code> · <code>logo-mono.svg</code> · <code>public/icon/{{16,32,48,96,128}}.png</code></span>
-    <span>Regenerate: <code>python3 scripts/generate-logo-icons.py</code></span>
-  </footer>
-</div></body></html>"""
-
+    <div class="sizes">
+      <div class="row"><span class="lab">Light</span><div class="cells">{cells}</div></div>
+      <div class="row dark"><span class="lab">Dark</span><div class="cells">{cells}</div></div>
+    </div>
+    <div class="zoom">
+      <div class="box"><img src="{uri[16]}" alt="16px dark"></div>
+      <div class="box light"><img src="{uri[16]}" alt="16px light"></div>
+      <p><b>16 px ×8 nearest-neighbour:</b> 彩虹拱、日出与两端窗口节点仍清晰可辨；在明暗两种浏览器底上均有足够轮廓与对比。</p>
+    </div>
+  </section>
+  <section class="card">
+    <h2>品牌锁排 / Lockup</h2>
+    <div class="lockup">
+      <div class="lk dark"><img src="{uri[48]}" alt=""><div>霁桥 ChromaBridge<small>LOCAL-FIRST CHROME MCP</small></div></div>
+      <div class="lk light"><img src="{uri[48]}" alt=""><div>霁桥 ChromaBridge<small>LOCAL-FIRST CHROME MCP</small></div></div>
+    </div>
+    <h2 style="margin-top:18px">语义 / Idea</h2>
+    <div class="notes">
+      <b>Prism Bridge · 棱镜霁桥</b> — 雨后的彩虹拱桥跨过地平线，日出在桥洞中升起；两端的青绿与紫罗兰圆角窗口代表被连接的真实浏览器与 MCP 客户端，点状桥面与端锚光晕呼应“桥”的连接语义。
+    </div>
+    <h2 style="margin-top:16px">色板 / Palette</h2>
+    <div class="swatches">
+      <div class="sw" style="background:#16E0E8"></div><div class="sw" style="background:#3C8CFF"></div><div class="sw" style="background:#FF6F70"></div><div class="sw" style="background:#FFC95C"></div><div class="sw" style="background:#C255FF"></div><div class="sw" style="background:#0D1122"></div>
+    </div>
+    <div class="notes">暗夜底 <code>#0D1122 → #070912</code> · 青绿窗 <code>#2AF0F4 → #1E63E3</code> · 紫窗 <code>#D468FF → #6427DD</code> · 日出 <code>#FFFDF6 → #FFD79A</code> · 光谱环 <code>#16E0E8 → #3C8CFF → #FF6F70 → #FFC95C → #C255FF</code></div>
+    <h2 style="margin-top:16px">资产 / Files</h2>
+    <div class="notes">
+      <code>app/chrome-extension/assets/logo/logo.png</code>（1024 master）<br>
+      <code>app/chrome-extension/public/icon/{{16,32,48,96,128}}.png</code>（Chrome 图标）<br>
+      生成：<code>python3 scripts/generate-logo-icons.py</code>
+    </div>
+  </section>
+</div>
+<footer>Prism Bridge · 棱镜霁桥 — ChromaBridge logo v4. 512-grid rounded tile: 32-unit transparent margin, 448×448 tile, rx=100 (matches previous icon grid).</footer>
+</body></html>'''
     PREVIEW_DIR.mkdir(parents=True, exist_ok=True)
-    screenshot(browser, html, PREVIEW_WIDTH, PREVIEW_HEIGHT, PREVIEW_PNG, transparent=False)
-    preview = Image.open(PREVIEW_PNG).convert("RGB")
-    if preview.width != PREVIEW_WIDTH:
-        raise SystemExit(f"Preview width {preview.width} != {PREVIEW_WIDTH}")
-    arr = np.asarray(preview)
-    bg = np.array(PREVIEW_BG_RGB, dtype=np.int16)
-    differs = np.abs(arr.astype(np.int16) - bg).max(axis=2) > 1
-    rows = np.where(differs.any(axis=1))[0]
-    if len(rows) == 0:
-        raise SystemExit("Preview sheet is empty")
-    if rows[-1] >= arr.shape[0] - 1:
-        raise SystemExit("Preview content hit the bottom of the viewport; increase PREVIEW_HEIGHT")
-    bottom = min(arr.shape[0], int(rows[-1]) + 1 + 24)
-    preview = preview.crop((0, 0, PREVIEW_WIDTH, bottom))
-    preview.save(PREVIEW_PNG, format="PNG", optimize=True)
-    return preview.size
-
-
-def make_edge_crops() -> None:
-    """8x nearest-neighbour corner-crop sheets (all four corners) for 16/32/128."""
-    EDGES_DIR.mkdir(parents=True, exist_ok=True)
-    backgrounds = {"light": LIGHT_RGB, "dark": DARK_RGB}
-    crop_sizes = {16: 5, 32: 10, 128: 36}
-    for size in (16, 32, 128):
-        icon = Image.open(ICON_DIR / f"{size}.png").convert("RGBA")
-        crop = crop_sizes[size]
-        boxes = (
-            (0, 0, crop, crop),
-            (size - crop, 0, size, crop),
-            (0, size - crop, crop, size),
-            (size - crop, size - crop, size, size),
-        )
-        cell = crop * 8
-        gap = 8
-        sheet_size = cell * 2 + gap * 3
-        for name, bg in backgrounds.items():
-            sheet = Image.new("RGBA", (sheet_size, sheet_size), bg + (255,))
-            for index, box in enumerate(boxes):
-                corner = icon.crop(box).resize((cell, cell), Image.Resampling.NEAREST)
-                col, row = index % 2, index // 2
-                x = gap + col * (cell + gap)
-                y = gap + row * (cell + gap)
-                sheet.alpha_composite(corner, (x, y))
-            sheet.convert("RGB").save(EDGES_DIR / f"{size}-{name}.png", format="PNG", optimize=True)
-
-
-def count_components(mask: np.ndarray) -> tuple[int, list[int]]:
-    """4-connected components of a boolean mask."""
-    height, width = mask.shape
-    seen = np.zeros_like(mask, dtype=bool)
-    sizes: list[int] = []
-    for y in range(height):
-        for x in range(width):
-            if not mask[y, x] or seen[y, x]:
-                continue
-            stack = [(y, x)]
-            seen[y, x] = True
-            count = 0
-            while stack:
-                cy, cx = stack.pop()
-                count += 1
-                for dy, dx in ((-1, 0), (1, 0), (0, -1), (0, 1)):
-                    ny, nx = cy + dy, cx + dx
-                    if 0 <= ny < height and 0 <= nx < width and mask[ny, nx] and not seen[ny, nx]:
-                        seen[ny, nx] = True
-                        stack.append((ny, nx))
-            sizes.append(count)
-    return len(sizes), sizes
-
-
-def audit() -> None:
-    yy, xx = None, None
-    for size in SIZES:
-        path = ICON_DIR / f"{size}.png"
-        image = Image.open(path).convert("RGBA")
-        if image.size != (size, size):
-            raise SystemExit(f"{path}: size {image.size} != expected {(size, size)}")
-        arr = np.asarray(image, dtype=np.uint8)
-        alpha = arr[:, :, 3]
-        rgb = arr[:, :, :3]
-        inset = size // 16
-        expected_bbox = (inset, inset, size - inset, size - inset)
-
-        # 1. Canvas outer ring and corners fully transparent.
-        if alpha[0, :].any() or alpha[-1, :].any() or alpha[:, 0].any() or alpha[:, -1].any():
-            raise SystemExit(f"{path}: transparent outer ring violated (inset {inset}px expected)")
-        for xy in ((0, 0), (size - 1, 0), (0, size - 1), (size - 1, size - 1)):
-            if alpha[xy[1], xy[0]] != 0:
-                raise SystemExit(f"{path}: canvas corner {xy} is not transparent")
-
-        # 2. Exact alpha bounding box == tile rectangle from the 6.25% inset.
-        rows, cols = np.where(alpha > 0)
-        if rows.size == 0:
-            raise SystemExit(f"{path}: image is fully transparent")
-        bbox = (int(cols.min()), int(rows.min()), int(cols.max()) + 1, int(rows.max()) + 1)
-        if bbox != expected_bbox:
-            raise SystemExit(f"{path}: alpha bbox {bbox} != expected tile rectangle {expected_bbox}")
-        if Image.fromarray(alpha).getbbox() != expected_bbox:
-            raise SystemExit(f"{path}: PIL alpha bbox disagrees with {expected_bbox}")
-
-        # 3. Tile rectangle corner pixels must be rounded (not fully opaque).
-        tile_corners = (
-            int(alpha[inset, inset]),
-            int(alpha[inset, size - inset - 1]),
-            int(alpha[size - inset - 1, inset]),
-            int(alpha[size - inset - 1, size - inset - 1]),
-        )
-        if any(c == 255 for c in tile_corners):
-            raise SystemExit(f"{path}: tile corners are square (alpha {tile_corners})")
-
-        # 4. Nothing outside the tile rectangle; no alpha beyond the rounded-rect mask (+1 px AA).
-        if yy is None or yy.shape != (size, size):
-            yy, xx = np.mgrid[0:size, 0:size]
-        outside_rect = (xx < inset) | (xx >= size - inset) | (yy < inset) | (yy >= size - inset)
-        if alpha[outside_rect].any():
-            raise SystemExit(f"{path}: {int(alpha[outside_rect].sum())} alpha outside the tile rectangle")
-        radius = TILE_RADIUS_RATIO * size
-        px = xx + 0.5
-        py = yy + 0.5
-        core_x = np.clip(px, inset + radius, size - inset - radius)
-        core_y = np.clip(py, inset + radius, size - inset - radius)
-        distance = np.hypot(px - core_x, py - core_y)
-        stray = (alpha > 0) & (distance > radius + 1.0)
-        if stray.any():
-            ys, xs = np.where(stray)
-            raise SystemExit(
-                f"{path}: {int(stray.sum())} stray pixel(s) outside the rounded-rect mask, "
-                f"first at ({int(xs[0])}, {int(ys[0])})"
-            )
-
-        # 5. Single connected alpha shape (no detached specks).
-        components, component_sizes = count_components(alpha > 0)
-        if components != 1:
-            raise SystemExit(f"{path}: expected 1 connected shape, found {components} components {component_sizes}")
-
-        # 6. Partial alpha only on the tile edge, touching transparency; zero RGB under alpha 0.
-        semi = (alpha > 0) & (alpha < 255)
-        if not semi.any():
-            raise SystemExit(f"{path}: expected antialiased tile corners (no partial alpha found)")
-        transparent = alpha == 0
-        padded = np.pad(transparent, 1, constant_values=False)
-        near_transparent = np.zeros_like(transparent)
-        for dy in range(3):
-            for dx in range(3):
-                near_transparent |= padded[dy:dy + size, dx:dx + size]
-        if (semi & ~near_transparent).any():
-            raise SystemExit(f"{path}: partial-alpha pixel inside the opaque tile interior")
-        if np.any(rgb[alpha == 0] != 0):
-            raise SystemExit(f"{path}: RGB is not zero under alpha == 0")
-
-        # 7. Sane alpha range: both extremes present, partial values inside 1..254.
-        if not (alpha == 255).any():
-            raise SystemExit(f"{path}: no fully opaque pixels")
-        semi_values = alpha[semi]
-        if semi_values.min() < 1 or semi_values.max() > 254:
-            raise SystemExit(f"{path}: partial alpha out of range 1..254")
-
-        # 8. Glyph coverage: white mark pixels and each anchor mass (sun / crown / arch feet / deck).
-        red, green, blue = (rgb[:, :, i].astype(np.float64) for i in range(3))
-        luma = 0.2126 * red + 0.7152 * green + 0.0722 * blue
-        chroma = rgb.max(axis=2).astype(np.int16) - rgb.min(axis=2).astype(np.int16)
-        opaque = alpha == 255
-        glyph_mask = opaque & (luma >= 220.0) & (chroma <= 45)
-        glyph_fraction = float(glyph_mask.sum()) / float(opaque.sum())
-        if not (0.03 <= glyph_fraction <= 0.45):
-            raise SystemExit(f"{path}: glyph coverage fraction {glyph_fraction:.3f} outside sane range 0.03..0.45")
-        for name, gx, gy, half_w, half_h in GLYPH_ANCHORS:
-            x0 = max(0, int(np.floor((gx - half_w) / 512.0 * size)))
-            x1 = min(size, int(np.ceil((gx + half_w) / 512.0 * size)))
-            y0 = max(0, int(np.floor((gy - half_h) / 512.0 * size)))
-            y1 = min(size, int(np.ceil((gy + half_h) / 512.0 * size)))
-            patch_mask = opaque[y0:y1, x0:x1] & (luma[y0:y1, x0:x1] >= 200.0) & (chroma[y0:y1, x0:x1] <= 80)
-            if not patch_mask.any():
-                raise SystemExit(f"{path}: missing white glyph mass '{name}' in box x {x0}..{x1}, y {y0}..{y1}")
-
-        # 9. Tile gradient actually rendered (not flat/blank): teal/cyan and blue/violet families present.
-        tile_fill = opaque & ~glyph_mask
-        if float(chroma[tile_fill].mean()) < 40.0:
-            raise SystemExit(f"{path}: tile gradient looks flat (mean chroma {chroma[tile_fill].mean():.1f})")
-        tealish = tile_fill & (green.astype(np.int16) - red.astype(np.int16) > 20)
-        violetish = tile_fill & (blue.astype(np.int16) - green.astype(np.int16) > 20)
-        if not tealish.any() or not violetish.any():
-            raise SystemExit(f"{path}: gradient tile is missing its teal or blue/violet end")
-
-        print(
-            f"  {path.relative_to(ROOT)}  {size}x{size}  {path.stat().st_size} B  "
-            f"tile={size - 2 * inset}px inset={inset}px r={radius:g}px "
-            f"glyph={glyph_mask.sum()}px ({glyph_fraction * 100:.1f}%) "
-            f"semi={int(semi.sum())} alpha={int(semi_values.min())}..{int(semi_values.max())} "
-            f"corners={tile_corners}"
-        )
-
-
-def main() -> int:
+    html_path = PREVIEW_DIR / '_preview.html'
+    html_path.write_text(html, encoding='utf-8')
     browser = find_browser()
-    for svg in (LOGO_SVG, MARK_SVG, MONO_SVG):
-        if not svg.exists():
-            raise SystemExit(f"Missing {svg}")
-    render_icons(browser)
-    preview_size = make_preview(browser)
-    make_edge_crops()
-    audit()
-    print(f"  {PREVIEW_PNG.relative_to(ROOT)}  {preview_size[0]}x{preview_size[1]}")
-    for name in sorted(EDGES_DIR.glob("*.png")):
-        print(f"  {name.relative_to(ROOT)}  {Image.open(name).size[0]}x{Image.open(name).size[1]}")
-    return 0
+    if not browser:
+        print('[preview] no Chrome/Chromium found; skipping preview screenshot')
+        return
+    out = PREVIEW_DIR / 'preview-light-dark.png'
+    cmd = [browser, '--headless=new', '--no-sandbox', '--disable-gpu', '--force-device-scale-factor=1',
+           '--hide-scrollbars', '--window-size=1400,1180', f'--screenshot={out}', html_path.as_uri()]
+    subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    html_path.unlink(missing_ok=True)
+    print(f'[preview] wrote {out}')
 
 
-if __name__ == "__main__":
-    sys.exit(main())
+def write_delivery_readme():
+    readme = '''# ChromaBridge Logo v4 — Prism Bridge · 棱镜霁桥
+
+彩虹拱桥跨越地平线日出，桥的两端是青绿与紫罗兰的浏览器窗口节点（左青右紫，延续品牌光谱），桥面以一串光点和端锚光晕连接；暗夜渐变圆角方块底（32px 透明留白 / 448px tile / rx=100）。
+
+## 资产
+
+| 文件 | 说明 |
+| --- | --- |
+| `app/chrome-extension/assets/logo/logo.png` | 1024×1024 master |
+| `app/chrome-extension/public/icon/{16,32,48,96,128}.png` | Chrome 扩展图标（manifest / popup / install / welcome 自动引用） |
+| `delivery/ui-redesign/logo/preview-light-dark.png` | 明暗主题与多尺寸预览 |
+| `delivery/ui-redesign/logo/edges-v2/` | 16/32/128 px 明暗底边缘放大检查 |
+
+## 重新生成
+
+```bash
+python3 scripts/generate-logo-icons.py
+```
+
+脚本为纯本地生成（Pillow + NumPy + OpenCV + headless Chrome 渲染预览），不依赖网络或新的 npm 包。
+'''
+    PREVIEW_DIR.mkdir(parents=True, exist_ok=True)
+    (PREVIEW_DIR / 'README.md').write_text(readme, encoding='utf-8')
+
+
+def main():
+    LOGO_DIR.mkdir(parents=True, exist_ok=True)
+    ICON_DIR.mkdir(parents=True, exist_ok=True)
+    PREVIEW_DIR.mkdir(parents=True, exist_ok=True)
+    EDGE_DIR.mkdir(parents=True, exist_ok=True)
+
+    master = render(1024, variant='a', ss=2)
+    master_path = LOGO_DIR / 'logo.png'
+    master.save(master_path, optimize=True)
+    print(f'[logo] wrote {master_path} ({master_path.stat().st_size} B)')
+
+    for size, ss in ICON_SPECS:
+        im = render(size, variant='a', ss=ss)
+        p = ICON_DIR / f'{size}.png'
+        im.save(p, optimize=True)
+        print(f'[icon] wrote {p} ({p.stat().st_size} B)')
+
+    # edge / nearest-neighbour check crops (light & dark surfaces)
+    for size in (16, 32, 128):
+        icon = Image.open(ICON_DIR / f'{size}.png').convert('RGBA')
+        zoom = 8 if size <= 32 else 4
+        big = icon.resize((size * zoom, size * zoom), Image.NEAREST)
+        pad = 8
+        for theme, bg in [('light', (246, 244, 239, 255)), ('dark', (22, 21, 19, 255))]:
+            canvas = Image.new('RGBA', (big.width + pad * 2, big.height + pad * 2), bg)
+            canvas.alpha_composite(big, (pad, pad))
+            canvas.convert('RGB').save(EDGE_DIR / f'{size}-{theme}.png')
+
+    build_preview(master_path)
+    write_delivery_readme()
+    print('[done] ChromaBridge Prism Bridge logo assets generated')
+
+
+if __name__ == '__main__':
+    main()

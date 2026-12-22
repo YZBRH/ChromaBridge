@@ -53,7 +53,7 @@ node -e "console.log(require('crypto').randomBytes(16).toString('hex'))"
 1. 把 zip 解压到一个固定目录（例如 `~/apps/chromabridge`）。
 2. 打开 `chrome://extensions` → 开启「开发者模式」→「加载已解压的扩展程序」→ 选择解压目录。
 3. 确认扩展 ID 为 `cdkefhjjhbjddbbgginjcefgiamkkghp`。安装包已内置固定 key，所有机器一致；转发器默认只接受这个 ID。
-4. 点击扩展图标打开 popup（使用原创「Prism Span · 棱镜虹桥」Logo：青绿→紫罗兰渐变圆角方块上的白色单跨棱镜拱桥与日出）。popup/侧边栏等界面右上角提供 中/EN 切换（`uiLocale`，默认 `zh-CN`，保存于 `chrome.storage.local` 并实时生效）。此时连接卡片显示「未配对」是正常的。
+4. 点击扩展图标打开 popup（使用原创「Prism Bridge · 棱镜霁桥」Logo：暗夜圆角方块上的霓虹彩虹拱桥、日出与两端青/紫浏览器窗口节点）。popup/侧边栏等界面右上角提供 中/EN 切换（`uiLocale`，默认 `zh-CN`，保存于 `chrome.storage.local` 并实时生效）。此时连接卡片显示「未配对」是正常的。
 
 ---
 
@@ -330,7 +330,7 @@ CHROME_MCP_BRIDGE_TOKEN=<你的配对码> node ~/tools/chromabridge-bridge.mjs -
 - **正确性**：截图省略 `fullPage` 时默认 viewport（显式 `true` 才整页，`selector` 优先）；技术栈 normalized-JS 缓存 11.5s → 28ms（5,642 个全局变量）；`chrome_storage` IndexedDB 精确 `get` + 版本化 export/import；HAR timing 求和与 base64 保真；稳定快照 TTL 边界测试在高负载下的时序抖动。
 - **可靠性**：录放检查点/keepalive 与重启恢复、冷启动触发器缓冲、网络捕获 keepalive/启动串行化、CDP 会话按标签页互斥、聚合结果预算；工具集 session-storage 采用 8 MiB 全局 / 3 MiB 单条目 LRU 预算并在超限时上抛错误；代理池轮换 alarm 仅在存在可轮换且被使用的池时创建；GIF 录制在标签页关闭时停止并释放资源。
 - **界面与主题**：深色主题重设计采用暖中性（warm-neutral）语义色板，覆盖 popup、侧边栏、工具集、工作流、builder、welcome 与安装页，并逐项校验 WCAG AA/AAA 对比度；popup 为原生全幅画框（无内圆角轮廓与 inset 描边环），统一圆角令牌并修复 popup/sidepanel/toolkit/builder/welcome/install 的双重边框、teleported 深色对话框、焦点环裁剪、粘性表头与滚动条角落，保留主题化根背景与 `color-scheme`、透明滚动条角落与菜单/对话框抬升表面。界面支持中文 / English 运行时切换（`uiLocale`，默认 `zh-CN`；popup、侧边栏及注入脚本提示文案统一本地化）。包含发包工作台「原始报文」实时同步（基础模式字段与环境变量编辑即时刷新预览，原始模式仍以原始报文为准）与 `chrome_screenshot` 默认不落盘（`savePng` 默认 `false`）、只读模式允许截图（强制 `savePng:false`，显式 `true` 拒绝）及 Agent 截图指引。
-- **Logo 与图标**：全新原创「Prism Span · 棱镜虹桥」Logo——白色单跨拱桥被两道径向切口分为三段棱镜，上方升起太阳，配青绿→紫罗兰渐变圆角方块（`#0D9C90` 锚点）、日出辉光与玻璃高光/内描边；提供渐变 `logo.svg`、`logo-mark.svg`（无底板标记）与 `currentColor` 加粗单色 `logo-mono.svg`。Chrome 直接渲染 16/32/48/96/128 px PNG（680 / 1,831 / 3,402 / 9,574 / 14,866 B；整数像素透明内边距、透明圆角、alpha=0 处 RGB 清零、无光晕/杂边），可用 `scripts/generate-logo-icons.py` 重建；预览与边缘检查图位于 `delivery/ui-redesign/logo/`；popup/安装页头部使用小号品牌 Logo。
+- **Logo 与图标**：原创「Prism Bridge · 棱镜霁桥」Logo（v4）——霓虹彩虹拱桥连接两端的浏览器窗口节点（左青绿、右紫罗兰），暖色日出悬于桥洞，点状桥面与暗夜渐变圆角方块相配；提供 1024×1024 主文件 `app/chrome-extension/assets/logo/logo.png` 与 16/32/48/96/128 px PNG 图标，可用 `scripts/generate-logo-icons.py` 重建；预览与边缘检查图位于 `delivery/ui-redesign/logo/`；popup/安装页头部使用小号品牌 Logo。
 - **UX**：主文字对比度 3.12 → 5.5:1；工具集吸底保存栏；主题切换 auto/light/dark；builder 工具栏响应式；搜索补 aria-label；清理英文残留。
 
 ---

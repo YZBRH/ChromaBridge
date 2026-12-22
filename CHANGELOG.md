@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+
+- **新 Logo（v4，「Prism Bridge · 棱镜霁桥」）**：采用霓虹彩虹拱桥 + 日出 + 两端浏览器窗口节点（左青 / 右紫）设计，替换原「Prism Span · 棱镜虹桥」v3；提供 `assets/logo/logo.png` 1024 master 与 16/32/48/96/128 px 扩展图标（`scripts/generate-logo-icons.py` 已重写为纯本地 Pillow/NumPy/OpenCV 生成 + headless Chrome 预览），popup / 安装页 / welcome / README 与安装文档同步更新；移除旧的 `logo.svg` / `logo-mark.svg` / `logo-mono.svg`。
+
 ## [1.0.1] - 2026-12-21
 
 界面本地化与布局修复版本，集中修复中文 / English 实时切换（`uiLocale`）时的布局、混合语言文案与实时更新问题；功能集合、扩展 ID、默认端口、配对方式与设置兼容性不变；manifest、转发器 `PRODUCT_VERSION` 与所有包版本统一为 `1.0.1`。
