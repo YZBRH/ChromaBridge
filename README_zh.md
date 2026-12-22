@@ -94,7 +94,7 @@
 
 - 可在 popup、侧边栏、welcome、安装页、Builder 与 response-viewer 头部实时切换**中文 / English** 界面。选择保存在 `chrome.storage.local` 的 `uiLocale` 中，已打开的扩展页面与注入浮层实时同步，无需重新加载，重启后保持。
 - 浅色与深色主题采用暖中性语义色板，覆盖 popup、侧边栏、工具集、工作流、Builder、welcome 与安装页，并通过 WCAG AA/AAA 对比度校验。
-- 原创 **「Prism Bridge · 棱镜霁桥」** Logo（v4）：霓虹彩虹拱桥连接两端的浏览器窗口节点（左青绿、右紫罗兰），暖色日出悬于桥洞，点状桥面与暗夜渐变圆角方块收束画面。主文件 `logo.png`（1024×1024），并由 `scripts/generate-logo-icons.py` 生成 16/32/48/96/128 px Chrome 图标。
+- 原创 **「Prism Bridge · 棱镜霁桥」** Logo（v4）：透明背景上的霓虹彩虹拱桥连接两端带白色内窗的浏览器窗口节点（左青、右紫），暖色太阳带金色轮廓与光晕，点状桥面配端锚光球；无深色方块底板或不透明矩形，在浅色、深色与棋盘格背景上均清晰。主文件 `app/chrome-extension/assets/logo/logo.png`（1024×1024），并由 `python3 scripts/generate-logo-icons.py` 生成 16/32/48/96/128 px Chrome 图标。
 
 ### 精简与提速
 

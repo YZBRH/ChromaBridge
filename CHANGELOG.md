@@ -4,7 +4,7 @@
 
 ### Changed
 
-- **新 Logo（v4，「Prism Bridge · 棱镜霁桥」）**：采用霓虹彩虹拱桥 + 日出 + 两端浏览器窗口节点（左青 / 右紫）设计，替换原「Prism Span · 棱镜虹桥」v3；提供 `assets/logo/logo.png` 1024 master 与 16/32/48/96/128 px 扩展图标（`scripts/generate-logo-icons.py` 已重写为纯本地 Pillow/NumPy/OpenCV 生成 + headless Chrome 预览），popup / 安装页 / welcome / README 与安装文档同步更新；移除旧的 `logo.svg` / `logo-mark.svg` / `logo-mono.svg`。
+- **新 Logo（v4，「Prism Bridge · 棱镜霁桥」）**：采用透明背景上的霓虹彩虹拱桥 + 带金色轮廓与光晕的暖色太阳 + 两端带白色内窗的浏览器窗口节点（左青 / 右紫）与点状桥面、端锚光球设计（无深色底板或不透明矩形，浅色 / 深色 / 棋盘格背景均干净），替换原「Prism Span · 棱镜虹桥」v3；提供 `app/chrome-extension/assets/logo/logo.png` 1024 master 与 16/32/48/96/128 px 扩展图标（由 `python3 scripts/generate-logo-icons.py` 生成），popup / 安装页 / welcome / README 与安装文档同步更新；移除旧的 `logo.svg` / `logo-mark.svg` / `logo-mono.svg`。
 
 ### Fixed
 
