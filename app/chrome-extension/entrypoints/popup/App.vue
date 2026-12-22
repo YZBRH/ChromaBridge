@@ -364,6 +364,8 @@
       <span class="footer-dot">·</span>
       <span class="footer-text">{{ appVersion }}</span>
     </footer>
+
+    <AppDialogHost />
   </div>
 </template>
 
@@ -389,6 +391,7 @@ import {
 import { BoltIcon, RefreshIcon } from './components/icons';
 import { useDocumentTitle, useUiLocale } from '@/entrypoints/shared/composables';
 import LanguageToggle from '@/entrypoints/shared/components/LanguageToggle.vue';
+import AppDialogHost from '@/entrypoints/shared/components/AppDialogHost.vue';
 
 const { t, locale } = useUiLocale();
 useDocumentTitle(() => t('popup.documentTitle'));

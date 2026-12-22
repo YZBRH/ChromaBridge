@@ -464,6 +464,8 @@
         {{ workflowNoticeText }}
       </div>
     </Transition>
+
+    <AppDialogHost />
   </div>
 </template>
 
@@ -488,6 +490,8 @@ import { useAgentTheme } from './composables/useAgentTheme';
 import { useWorkflowsV3, type FlowLite } from './composables/useWorkflowsV3';
 import { shouldApplySidepanelRequest } from '@/common/toolkit/ui-sync';
 import { useDocumentTitle, useUiLocale } from '@/entrypoints/shared/composables';
+import AppDialogHost from '@/entrypoints/shared/components/AppDialogHost.vue';
+import { confirmDialog, notify } from '@/entrypoints/shared/dialogs';
 
 const { t } = useUiLocale();
 useDocumentTitle(() => t('sidepanel.documentTitle'));
@@ -788,9 +792,15 @@ function editTrigger(id: string) {
 async function removeTrigger(id: string) {
   const trigger = triggers.value.find((item) => item.id === id);
   const label = trigger
-    ? t('sidepanel.workflows.triggerLabel', { type: trigger.type })
-    : t('sidepanel.workflows.thisTrigger');
-  if (!confirm(t('sidepanel.workflows.confirmDeleteTrigger', { label }))) return;
+    ? msg('sidepanel.workflows.triggerLabel', { type: trigger.type })
+    : msg('sidepanel.workflows.thisTrigger');
+  if (
+    !(await confirmDialog({
+      title: msg('sidepanel.workflows.confirmDeleteTrigger', { label }),
+      tone: 'danger',
+    }))
+  )
+    return;
   const removed = await workflowsV3.deleteTrigger(id);
   if (!removed) {
     flashWorkflowNotice(
@@ -841,28 +851,32 @@ function createFlow() {
 
 async function remove(id: string) {
   try {
-    const ok = confirm(t('sidepanel.workflows.confirmDelete'));
+    const ok = await confirmDialog({
+      title: msg('sidepanel.workflows.confirmDelete'),
+      tone: 'danger',
+    });
     if (!ok) return;
     const deleted = await workflowsV3.deleteFlow(id);
     // The backend refuses to delete a flow that still has triggers; without
     // this the menu just closes and nothing appears to happen.
     if (!deleted) {
       const raw = workflowsV3.error.value ?? '';
-      const error = resolveLocalizedMessage(
-        workflowErrorMessage(raw, 'sidepanel.workflows.unknownReason'),
-        t,
-      );
-      alert(
-        /linked trigger/i.test(raw)
-          ? t('sidepanel.workflows.deleteLinkedTrigger')
-          : t('sidepanel.workflows.deleteFailed', { error }),
+      const linkedTrigger = /linked trigger/i.test(raw);
+      notify(
+        linkedTrigger
+          ? msg('sidepanel.workflows.deleteLinkedTrigger')
+          : msg('sidepanel.workflows.deleteFailed', {
+              error: workflowErrorParam(raw),
+            }),
+        'error',
       );
     }
   } catch (e: any) {
-    alert(
-      t('sidepanel.workflows.deleteFailed', {
-        error: resolveLocalizedMessage(workflowErrorMessage(e?.message || String(e)), t),
+    notify(
+      msg('sidepanel.workflows.deleteFailed', {
+        error: workflowErrorParam(e?.message || String(e)),
       }),
+      'error',
     );
   }
 }
@@ -1056,7 +1070,10 @@ function cancelEdit() {
 
 async function deleteMarker(marker: ElementMarker) {
   try {
-    const confirmed = confirm(t('sidepanel.markers.confirmDelete', { name: marker.name }));
+    const confirmed = await confirmDialog({
+      title: msg('sidepanel.markers.confirmDelete', { name: marker.name }),
+      tone: 'danger',
+    });
     if (!confirmed) return;
 
     const res: any = await chrome.runtime.sendMessage({

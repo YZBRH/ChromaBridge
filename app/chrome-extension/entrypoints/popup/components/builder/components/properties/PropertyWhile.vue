@@ -35,7 +35,9 @@
 <script lang="ts" setup>
 import { computed } from 'vue';
 import type { NodeBase } from '@/entrypoints/background/record-replay/types';
+import { msg } from '@/common/i18n/localized-message';
 import { useUiLocale } from '@/entrypoints/shared/composables';
+import { promptDialog } from '@/entrypoints/shared/dialogs';
 
 const { t } = useUiLocale();
 const props = defineProps<{ node: NodeBase }>();
@@ -59,8 +61,8 @@ const whileJson = computed({
   },
 });
 
-function onCreateSubflow() {
-  const id = prompt(t('popup.property.subflowIdPrompt'));
+async function onCreateSubflow() {
+  const id = await promptDialog({ title: msg('popup.property.subflowIdPrompt') });
   if (!id) return;
   emit('create-subflow', id);
   const n = props.node as any;

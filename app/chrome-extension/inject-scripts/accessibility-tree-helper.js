@@ -1984,17 +1984,129 @@
           const useOverlay = request.useOverlay !== false; // default true
           const values = {};
           if (!useOverlay) {
-            for (const v of vars) {
-              const key = String(v && v.key ? v.key : '');
-              if (!key) continue;
-              const label = v.label || key;
-              const def = v.default || '';
-              const promptText = tr(2, { label, key });
-              let val = window.prompt(promptText, def);
-              if (typeof val !== 'string') val = def;
-              values[key] = val;
-            }
-            sendResponse({ success: true, values });
+            // Sequential in-page prompts (no native window.prompt). Cancel
+            // keeps the old fallback semantics: use default and continue.
+            const runSequentialPrompts = async () => {
+              try {
+                for (const v of vars) {
+                  const key = String(v && v.key ? v.key : '');
+                  if (!key) continue;
+                  const label = v.label || key;
+                  const def = v.default || '';
+                  values[key] = await new Promise((resolve) => {
+                    const hostId = '__rr_var_prompt_overlay__';
+                    const old = document.getElementById(hostId);
+                    if (old) old.remove();
+                    const returnFocus =
+                      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+                    const el = (tag, css, text) => {
+                      const node = document.createElement(tag);
+                      if (css) node.style.cssText = css;
+                      if (text) node.textContent = text;
+                      return node;
+                    };
+                    const host = el('div');
+                    host.id = hostId;
+                    host.style.cssText =
+                      'position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:2147483646;display:flex;align-items:center;justify-content:center';
+                    const panel = el(
+                      'div',
+                      'background:#fff;color:#111;border-radius:8px;width:min(420px,96vw);box-sizing:border-box;box-shadow:0 8px 24px rgba(0,0,0,.2);padding:16px;font-family:system-ui,sans-serif',
+                    );
+                    panel.setAttribute('role', 'dialog');
+                    panel.setAttribute('aria-modal', 'true');
+                    const title = el('div', 'font-size:15px;font-weight:600;margin-bottom:12px');
+                    title.id = '__rr_var_prompt_title__';
+                    panel.setAttribute('aria-labelledby', title.id);
+                    const form = document.createElement('form');
+                    const input = el(
+                      'input',
+                      'width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #d0d7de;border-radius:6px',
+                    );
+                    input.type = 'text';
+                    input.value = def;
+                    const actions = el('div', 'display:flex;gap:8px;margin-top:12px');
+                    const ok = el(
+                      'button',
+                      'background:#0969da;color:#fff;border:none;padding:8px 16px;border-radius:6px;cursor:pointer',
+                    );
+                    ok.type = 'submit';
+                    const cancel = el(
+                      'button',
+                      'background:#f3f4f6;color:#111;border:1px solid #d0d7de;padding:8px 16px;border-radius:6px;cursor:pointer',
+                    );
+                    cancel.type = 'button';
+                    let done = false;
+                    const syncLocale = () => {
+                      if (!host.isConnected) return void localeListeners.delete(syncLocale);
+                      title.textContent = tr(2, { label, key });
+                      input.setAttribute('aria-label', title.textContent);
+                      ok.textContent = tr(5);
+                      cancel.textContent = tr(6);
+                    };
+                    localeListeners.add(syncLocale);
+                    const onKey = (e) => {
+                      if (e.key === 'Escape') {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        cleanup(def);
+                      } else if (e.key === 'Tab') {
+                        const items = [input, ok, cancel];
+                        const idx = items.indexOf(document.activeElement);
+                        if (idx < 0) {
+                          e.preventDefault();
+                          input.focus();
+                        } else if (e.shiftKey && idx === 0) {
+                          e.preventDefault();
+                          cancel.focus();
+                        } else if (!e.shiftKey && idx === items.length - 1) {
+                          e.preventDefault();
+                          input.focus();
+                        }
+                      }
+                    };
+                    const cleanup = (val) => {
+                      if (done) return;
+                      done = true;
+                      localeListeners.delete(syncLocale);
+                      document.removeEventListener('keydown', onKey, true);
+                      try {
+                        host.remove();
+                      } catch {}
+                      if (returnFocus && returnFocus.isConnected) {
+                        try {
+                          returnFocus.focus({ preventScroll: true });
+                        } catch {}
+                      }
+                      resolve(val);
+                    };
+                    document.addEventListener('keydown', onKey, true);
+                    cancel.onclick = () => cleanup(def);
+                    form.onsubmit = (e) => {
+                      e.preventDefault();
+                      cleanup(input.value);
+                    };
+                    actions.append(ok, cancel);
+                    form.append(input, actions);
+                    panel.append(title, form);
+                    host.append(panel);
+                    document.documentElement.appendChild(host);
+                    syncLocale();
+                    input.focus();
+                    try {
+                      input.select();
+                    } catch {}
+                  });
+                }
+                sendResponse({ success: true, values });
+              } catch (e) {
+                sendResponse({
+                  success: false,
+                  error: String(e && e.message ? e.message : e),
+                });
+              }
+            };
+            void runSequentialPrompts();
             return true;
           }
           // Build overlay form

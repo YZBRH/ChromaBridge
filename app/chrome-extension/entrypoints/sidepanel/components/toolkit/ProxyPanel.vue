@@ -16,7 +16,9 @@ import {
 } from 'chromabridge-shared';
 import type { ToolkitStatus } from '@/entrypoints/background/toolkit';
 import { handleRovingKeydown } from '@/common/toolkit/roving';
+import { msg } from '@/common/i18n/localized-message';
 import { useUiLocale } from '@/entrypoints/shared/composables';
+import { confirmDialog } from '@/entrypoints/shared/dialogs';
 import {
   liveSegment,
   localizeToolkitDataLabel,
@@ -278,7 +280,7 @@ function addProfile(): void {
   proxyError.clear();
 }
 
-function removeProfile(profile: ProxyProfile): void {
+async function removeProfile(profile: ProxyProfile): Promise<void> {
   if (proxy.value.profiles.length <= 1) {
     proxyError.set('toolkitNetwork.proxy.keepOneServer');
     return;
@@ -291,12 +293,13 @@ function removeProfile(profile: ProxyProfile): void {
         : t('toolkitNetwork.proxy.removeActiveNoFallback')
       : '';
   if (
-    !confirm(
-      t('toolkitNetwork.proxy.removeServerConfirm', {
+    !(await confirmDialog({
+      title: msg('toolkitNetwork.proxy.removeServerConfirm', {
         name: label(profile.name),
         activeNote,
       }),
-    )
+      tone: 'danger',
+    }))
   ) {
     return;
   }
@@ -445,10 +448,15 @@ function addChain(): void {
   proxy.value.enabled = true;
 }
 
-function removeChain(id: string): void {
+async function removeChain(id: string): Promise<void> {
   const chain = proxy.value.chains.find((item) => item.id === id);
   if (!chain) return;
-  if (!confirm(t('toolkitNetwork.proxy.removeChainConfirm', { name: label(chain.name) }))) {
+  if (
+    !(await confirmDialog({
+      title: msg('toolkitNetwork.proxy.removeChainConfirm', { name: label(chain.name) }),
+      tone: 'danger',
+    }))
+  ) {
     return;
   }
   proxy.value.chains = proxy.value.chains.filter((item) => item.id !== id);

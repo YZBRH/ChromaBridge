@@ -29,6 +29,7 @@ import type {
 } from '../../core/props-bridge';
 import { Disposer } from '../../utils/disposables';
 import { editorT as t } from '../../utils/i18n';
+import { showConfirmDialog } from '../confirm-dialog';
 import type { DesignControl } from './types';
 
 // =============================================================================
@@ -38,6 +39,8 @@ import type { DesignControl } from './types';
 export interface PropsPanelOptions {
   container: HTMLElement;
   propsBridge: PropsBridge;
+  /** Shadow UI root used for modal overlays (falls back to the panel root). */
+  overlayRoot?: HTMLElement;
 }
 
 export interface PropsPanel extends DesignControl {
@@ -975,8 +978,15 @@ export function createPropsPanel(options: PropsPanelOptions): PropsPanel {
       return;
     }
 
-    // Confirm with user
-    const confirmed = window.confirm(t('overlayScripts.webEditor.props.earlyInjectionConfirm'));
+    // Confirm in-extension; browser window.confirm would drop out of the shadow UI.
+    const confirmed = await showConfirmDialog({
+      container: options.overlayRoot ?? root,
+      titleKey: 'common.confirmAction',
+      messageKey: 'overlayScripts.webEditor.props.earlyInjectionConfirm',
+      confirmLabelKey: 'common.confirm',
+      cancelLabelKey: 'common.cancel',
+      danger: true,
+    });
     if (!confirmed) return;
 
     try {

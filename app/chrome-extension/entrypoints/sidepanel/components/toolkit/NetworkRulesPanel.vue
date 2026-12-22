@@ -13,7 +13,9 @@ import {
 import type { ToolkitStatus } from '@/entrypoints/background/toolkit';
 import { NETWORK_PRESETS, applyNetworkPreset } from '@/common/toolkit/http-presets';
 import { handleRovingKeydown } from '@/common/toolkit/roving';
+import { msg } from '@/common/i18n/localized-message';
 import { useUiLocale } from '@/entrypoints/shared/composables';
+import { confirmDialog } from '@/entrypoints/shared/dialogs';
 import NetworkInterceptPanel from './NetworkInterceptPanel.vue';
 import SiteGroupsPanel from './SiteGroupsPanel.vue';
 import UaPresetPicker from './UaPresetPicker.vue';
@@ -146,14 +148,15 @@ function addProfile(): void {
   network.value.activeProfileId = next.id;
 }
 
-function removeProfile(): void {
+async function removeProfile(): Promise<void> {
   if (network.value.profiles.length <= 1 || !profile.value) return;
   if (
-    !confirm(
-      t('toolkitNetwork.networkRules.deleteProfileConfirm', {
+    !(await confirmDialog({
+      title: msg('toolkitNetwork.networkRules.deleteProfileConfirm', {
         name: profileLabel(profile.value.name),
       }),
-    )
+      tone: 'danger',
+    }))
   )
     return;
   const id = profile.value.id;
@@ -249,9 +252,14 @@ function removeUaHeader(): void {
   }
 }
 
-function clearLegacyUa(): void {
+async function clearLegacyUa(): Promise<void> {
   if (!props.settings.ua.enabled) return;
-  if (!confirm(t('toolkitNetwork.networkRules.clearLegacyUaConfirm'))) {
+  if (
+    !(await confirmDialog({
+      title: msg('toolkitNetwork.networkRules.clearLegacyUaConfirm'),
+      tone: 'danger',
+    }))
+  ) {
     return;
   }
   ua.value.enabled = false;

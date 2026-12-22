@@ -105,7 +105,9 @@ import type { NodeBase } from '@/entrypoints/background/record-replay/types';
 import { validateNodeWithRegistry } from '@/entrypoints/popup/components/builder/model/ui-nodes';
 import { BACKGROUND_MESSAGE_TYPES } from '@/common/message-types';
 import PropertyFromSpec from '@/entrypoints/popup/components/builder/components/properties/PropertyFromSpec.vue';
+import { msg } from '@/common/i18n/localized-message';
 import { useUiLocale } from '@/entrypoints/shared/composables';
+import { promptDialog } from '@/entrypoints/shared/dialogs';
 
 const { t } = useUiLocale();
 const props = defineProps<{
@@ -271,8 +273,8 @@ const whileJson = computed({
   },
 });
 
-function onCreateSubflow() {
-  const id = prompt(t('popup.property.subflowIdPrompt'));
+async function onCreateSubflow() {
+  const id = await promptDialog({ title: msg('popup.property.subflowIdPrompt') });
   if (!id) return;
   // Emit kebab-case event to match parent template listener
   emit('create-subflow', id);

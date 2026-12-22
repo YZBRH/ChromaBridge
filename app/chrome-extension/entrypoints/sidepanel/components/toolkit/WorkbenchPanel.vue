@@ -43,7 +43,9 @@ import {
   WorkbenchEnvironmentError,
   type WorkbenchEnvironment,
 } from '@/common/toolkit/workbench-environments';
+import { msg } from '@/common/i18n/localized-message';
 import { useUiLocale } from '@/entrypoints/shared/composables/useUiLocale';
+import { confirmDialog, promptDialog } from '@/entrypoints/shared/dialogs';
 import {
   liveSegment,
   localizeToolkitDataLabel,
@@ -803,9 +805,11 @@ async function loadCurrentAndReplay(): Promise<void> {
   const loaded = await loadCurrent();
   if (!loaded) return;
   if (needsReplayConfirmation(method.value)) {
-    const confirmed = window.confirm(
-      t('toolkitWorkbench.replayConfirm', { method: method.value, url: url.value }),
-    );
+    const confirmed = await confirmDialog({
+      title: msg('common.confirmAction'),
+      message: msg('toolkitWorkbench.replayConfirm', { method: method.value, url: url.value }),
+      tone: 'danger',
+    });
     if (!confirmed) {
       noticeKind.value = 'ok';
       notice.set('toolkitWorkbench.replayCancelled');
@@ -2024,9 +2028,11 @@ async function replayHistory(entry: HistoryEntry, sendNow: boolean): Promise<voi
   restoreHistory(entry);
   if (!sendNow) return;
   if (needsReplayConfirmation(entry.method)) {
-    const confirmed = window.confirm(
-      t('toolkitWorkbench.replayConfirm', { method: entry.method, url: entry.url }),
-    );
+    const confirmed = await confirmDialog({
+      title: msg('common.confirmAction'),
+      message: msg('toolkitWorkbench.replayConfirm', { method: entry.method, url: entry.url }),
+      tone: 'danger',
+    });
     if (!confirmed) {
       noticeKind.value = 'ok';
       notice.set('toolkitWorkbench.replayCancelled');
@@ -2135,7 +2141,13 @@ function compareCurrentWithHistory(): void {
 }
 
 async function clearHistory(): Promise<void> {
-  if (!confirm(t('toolkitWorkbench.confirmClearHistory'))) return;
+  if (
+    !(await confirmDialog({
+      title: msg('toolkitWorkbench.confirmClearHistory'),
+      tone: 'danger',
+    }))
+  )
+    return;
   history.value = [];
   selectedHistoryIds.value = [];
   diffOpen.value = false;
@@ -2400,12 +2412,13 @@ async function submitCollectionDialog(): Promise<void> {
 
 async function deleteCollection(collection: WorkbenchCollection): Promise<void> {
   if (
-    !confirm(
-      t('toolkitWorkbench.confirmDeleteCollection', {
+    !(await confirmDialog({
+      title: msg('toolkitWorkbench.confirmDeleteCollection', {
         name: collection.name,
         count: collection.items.length,
       }),
-    )
+      tone: 'danger',
+    }))
   )
     return;
   const next = collections.value.filter((item) => item.id !== collection.id);
@@ -2441,7 +2454,12 @@ async function renameSavedRequest(
   collection: WorkbenchCollection,
   item: SavedRequest,
 ): Promise<void> {
-  const name = window.prompt(t('toolkitWorkbench.renameRequestPrompt'), item.name);
+  const name = await promptDialog({
+    title: msg('toolkitWorkbench.renameRequestPrompt'),
+    defaultValue: item.name,
+    placeholder: item.name,
+    confirmLabel: msg('common.confirm'),
+  });
   if (name === null) return;
   const trimmed = name.trim();
   if (!trimmed || trimmed === item.name) return;
@@ -2464,12 +2482,13 @@ async function deleteSavedRequest(
   item: SavedRequest,
 ): Promise<void> {
   if (
-    !confirm(
-      t('toolkitWorkbench.confirmDeleteRequest', {
+    !(await confirmDialog({
+      title: msg('toolkitWorkbench.confirmDeleteRequest', {
         collection: collection.name,
         item: item.name,
       }),
-    )
+      tone: 'danger',
+    }))
   )
     return;
   const next = collections.value.map((entry) =>
@@ -2587,10 +2606,16 @@ function createEnvironment(): void {
   void persistEnvironments(liveSegment('toolkitWorkbench.environmentCreated'));
 }
 
-function deleteEnvironment(): void {
+async function deleteEnvironment(): Promise<void> {
   const target = activeEnvironment.value;
   if (!target) return;
-  if (!confirm(t('toolkitWorkbench.confirmDeleteEnv', { name: envLabel(target.name) }))) return;
+  if (
+    !(await confirmDialog({
+      title: msg('toolkitWorkbench.confirmDeleteEnv', { name: envLabel(target.name) }),
+      tone: 'danger',
+    }))
+  )
+    return;
   const next = environments.value.filter((environment) => environment.id !== target.id);
   environments.value = next;
   activeEnvId.value = next[0]?.id ?? '';

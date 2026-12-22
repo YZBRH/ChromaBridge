@@ -9,7 +9,9 @@ import {
   type ProxyPoolMember,
   type WebToolkitSettings,
 } from 'chromabridge-shared';
+import { msg } from '@/common/i18n/localized-message';
 import { useUiLocale } from '@/entrypoints/shared/composables';
+import { confirmDialog } from '@/entrypoints/shared/dialogs';
 import { localizeToolkitDataLabel, useLiveText } from './toolkit-messages';
 import './toolkit-ui.css';
 
@@ -152,7 +154,7 @@ function addPool(): void {
   notice.set('toolkitNetwork.proxyPool.created');
 }
 
-function removePool(pool: ProxyPool): void {
+async function removePool(pool: ProxyPool): Promise<void> {
   const fallback = proxy.value.profiles.find((item) => item.id === proxy.value.activeProfileId);
   const activeNote =
     proxy.value.activePoolId === pool.id
@@ -161,7 +163,13 @@ function removePool(pool: ProxyPool): void {
         : t('toolkitNetwork.proxyPool.removeActiveNoFallback')
       : '';
   if (
-    !confirm(t('toolkitNetwork.proxyPool.removeConfirm', { name: label(pool.name), activeNote }))
+    !(await confirmDialog({
+      title: msg('toolkitNetwork.proxyPool.removeConfirm', {
+        name: label(pool.name),
+        activeNote,
+      }),
+      tone: 'danger',
+    }))
   ) {
     return;
   }
@@ -241,12 +249,13 @@ async function removeMember(member: ProxyPoolMember): Promise<void> {
       ? `\n\n${t('toolkitNetwork.proxyPool.removeMemberActiveNote')}`
       : '';
   if (
-    !confirm(
-      t('toolkitNetwork.proxyPool.removeMemberConfirm', {
+    !(await confirmDialog({
+      title: msg('toolkitNetwork.proxyPool.removeMemberConfirm', {
         url: displayUrl(member.url),
         note: activeNote,
       }),
-    )
+      tone: 'danger',
+    }))
   )
     return;
   const previousMembers = pool.members;
@@ -278,7 +287,13 @@ async function removeDeadMembers(): Promise<void> {
     notice.set('toolkitNetwork.proxyPool.noDeadMembers');
     return;
   }
-  if (!confirm(t('toolkitNetwork.proxyPool.deleteDeadConfirm', { count: dead.length }))) return;
+  if (
+    !(await confirmDialog({
+      title: msg('toolkitNetwork.proxyPool.deleteDeadConfirm', { count: dead.length }),
+      tone: 'danger',
+    }))
+  )
+    return;
   const previousMembers = pool.members;
   const previousActive = pool.activeMemberId;
   pool.members = pool.members.filter((member) => member.alive !== false);
@@ -531,7 +546,13 @@ async function testAll(scope: 'batch' | 'all' = 'batch'): Promise<void> {
               })
             : ''
         }`;
-  if (!confirm(t('toolkitNetwork.proxyPool.testAllConfirm', { scope: scopeText }))) {
+  if (
+    !(await confirmDialog({
+      title: msg('common.confirmAction'),
+      message: msg('toolkitNetwork.proxyPool.testAllConfirm', { scope: scopeText }),
+      tone: 'danger',
+    }))
+  ) {
     return;
   }
   const summary = await runTestBatch(pool.members.slice(0, limit));
@@ -565,7 +586,15 @@ async function testAll(scope: 'batch' | 'all' = 'batch'): Promise<void> {
 
 async function testSingle(member: ProxyPoolMember): Promise<void> {
   if (testProgress.running) return;
-  if (!confirm(t('toolkitNetwork.proxyPool.testSingleConfirm', { url: displayUrl(member.url) }))) {
+  if (
+    !(await confirmDialog({
+      title: msg('common.confirmAction'),
+      message: msg('toolkitNetwork.proxyPool.testSingleConfirm', {
+        url: displayUrl(member.url),
+      }),
+      tone: 'danger',
+    }))
+  ) {
     return;
   }
   testProgress.total = 1;
@@ -592,7 +621,13 @@ async function fetchFofa(): Promise<void> {
     notice.set('toolkitNetwork.proxyPool.fofaKeyRequired');
     return;
   }
-  if (!confirm(t('toolkitNetwork.proxyPool.fofaConfirm', { count: FOFA_TEST_BATCH }))) {
+  if (
+    !(await confirmDialog({
+      title: msg('common.confirmAction'),
+      message: msg('toolkitNetwork.proxyPool.fofaConfirm', { count: FOFA_TEST_BATCH }),
+      tone: 'danger',
+    }))
+  ) {
     return;
   }
   const before = new Set(pool.members.map((member) => member.url));

@@ -3381,6 +3381,85 @@ const SHADOW_HOST_STYLES = /* css */ `
   }
 
   /* ==========================================================================
+   * In-overlay Confirm Dialog (replaces window.confirm)
+   * ========================================================================== */
+
+  .we-confirm-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 20000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: rgba(15, 23, 42, 0.42);
+    font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--we-text-primary);
+  }
+
+  .we-confirm-dialog {
+    width: min(420px, calc(100vw - 32px));
+    max-height: calc(100vh - 32px);
+    overflow: auto;
+    padding: 18px;
+    background: #ffffff;
+    color: #0f172a;
+    border: 1px solid var(--we-border-subtle);
+    border-radius: 10px;
+    box-shadow: 0 24px 64px -16px rgba(15, 23, 42, 0.45);
+  }
+
+  .we-confirm-dialog:focus {
+    outline: none;
+  }
+
+  .we-confirm-dialog--danger {
+    border-color: var(--we-accent-danger-border);
+  }
+
+  .we-confirm-title {
+    margin: 0;
+    color: #0f172a;
+    font-size: 14px;
+    font-weight: 650;
+    line-height: 1.4;
+  }
+
+  .we-confirm-message {
+    margin: 10px 0 0;
+    color: #475569;
+    font-size: 12px;
+    line-height: 1.6;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+  }
+
+  .we-confirm-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 16px;
+  }
+
+  .we-confirm-actions .we-btn {
+    padding: 6px 12px;
+    font-size: 12px;
+  }
+
+  .we-confirm-danger {
+    background: #dc2626;
+    color: #ffffff;
+    border-color: #b91c1c;
+  }
+
+  .we-confirm-danger:hover:not(:disabled) {
+    background: #b91c1c;
+    border-color: #991b1b;
+  }
+
+  /* ==========================================================================
    * Color Field (Phase 4.4)
    * ========================================================================== */
 

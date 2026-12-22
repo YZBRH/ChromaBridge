@@ -537,6 +537,7 @@ export function createPropertyPanel(options: PropertyPanelOptions): PropertyPane
   // Initialize Props Panel (Phase 7.3)
   propsPanel = createPropsPanel({
     container: propsPanelContainer,
+    overlayRoot: options.container,
     propsBridge: options.propsBridge,
   });
 

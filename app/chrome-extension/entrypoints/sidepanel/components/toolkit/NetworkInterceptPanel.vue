@@ -18,7 +18,9 @@ import {
   toWireRawMessage,
 } from '@/common/toolkit/http';
 import { handleRovingKeydown } from '@/common/toolkit/roving';
+import { msg } from '@/common/i18n/localized-message';
 import { useUiLocale } from '@/entrypoints/shared/composables';
+import { confirmDialog } from '@/entrypoints/shared/dialogs';
 import HttpMessageEditor from './HttpMessageEditor.vue';
 import { useLiveText } from './toolkit-messages';
 import './toolkit-ui.css';
@@ -512,7 +514,10 @@ async function restart(): Promise<void> {
   if (busy.value || tabId.value === null) return;
   if (
     records.value.length &&
-    !confirm(t('toolkitNetwork.intercept.restartConfirm', { count: records.value.length }))
+    !(await confirmDialog({
+      title: msg('toolkitNetwork.intercept.restartConfirm', { count: records.value.length }),
+      tone: 'danger',
+    }))
   ) {
     if (configDirty.value) notice.set('toolkitNetwork.intercept.cancelRestart');
     else notice.clear();
@@ -652,11 +657,17 @@ function forwardRequest(): void {
   });
 }
 
-function dropRequest(): void {
+async function dropRequest(): Promise<void> {
   const target = selected.value
     ? `${selected.value.method} ${shortUrl(selected.value.url)}`
     : t('toolkitNetwork.intercept.currentRequest');
-  if (!confirm(t('toolkitNetwork.intercept.dropConfirm', { target }))) return;
+  if (
+    !(await confirmDialog({
+      title: msg('toolkitNetwork.intercept.dropConfirm', { target }),
+      tone: 'danger',
+    }))
+  )
+    return;
   void act('drop');
 }
 
@@ -704,7 +715,12 @@ async function batchDrop(): Promise<void> {
     return;
   }
   if (busy.value || !records.value.length || tabId.value === null) return;
-  if (!confirm(t('toolkitNetwork.intercept.batchDropConfirm', { count: records.value.length })))
+  if (
+    !(await confirmDialog({
+      title: msg('toolkitNetwork.intercept.batchDropConfirm', { count: records.value.length }),
+      tone: 'danger',
+    }))
+  )
     return;
   busy.value = true;
   error.clear();

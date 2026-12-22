@@ -250,6 +250,8 @@
         {{ t.message }}
       </div>
     </div>
+
+    <AppDialogHost />
   </div>
   <!-- Rename dialog -->
   <!-- The dialog is a root sibling of .builder-page, so it carries rr-theme
@@ -294,6 +296,7 @@ import type { JsonObject } from '@/entrypoints/background/record-replay-v3/domai
 import type { TriggerSpec } from '@/entrypoints/background/record-replay-v3/domain/triggers';
 import { useDocumentTitle, useRRV3Rpc, useUiLocale } from '@/entrypoints/shared/composables';
 import LanguageToggle from '@/entrypoints/shared/components/LanguageToggle.vue';
+import AppDialogHost from '@/entrypoints/shared/components/AppDialogHost.vue';
 import {
   flowV2ToV3ForRpc,
   flowV3ToV2ForBuilder,

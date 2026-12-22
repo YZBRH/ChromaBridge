@@ -7,7 +7,9 @@ import {
   type UaGroup,
   type WebToolkitSettings,
 } from 'chromabridge-shared';
+import { msg } from '@/common/i18n/localized-message';
 import { useUiLocale } from '@/entrypoints/shared/composables';
+import { confirmDialog } from '@/entrypoints/shared/dialogs';
 import { localizeToolkitDataLabel } from './toolkit-messages';
 import './toolkit-ui.css';
 
@@ -93,7 +95,7 @@ function toggleGroup(group: UaGroup): void {
   editingGroupId.value = editingGroupId.value === group.id ? '' : group.id;
 }
 
-function removeGroup(group: UaGroup): void {
+async function removeGroup(group: UaGroup): Promise<void> {
   const index = ua.value.groups.findIndex((item) => item.id === group.id);
   if (index < 0) return;
   const usedBy = props.settings.network.profiles.filter((profile) =>
@@ -103,12 +105,13 @@ function removeGroup(group: UaGroup): void {
     ? t('toolkitNetwork.siteGroups.removeReferenceNote', { count: usedBy.length })
     : '';
   if (
-    !confirm(
-      t('toolkitNetwork.siteGroups.removeConfirm', {
+    !(await confirmDialog({
+      title: msg('toolkitNetwork.siteGroups.removeConfirm', {
         name: label(group.name) || t('toolkitNetwork.common.unnamedGroup'),
         note: referenceNote,
       }),
-    )
+      tone: 'danger',
+    }))
   ) {
     return;
   }

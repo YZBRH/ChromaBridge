@@ -459,6 +459,7 @@ import {
 } from '@/common/i18n/localized-message';
 import { localizeParserWarning } from '@/common/i18n/parser-warnings';
 import { useUiLocale } from '@/entrypoints/shared/composables';
+import { confirmDialog } from '@/entrypoints/shared/dialogs';
 
 const { t, locale } = useUiLocale();
 
@@ -682,9 +683,12 @@ function draftIsDirty(): boolean {
   return !!draft.value && JSON.stringify(draft.value) !== draftBaseline;
 }
 
-function confirmDiscardDraft(): boolean {
+async function confirmDiscardDraft(): Promise<boolean> {
   if (!draftIsDirty()) return true;
-  return confirm(t('sidepanel.userscripts.confirmDiscard'));
+  return await confirmDialog({
+    title: msg('sidepanel.userscripts.confirmDiscard'),
+    tone: 'danger',
+  });
 }
 
 async function load() {
@@ -957,8 +961,8 @@ watch(locale, () => {
   newScriptDefaultCode = next;
 });
 
-function createNew() {
-  if (!confirmDiscardDraft()) return;
+async function createNew() {
+  if (!(await confirmDiscardDraft())) return;
   isNew.value = true;
   newScriptDefaultCode = t('sidepanel.userscripts.newScriptCode');
   draft.value = {
@@ -976,7 +980,7 @@ function createNew() {
   scrollToEditor();
 }
 
-function edit(script: UserScript) {
+async function edit(script: UserScript) {
   if (script.builtin) {
     flash(msg('sidepanel.userscripts.builtinReadonly'), 'warn');
     return;
@@ -985,7 +989,7 @@ function edit(script: UserScript) {
     scrollToEditor();
     return;
   }
-  if (!confirmDiscardDraft()) return;
+  if (!(await confirmDiscardDraft())) return;
   isNew.value = false;
   newScriptDefaultCode = '';
   draft.value = { ...script };
@@ -993,8 +997,8 @@ function edit(script: UserScript) {
   scrollToEditor();
 }
 
-function cancelEdit() {
-  if (!confirmDiscardDraft()) return;
+async function cancelEdit() {
+  if (!(await confirmDiscardDraft())) return;
   draft.value = null;
   draftBaseline = '';
   newScriptDefaultCode = '';
@@ -1050,7 +1054,12 @@ async function remove(script: UserScript) {
     flash(msg('sidepanel.userscripts.builtinDelete'), 'warn');
     return;
   }
-  if (!confirm(t('sidepanel.userscripts.confirmDelete', { name: displayScriptName(script) }))) {
+  if (
+    !(await confirmDialog({
+      title: msg('sidepanel.userscripts.confirmDelete', { name: displayScriptName(script) }),
+      tone: 'danger',
+    }))
+  ) {
     return;
   }
   const index = scripts.value.findIndex((item) => item.id === script.id);

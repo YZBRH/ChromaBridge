@@ -230,7 +230,9 @@ import { computed, ref, watch } from 'vue';
 import type { FlowId, TriggerId } from '@/entrypoints/background/record-replay-v3/domain/ids';
 import type { JsonObject } from '@/entrypoints/background/record-replay-v3/domain/json';
 import type { TriggerSpec } from '@/entrypoints/background/record-replay-v3/domain/triggers';
+import { msg } from '@/common/i18n/localized-message';
 import { useRRV3Rpc, useUiLocale } from '@/entrypoints/shared/composables';
+import { confirmDialog } from '@/entrypoints/shared/dialogs';
 import { toast } from '@/entrypoints/popup/components/builder/model/toast';
 
 const { t, locale } = useUiLocale();
@@ -565,7 +567,10 @@ async function submitEditor(): Promise<void> {
 async function removePanelTrigger(trigger: TriggerSpec): Promise<void> {
   if (!isPanelManaged(trigger)) return;
 
-  const confirmed = confirm(t('popup.triggerPanel.confirmDelete', { id: trigger.id }));
+  const confirmed = await confirmDialog({
+    title: msg('popup.triggerPanel.confirmDelete', { id: trigger.id }),
+    tone: 'danger',
+  });
   if (!confirmed) return;
 
   if (busyIds.value[trigger.id]) return;
