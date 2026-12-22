@@ -1,6 +1,8 @@
 # Changelog
 
-## [Unreleased]
+## [1.0.1] - 2026-12-21
+
+界面本地化与布局修复版本，集中修复中文 / English 实时切换（`uiLocale`）时的布局、混合语言文案与实时更新问题，并纳入透明背景「Prism Bridge · 棱镜霁桥」Logo（v4）与应用内弹窗 / 提示替换原生 `alert` / `confirm` / `prompt`；功能集合、扩展 ID、默认端口、配对方式与设置兼容性不变；manifest、转发器 `PRODUCT_VERSION` 与所有包版本统一为 `1.0.1`。
 
 ### Changed
 
@@ -9,13 +11,6 @@
 ### Fixed
 
 - **应用内弹窗与提示**：扩展页面与注入浮层不再调用浏览器原生 `alert` / `confirm` / `prompt`。新增共享应用内确认框、输入框与 toast 宿主（支持中文 / English、明暗主题、焦点陷阱、Esc 取消与焦点恢复）；工作流错误改用非阻塞通知；Web Editor 与无障碍助手的参数收集改用 Shadow DOM / 页面内自定义浮层；仅破坏性操作、会触发外部写操作或刷新页面的操作保留确认。
-
-## [1.0.1] - 2026-12-21
-
-界面本地化与布局修复版本，集中修复中文 / English 实时切换（`uiLocale`）时的布局、混合语言文案与实时更新问题；功能集合、扩展 ID、默认端口、配对方式与设置兼容性不变；manifest、转发器 `PRODUCT_VERSION` 与所有包版本统一为 `1.0.1`。
-
-### Fixed
-
 - **双语切换布局（全页面）**：修复 popup、builder、welcome、安装页、侧边栏、工具集、用户脚本、工作流与 response viewer 在中文 / English 实时切换时的布局与溢出问题；`LanguageToggle` 改为固定宽度，切换时不再挤压相邻控件。
 - **popup / builder**：修复 popup 头部、记录行与工具磁贴的双语换行与对齐；修复 builder 顶栏、触发器面板与重命名标题的布局抖动，统一属性表单与字段选择器的混合语言文案。
 - **注入浮层与注入脚本**：修复元素标注（Element Marker）浮层挂载位置并适配响应式尺寸；修复录制器控件溢出并让步骤文案随录制实时更新；代理提示支持窄宽度换行；修复元素选择器令牌 / 底栏布局与无障碍助手的本地化显示。
@@ -25,8 +20,8 @@
 
 ### Verification
 
-- 扩展 **152 files / 1,646 passed / 1 skipped**；转发器 **15 suites / 362 passed**（+1 snapshot）；agent-guide 12/12；`check-manifest-version` 5/5；`pnpm typecheck`、ESLint、Prettier 与 `pnpm check:version` 通过。
-- 发布产物：`releases/v1.0.1/` 提供扩展包 `chromabridge-extension-v1.0.1.zip`（**2,818,879 B**，96 个 zip 条目；解包 **10,376,910 B** / **79** 个文件）、单文件转发器 `chromabridge-bridge-v1.0.1.mjs`（**1,138,747 B**）、完整文档、许可文本与 `SHA256SUMS.txt`。运行要求：**Node.js 22+**，Chrome / Chromium **116+**。
+- 扩展 **155 files / 1,656 passed / 1 skipped**；转发器 **15 suites / 362 passed**（+1 snapshot）；agent-guide 12/12；`check-manifest-version` 5/5；`pnpm typecheck`、ESLint、Prettier 与 `pnpm check:version` 通过。
+- 发布产物：`releases/v1.0.1/` 提供扩展包 `chromabridge-extension-v1.0.1.zip`（**2,824,780 B**，97 个 zip 条目；解包 **10,397,468 B** / **80** 个文件）、单文件转发器 `chromabridge-bridge-v1.0.1.mjs`（**1,138,751 B**）、完整文档、许可文本与 `SHA256SUMS.txt`。运行要求：**Node.js 22+**，Chrome / Chromium **116+**。
 
 ## [1.0.0] - 2026-12-21
 
