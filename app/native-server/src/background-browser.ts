@@ -6,11 +6,11 @@
  * pairing token. Tool calls without an explicit `instanceId` are routed to this
  * instance, so the user's own browser is not disturbed.
  */
-import { spawn, type ChildProcess } from 'node:child_process';
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { dirname, join, resolve as resolvePath, sep } from 'node:path';
+import { basename, dirname, join, resolve as resolvePath, sep } from 'node:path';
 
 /** Root for temporary, per-instance profiles owned by the bridge. */
 export function managedInstancesRoot(): string {
@@ -45,6 +45,14 @@ export interface BackgroundBrowserStartOptions {
   mode?: BackgroundBrowserMode;
   /** Override window visibility for this start. */
   headless?: boolean;
+  /** Anti-detection launch hardening (opt-in; default off). */
+  stealth?: boolean;
+  /** IANA timezone for stealth mode (e.g. America/New_York). */
+  timezone?: string;
+  /** Locale for stealth mode (e.g. en-US). */
+  locale?: string;
+  /** Explicit User-Agent override for stealth mode. */
+  userAgent?: string;
   /**
    * Named persistent profile (letters/digits/._-, max 32). Selects
    * ~/.config/chrome-mcp-plus/profiles/<name> and implies regular mode.
@@ -70,6 +78,14 @@ export interface BackgroundBrowserOptions {
   /** Default mode when a start does not specify one. */
   mode?: BackgroundBrowserMode;
   headless?: boolean;
+  /** Default anti-detection hardening for starts that do not override it. */
+  stealth?: boolean;
+  /** Default IANA timezone for stealth mode. */
+  timezone?: string;
+  /** Default locale for stealth mode. */
+  locale?: string;
+  /** Explicit User-Agent override for stealth mode. */
+  userAgent?: string;
   /**
    * Explicit retained profile for a single-instance private start. Honored from
    * the legacy `--background-profile` / CHROME_MCP_BACKGROUND_PROFILE flags;
@@ -113,6 +129,12 @@ export interface BackgroundBrowserStatus {
   extensionPath: string | null;
   profileDir: string | null;
   headless: boolean;
+  /** True when the instance was launched with anti-detection hardening. */
+  stealth?: boolean;
+  /** Stealth timezone (null when unset or stealth is off). */
+  timezone?: string | null;
+  /** Stealth locale (null when unset or stealth is off). */
+  locale?: string | null;
   startedAt: number | null;
   lastUsedAt: number | null;
   lastError: string | null;
@@ -175,6 +197,69 @@ export function buildBackgroundBrowserEnv(
     env[key] = value;
   }
   return env;
+}
+
+/** Build the spawned browser env, applying stealth timezone while stripping CHROME_MCP_*. */
+export function buildBackgroundBrowserSpawnEnv(
+  source: NodeJS.ProcessEnv = process.env,
+  stealthOptions: { stealth?: boolean; timezone?: string | null } = {},
+): NodeJS.ProcessEnv {
+  const env = buildBackgroundBrowserEnv(source);
+  if (stealthOptions.stealth === true && stealthOptions.timezone) {
+    env.TZ = stealthOptions.timezone;
+  }
+  return env;
+}
+
+/**
+ * Validate an IANA timezone name.
+ *
+ * Reject flag-looking values (leading `-`/`+`, slashes at the edges) before
+ * asking Intl, so `--stealth-timezone --no-stealth` cannot swallow the next
+ * flag, then let Intl.DateTimeFormat reject names Chrome would silently treat
+ * as UTC.
+ */
+export function isValidIanaTimezone(value: unknown): boolean {
+  if (typeof value !== 'string') return false;
+  const tz = value.trim();
+  if (!/^[A-Za-z][A-Za-z0-9_+\-/]{0,63}$/.test(tz)) return false;
+  if (/\/\//.test(tz) || tz.endsWith('/')) return false;
+  try {
+    if (typeof Intl !== 'undefined' && typeof Intl.DateTimeFormat === 'function') {
+      const resolved = new Intl.DateTimeFormat('en-US', { timeZone: tz }).resolvedOptions()
+        .timeZone;
+      if (typeof resolved !== 'string' || !resolved) return false;
+    }
+  } catch {
+    return false;
+  }
+  return true;
+}
+
+/** Validate a BCP 47 language tag accepted by Chrome's --lang flag. */
+export function isValidStealthLocale(value: unknown): boolean {
+  if (typeof value !== 'string') return false;
+  const tag = value.trim();
+  if (!/^[A-Za-z][A-Za-z0-9-]{1,34}$/.test(tag)) return false;
+  if (/--/.test(tag) || tag.endsWith('-')) return false;
+  try {
+    if (typeof Intl !== 'undefined' && typeof Intl.getCanonicalLocales === 'function') {
+      const canonical = Intl.getCanonicalLocales(tag);
+      if (!Array.isArray(canonical) || canonical.length === 0) return false;
+    }
+  } catch {
+    return false;
+  }
+  return true;
+}
+
+/** Validate an explicit stealth User-Agent override (printable ASCII, bounded). */
+export function isValidStealthUserAgent(value: unknown): boolean {
+  if (typeof value !== 'string') return false;
+  const ua = value.trim();
+  if (ua.length < 1 || ua.length > 512) return false;
+  if (ua.startsWith('-')) return false;
+  return /^[\x20-\x7E]+$/.test(ua);
 }
 
 export interface NoSandboxDecision {
@@ -666,6 +751,189 @@ export interface BackgroundBrowserLaunchArgsOptions {
   headless: boolean;
   noSandbox?: boolean;
   windowSize?: string;
+  /** Opt-in anti-detection hardening (default false keeps legacy args). */
+  stealth?: boolean;
+  /** Stealth timezone; applied to the child env as TZ (POSIX). */
+  timezone?: string;
+  /** Stealth locale; applied as --lang / --accept-lang. */
+  locale?: string;
+  /** Explicit stealth User-Agent override. */
+  userAgent?: string;
+  /** Chrome major version used to build a realistic headless UA. */
+  chromeMajorVersion?: string | null;
+  /** Platform used to pick the UA platform token (defaults to process.platform). */
+  platform?: NodeJS.Platform;
+  /** RNG for stealth window-size selection (injectable for tests). */
+  random?: () => number;
+}
+
+/** Common desktop window sizes used to avoid a fixed 1280x800 fingerprint. */
+export const STEALTH_WINDOW_SIZES = [
+  [1280, 800],
+  [1366, 768],
+  [1440, 900],
+  [1536, 864],
+  [1920, 1080],
+] as const;
+
+/** Fallback Chrome major when the binary version cannot be detected. */
+export const DEFAULT_STEALTH_CHROME_MAJOR = '131';
+
+/** Pick a stealth window size; deterministic when `random` is supplied. */
+export function pickStealthWindowSize(random: () => number = Math.random): string {
+  const value = random();
+  const index = Number.isFinite(value)
+    ? Math.min(
+        STEALTH_WINDOW_SIZES.length - 1,
+        Math.max(0, Math.floor(value * STEALTH_WINDOW_SIZES.length)),
+      )
+    : 0;
+  const [width, height] = STEALTH_WINDOW_SIZES[index];
+  return `${width},${height}`;
+}
+
+/**
+ * Realistic Chrome UA without the HeadlessChrome token. Pass the detected
+ * browser major so the UA string matches UA-CH brands reported by the binary.
+ */
+export function buildStealthUserAgent(
+  options: { chromeMajorVersion?: string | null; platform?: NodeJS.Platform } = {},
+): string {
+  const platform = options.platform ?? process.platform;
+  const major = /^\d+$/.test(String(options.chromeMajorVersion ?? ''))
+    ? String(options.chromeMajorVersion)
+    : DEFAULT_STEALTH_CHROME_MAJOR;
+  const platformToken =
+    platform === 'win32'
+      ? 'Windows NT 10.0; Win64; x64'
+      : platform === 'darwin'
+        ? 'Macintosh; Intel Mac OS X 10_15_7'
+        : 'X11; Linux x86_64';
+  return `Mozilla/5.0 (${platformToken}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${major}.0.0.0 Safari/537.36`;
+}
+
+/**
+ * Infer a browser major from adjacent versioned install directories
+ * (e.g. `.../Application/150.0.7339.16/chrome.exe` or Chrome's versioned
+ * subfolder next to `Application/chrome.exe`). Works cross-platform and avoids
+ * spawning the browser on Windows, where `--version` opens a window/prints
+ * nothing useful.
+ */
+export function inferBrowserMajorFromInstallDir(browserPath: string): string | null {
+  const looksLikeVersion = (name: string): boolean => /^(\d+)\.\d+\.\d+(?:\.\d+)?$/.test(name);
+  const majored = (name: string): string | null => {
+    const match = /^(\d+)\./.exec(name);
+    return match ? match[1] : null;
+  };
+  try {
+    const dir = dirname(browserPath);
+    const ownName = basename(dir);
+    if (looksLikeVersion(ownName)) return majored(ownName);
+    const entries = readdirSync(dir, { withFileTypes: true });
+    const versions = entries
+      .filter((entry) => entry.isDirectory() && looksLikeVersion(entry.name))
+      .map((entry) => entry.name)
+      .sort((a, b) => {
+        const pa = a.split('.').map((part) => Number.parseInt(part, 10) || 0);
+        const pb = b.split('.').map((part) => Number.parseInt(part, 10) || 0);
+        for (let index = 0; index < Math.max(pa.length, pb.length); index++) {
+          const delta = (pa[index] ?? 0) - (pb[index] ?? 0);
+          if (delta !== 0) return delta;
+        }
+        return 0;
+      });
+    const newest = versions[versions.length - 1];
+    return newest ? majored(newest) : null;
+  } catch {
+    return null;
+  }
+}
+
+interface DetectBrowserVersionDeps {
+  /** Process env to strip before launching the probe (defaults to process.env). */
+  env?: NodeJS.ProcessEnv;
+  /** Platform override for tests (defaults to process.platform). */
+  platform?: NodeJS.Platform;
+  /** spawnSync override for tests. */
+  spawnSync?: typeof spawnSync;
+}
+
+const browserMajorVersionCache = new Map<string, string | null>();
+
+/** Clear the cached major-version probe results (tests / explicit refresh). */
+export function clearBrowserMajorVersionCache(): void {
+  browserMajorVersionCache.clear();
+}
+
+/** Best-effort browser major detection via `--version` (or Windows metadata). */
+export function detectBrowserMajorVersion(
+  browserPath: string,
+  deps: DetectBrowserVersionDeps = {},
+): string | null {
+  const platform = deps.platform ?? process.platform;
+  const cacheKey = `${platform}:${browserPath}`;
+  if (browserMajorVersionCache.has(cacheKey)) {
+    return browserMajorVersionCache.get(cacheKey) ?? null;
+  }
+
+  const parseVersion = (text: string): string | null => {
+    const match = /(\d+)\.\d+\.\d+/.exec(text);
+    return match ? match[1] : null;
+  };
+  const spawnFn = deps.spawnSync ?? spawnSync;
+  // Never leak CHROME_MCP_* (including the pairing token) into the probe process.
+  const probeEnv = buildBackgroundBrowserEnv(deps.env ?? process.env);
+  let detected: string | null = null;
+
+  if (platform === 'win32') {
+    detected = inferBrowserMajorFromInstallDir(browserPath);
+    if (!detected) {
+      try {
+        const escaped = browserPath.replace(/'/g, "''");
+        const script = `$ErrorActionPreference='SilentlyContinue'; (Get-Item -LiteralPath '${escaped}').VersionInfo.ProductVersion`;
+        const result = spawnFn(
+          'powershell.exe',
+          ['-NoProfile', '-NonInteractive', '-Command', script],
+          {
+            encoding: 'utf8',
+            timeout: 3000,
+            env: probeEnv,
+          },
+        );
+        detected = parseVersion(`${result.stdout ?? ''} ${result.stderr ?? ''}`);
+      } catch {
+        detected = null;
+      }
+    }
+  } else {
+    detected = inferBrowserMajorFromInstallDir(browserPath);
+    if (!detected) {
+      try {
+        const result = spawnFn(browserPath, ['--version'], {
+          encoding: 'utf8',
+          timeout: 3000,
+          env: probeEnv,
+        });
+        detected = parseVersion(`${result.stdout ?? ''} ${result.stderr ?? ''}`);
+      } catch {
+        detected = null;
+      }
+    }
+  }
+
+  browserMajorVersionCache.set(cacheKey, detected);
+  return detected;
+}
+
+/**
+ * Match headless's emulated desktop screen to the selected window size so
+ * `screen.width/height` (and avail*) are not stuck at 800x600 while
+ * `innerWidth/Height` reflect another preset.
+ */
+export function stealthScreenInfoForWindowSize(windowSize: string): string | null {
+  const match = /^(\d{2,5}),(\d{2,5})$/.exec(windowSize.trim());
+  if (!match) return null;
+  return `{${match[1]}x${match[2]}}`;
 }
 
 /**
@@ -675,8 +943,42 @@ export interface BackgroundBrowserLaunchArgsOptions {
  * `--remote-debugging-port`. A pipe has no loopback TCP/HTTP listener, so a
  * co-located process cannot drive the browser or read the pairing token that
  * the bridge seeds during bootstrap.
+ *
+ * Stealth mode (opt-in) additionally drops `--disable-gpu`, removes the
+ * HeadlessChrome UA token (headless only), randomizes the default window size,
+ * adds `--disable-blink-features=AutomationControlled` and applies locale
+ * flags. The timezone itself is applied through the child env TZ (POSIX).
+ * `--user-agent`, `--lang` and `--accept-lang` are headless/stealth flags;
+ * branded Chrome may also ignore `--load-extension` regardless of stealth.
  */
 export function buildBackgroundBrowserArgs(options: BackgroundBrowserLaunchArgsOptions): string[] {
+  const stealth = options.stealth === true;
+  const windowSize =
+    options.windowSize ?? (stealth ? pickStealthWindowSize(options.random) : '1280,800');
+  const stealthArgs: string[] = [];
+  if (stealth) {
+    stealthArgs.push('--disable-blink-features=AutomationControlled');
+    if (options.headless) {
+      const screenInfo = stealthScreenInfoForWindowSize(windowSize);
+      if (screenInfo) {
+        stealthArgs.push(`--screen-info=${screenInfo}`);
+      }
+    }
+    if (options.locale) {
+      stealthArgs.push(`--lang=${options.locale}`, `--accept-lang=${options.locale}`);
+    }
+    if (options.headless) {
+      const userAgent =
+        options.userAgent ??
+        buildStealthUserAgent({
+          chromeMajorVersion: options.chromeMajorVersion,
+          platform: options.platform,
+        });
+      stealthArgs.push(`--user-agent=${userAgent}`);
+    } else if (options.userAgent) {
+      stealthArgs.push(`--user-agent=${options.userAgent}`);
+    }
+  }
   const args = [
     '--no-first-run',
     '--no-default-browser-check',
@@ -688,12 +990,13 @@ export function buildBackgroundBrowserArgs(options: BackgroundBrowserLaunchArgsO
     '--no-pings',
     '--password-store=basic',
     '--use-mock-keychain',
-    '--disable-gpu',
+    ...(stealth ? [] : ['--disable-gpu']),
     '--remote-debugging-pipe',
     `--user-data-dir=${options.profileDir}`,
     `--load-extension=${options.extensionPath}`,
     `--disable-extensions-except=${options.extensionPath}`,
-    `--window-size=${options.windowSize ?? '1280,800'}`,
+    `--window-size=${windowSize}`,
+    ...stealthArgs,
     'about:blank',
   ];
   if (options.headless) args.unshift('--headless=new');
@@ -736,6 +1039,10 @@ export class BackgroundBrowser implements BackgroundBrowserController {
   private currentMode: BackgroundBrowserMode;
   private currentHeadless: boolean;
   private currentProfile: string | null = null;
+  private currentStealth: boolean;
+  private currentTimezone: string | null;
+  private currentLocale: string | null;
+  private currentUserAgent: string | null;
   /** After a failed start, do not retry on every tool call. */
   private retryAfter = 0;
   /** Guards against a stale start() catch killing a replacement child. */
@@ -764,6 +1071,12 @@ export class BackgroundBrowser implements BackgroundBrowserController {
     this.aliasOverride = alias ? alias.slice(0, 40) : null;
     this.currentMode = normalizeBackgroundMode(options.mode);
     this.currentHeadless = resolveBackgroundHeadless(this.currentMode, options);
+    this.currentStealth = options.stealth === true;
+    this.currentTimezone =
+      typeof options.timezone === 'string' ? options.timezone.trim() || null : null;
+    this.currentLocale = typeof options.locale === 'string' ? options.locale.trim() || null : null;
+    this.currentUserAgent =
+      typeof options.userAgent === 'string' ? options.userAgent.trim() || null : null;
   }
 
   get enabled(): boolean {
@@ -817,6 +1130,9 @@ export class BackgroundBrowser implements BackgroundBrowserController {
       extensionPath: this.extensionPath,
       profileDir: this.profileDir,
       headless: this.currentHeadless,
+      stealth: this.currentStealth,
+      timezone: this.currentStealth ? this.currentTimezone : null,
+      locale: this.currentStealth ? this.currentLocale : null,
       startedAt: this.startedAt,
       lastUsedAt: this.lastUsedAt,
       lastError: this.lastError,
@@ -869,6 +1185,33 @@ export class BackgroundBrowser implements BackgroundBrowserController {
       this.options,
       startOptions.headless ?? inheritedHeadless,
     );
+    const runningNow = this.state === 'running' || this.state === 'starting';
+    const stealth =
+      startOptions.stealth !== undefined
+        ? startOptions.stealth === true
+        : runningNow
+          ? this.currentStealth
+          : this.options.stealth === true;
+    const pickStealthValue = (
+      explicit: string | undefined,
+      current: string | null,
+      fallback: string | undefined,
+    ): string | null => {
+      const raw =
+        explicit !== undefined ? explicit : runningNow ? (current ?? undefined) : fallback;
+      return typeof raw === 'string' ? raw.trim() || null : null;
+    };
+    const timezone = pickStealthValue(
+      startOptions.timezone,
+      this.currentTimezone,
+      this.options.timezone,
+    );
+    const locale = pickStealthValue(startOptions.locale, this.currentLocale, this.options.locale);
+    const userAgent = pickStealthValue(
+      startOptions.userAgent,
+      this.currentUserAgent,
+      this.options.userAgent,
+    );
 
     // A different mode/visibility/profile needs a fresh process: separate
     // profile and headless flag. Stop the current one before starting the new one.
@@ -876,7 +1219,11 @@ export class BackgroundBrowser implements BackgroundBrowserController {
       (this.state === 'running' || this.state === 'starting') &&
       (mode !== this.currentMode ||
         headless !== this.currentHeadless ||
-        profile !== this.currentProfile);
+        profile !== this.currentProfile ||
+        stealth !== this.currentStealth ||
+        (stealth && timezone !== this.currentTimezone) ||
+        (stealth && locale !== this.currentLocale) ||
+        (stealth && userAgent !== this.currentUserAgent));
     if (modeChanged) {
       await this.stop('mode_change');
       await this.waitForBackgroundSocketGone();
@@ -884,6 +1231,10 @@ export class BackgroundBrowser implements BackgroundBrowserController {
     this.currentMode = mode;
     this.currentHeadless = headless;
     this.currentProfile = profile;
+    this.currentStealth = stealth;
+    this.currentTimezone = timezone;
+    this.currentLocale = locale;
+    this.currentUserAgent = userAgent;
 
     // Fast path: this controller actually owns a live process and its own
     // instance is connected. Requiring `running`/`starting` avoids returning
@@ -974,21 +1325,34 @@ export class BackgroundBrowser implements BackgroundBrowserController {
       const sandbox = resolveNoSandboxPolicy({ env: process.env });
       if (sandbox.error) throw new Error(sandbox.error);
 
+      const stealth = this.currentStealth;
       const args = buildBackgroundBrowserArgs({
         extensionPath,
         profileDir,
         headless,
         noSandbox: sandbox.noSandbox,
+        stealth,
+        timezone: this.currentTimezone ?? undefined,
+        locale: this.currentLocale ?? undefined,
+        userAgent: this.currentUserAgent ?? undefined,
+        chromeMajorVersion: stealth ? detectBrowserMajorVersion(browserPath) : undefined,
       });
 
       this.log(
-        `${LOG_PREFIX} Launching ${browserPath} (${this.currentMode}, ${headless ? 'headless' : 'headed'}, pipe)`,
+        `${LOG_PREFIX} Launching ${browserPath} (${this.currentMode}, ${headless ? 'headless' : 'headed'}${stealth ? ', stealth' : ''}, pipe)`,
       );
+      // TZ must be set on the child env (the --lang flag does not change the
+      // JS timezone). Chrome on Windows does not honor TZ; callers can still
+      // rely on the CDP-level timezone if they need it there.
+      const spawnEnv = buildBackgroundBrowserSpawnEnv(process.env, {
+        stealth,
+        timezone: this.currentTimezone,
+      });
       const child = spawn(browserPath, args, {
         stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'],
         detached: false,
         // Never hand CHROME_MCP_* (including the pairing token) to the browser.
-        env: buildBackgroundBrowserEnv(process.env),
+        env: spawnEnv,
       });
       this.child = child;
       child.stderr?.on('data', (chunk) => {

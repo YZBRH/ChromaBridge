@@ -9,12 +9,22 @@ import {
   PipeCdpClient,
   buildBackgroundBrowserArgs,
   buildBackgroundBrowserEnv,
+  buildBackgroundBrowserSpawnEnv,
+  buildStealthUserAgent,
   buildClearBackgroundFlagExpression,
+  clearBrowserMajorVersionCache,
+  detectBrowserMajorVersion,
+  inferBrowserMajorFromInstallDir,
+  isValidIanaTimezone,
+  isValidStealthLocale,
+  isValidStealthUserAgent,
+  stealthScreenInfoForWindowSize,
   drainPipeMessages,
   isManagedTemporaryProfileDir,
   managedInstancesRoot,
   normalizeBackgroundMode,
   normalizeProfileName,
+  pickStealthWindowSize,
   removeManagedTemporaryProfileDir,
   resolveBackgroundHeadless,
   resolveBackgroundIdleMs,
@@ -23,6 +33,7 @@ import {
   resolveNamedProfileDir,
   resolveNoSandboxPolicy,
   shouldRemoveBackgroundProfile,
+  STEALTH_WINDOW_SIZES,
 } from './background-browser';
 
 describe('background browser modes', () => {
@@ -725,5 +736,280 @@ describe('background browser process hardening', () => {
       env: { CHROME_MCP_BACKGROUND_NO_SANDBOX: '1' },
     });
     expect(explicit.noSandbox).toBe(true);
+  });
+});
+
+describe('stealth launch hardening', () => {
+  const base = {
+    extensionPath: '/opt/ext',
+    profileDir: '/tmp/profile',
+  };
+
+  test('default args stay unchanged (no stealth flags, --disable-gpu kept)', () => {
+    const args = buildBackgroundBrowserArgs({ ...base, headless: true });
+    expect(args).toContain('--disable-gpu');
+    expect(args).toContain('--window-size=1280,800');
+    expect(args.some((arg) => arg.startsWith('--user-agent='))).toBe(false);
+    expect(args.some((arg) => arg.includes('AutomationControlled'))).toBe(false);
+    expect(args.some((arg) => arg.startsWith('--lang='))).toBe(false);
+  });
+
+  test('stealth headless drops --disable-gpu, hides HeadlessChrome and keeps pipe', () => {
+    const args = buildBackgroundBrowserArgs({
+      ...base,
+      headless: true,
+      stealth: true,
+      locale: 'zh-CN',
+      platform: 'linux',
+      chromeMajorVersion: '150',
+      random: () => 0.2,
+    });
+    expect(args).not.toContain('--disable-gpu');
+    expect(args).toContain('--disable-blink-features=AutomationControlled');
+    expect(args).toContain('--lang=zh-CN');
+    expect(args).toContain('--accept-lang=zh-CN');
+    const ua = args.find((arg) => arg.startsWith('--user-agent='));
+    expect(ua).toContain('Chrome/150.0.0.0');
+    expect(ua).not.toContain('HeadlessChrome');
+    expect(args).toContain(`--window-size=${pickStealthWindowSize(() => 0.2)}`);
+    expect(args).toContain('--remote-debugging-pipe');
+    expect(args.some((arg) => arg.startsWith('--remote-debugging-port'))).toBe(false);
+    expect(args).toContain('--load-extension=/opt/ext');
+    expect(args).toContain('--disable-extensions-except=/opt/ext');
+    expect(args).toContain('--user-data-dir=/tmp/profile');
+    expect(args).toContain('--headless=new');
+    expect(args[args.length - 1]).toBe('about:blank');
+  });
+
+  test('stealth window size picks from the built-in desktop sizes', () => {
+    const values = [0, 0.21, 0.4, 0.61, 0.99];
+    for (const value of values) {
+      const size = pickStealthWindowSize(() => value);
+      expect(STEALTH_WINDOW_SIZES.map(([w, h]) => `${w},${h}`)).toContain(size);
+    }
+    expect(pickStealthWindowSize(() => 0)).toBe('1280,800');
+    expect(pickStealthWindowSize(() => 0.99)).toBe('1920,1080');
+    const picks = [0, 0.2, 0.4, 0.6, 0.8].map((value) => pickStealthWindowSize(() => value));
+    expect(new Set(picks).size).toBe(STEALTH_WINDOW_SIZES.length);
+  });
+
+  test('explicit windowSize wins over stealth randomisation', () => {
+    const args = buildBackgroundBrowserArgs({
+      ...base,
+      headless: true,
+      stealth: true,
+      windowSize: '1440,900',
+      random: () => 0,
+    });
+    expect(args).toContain('--window-size=1440,900');
+    expect(args).not.toContain('--window-size=1280,800');
+  });
+
+  test('stealth headed uses the native UA unless an explicit UA is supplied', () => {
+    const headed = buildBackgroundBrowserArgs({
+      ...base,
+      headless: false,
+      stealth: true,
+    });
+    expect(headed.some((arg) => arg.startsWith('--user-agent='))).toBe(false);
+    expect(headed).toContain('--disable-blink-features=AutomationControlled');
+
+    const custom = buildBackgroundBrowserArgs({
+      ...base,
+      headless: true,
+      stealth: true,
+      userAgent: 'Custom UA',
+    });
+    expect(custom).toContain('--user-agent=Custom UA');
+  });
+
+  test('stealth user agent matches platform and rejects HeadlessChrome', () => {
+    const linux = buildStealthUserAgent({ chromeMajorVersion: '150', platform: 'linux' });
+    expect(linux).toContain('X11; Linux x86_64');
+    expect(linux).toContain('Chrome/150');
+    expect(linux).not.toContain('HeadlessChrome');
+    expect(buildStealthUserAgent({ platform: 'win32' })).toContain('Windows NT 10.0; Win64; x64');
+    expect(buildStealthUserAgent({ platform: 'darwin' })).toContain('Macintosh; Intel Mac OS X');
+  });
+
+  test('spawn env applies stealth TZ and still strips CHROME_MCP_*', () => {
+    const stripped = buildBackgroundBrowserSpawnEnv(
+      {
+        PATH: '/usr/bin',
+        CHROME_MCP_STEALTH: '1',
+        CHROME_MCP_BRIDGE_TOKEN: 'secret',
+      },
+      { stealth: true, timezone: 'America/New_York' },
+    );
+    expect(stripped).toEqual({ PATH: '/usr/bin', TZ: 'America/New_York' });
+
+    const nonStealth = buildBackgroundBrowserSpawnEnv(
+      { PATH: '/usr/bin' },
+      { stealth: false, timezone: 'America/New_York' },
+    );
+    expect(nonStealth.TZ).toBeUndefined();
+  });
+
+  test('stealth aligns the emulated screen with the chosen window size', () => {
+    expect(stealthScreenInfoForWindowSize('1920,1080')).toBe('{1920x1080}');
+    expect(stealthScreenInfoForWindowSize('1440,900')).toBe('{1440x900}');
+    expect(stealthScreenInfoForWindowSize('not-a-size')).toBeNull();
+
+    const stealthArgs = buildBackgroundBrowserArgs({
+      ...base,
+      headless: true,
+      stealth: true,
+      windowSize: '1920,1080',
+      random: () => 0,
+    });
+    expect(stealthArgs).toContain('--window-size=1920,1080');
+    expect(stealthArgs).toContain('--screen-info={1920x1080}');
+
+    const legacyArgs = buildBackgroundBrowserArgs({ ...base, headless: true });
+    expect(legacyArgs.some((arg) => arg.startsWith('--screen-info='))).toBe(false);
+
+    const headedArgs = buildBackgroundBrowserArgs({
+      ...base,
+      headless: false,
+      stealth: true,
+      windowSize: '1920,1080',
+    });
+    expect(headedArgs.some((arg) => arg.startsWith('--screen-info='))).toBe(false);
+  });
+});
+
+describe('stealth validation', () => {
+  test('accepts real IANA timezones and rejects flag-looking or unknown names', () => {
+    for (const tz of ['America/New_York', 'Europe/Berlin', 'UTC', 'Etc/GMT+5', 'Asia/Shanghai']) {
+      expect(isValidIanaTimezone(tz)).toBe(true);
+    }
+    for (const tz of [
+      '--no-stealth',
+      '-America/New_York',
+      '+05:00',
+      'Mars/Phobos',
+      'America//New_York',
+      'America/New_York/',
+      '',
+      '   ',
+      undefined,
+      42,
+    ]) {
+      expect(isValidIanaTimezone(tz)).toBe(false);
+    }
+  });
+
+  test('accepts BCP 47 locales and rejects flags/underscores/malformed tags', () => {
+    for (const locale of ['en-US', 'zh-CN', 'de-DE', 'en-Latn-US']) {
+      expect(isValidStealthLocale(locale)).toBe(true);
+    }
+    for (const locale of [
+      '--no-stealth',
+      '-en-US',
+      'en_US',
+      'en-',
+      'en--US',
+      '1en',
+      'en-US-',
+      'x',
+      '',
+      undefined,
+    ]) {
+      expect(isValidStealthLocale(locale)).toBe(false);
+    }
+  });
+
+  test('accepts bounded printable ASCII user agents only', () => {
+    expect(isValidStealthUserAgent('Mozilla/5.0 (X11; Linux x86_64) Chrome/150')).toBe(true);
+    expect(isValidStealthUserAgent('Custom UA')).toBe(true);
+    expect(isValidStealthUserAgent('--no-stealth')).toBe(false);
+    expect(isValidStealthUserAgent('')).toBe(false);
+    expect(isValidStealthUserAgent('   ')).toBe(false);
+    expect(isValidStealthUserAgent('UA\nInjected: 1')).toBe(false);
+    expect(isValidStealthUserAgent('U'.repeat(513))).toBe(false);
+    expect(isValidStealthUserAgent('ユーザー')).toBe(false);
+    expect(isValidStealthUserAgent(undefined)).toBe(false);
+  });
+});
+
+describe('browser major version detection', () => {
+  test('infers major versions from versioned install directories', () => {
+    const root = mkdtempSync(join(tmpdir(), 'chromabridge-version-dir-'));
+    try {
+      mkdirSync(join(root, '131.0.6778.86'), { recursive: true });
+      mkdirSync(join(root, '150.0.7339.16'), { recursive: true });
+      mkdirSync(join(root, 'not-a-version'), { recursive: true });
+      expect(inferBrowserMajorFromInstallDir(join(root, 'chrome.exe'))).toBe('150');
+      expect(inferBrowserMajorFromInstallDir(join(root, '150.0.7339.16', 'chrome.exe'))).toBe(
+        '150',
+      );
+      const empty = mkdtempSync(join(tmpdir(), 'chromabridge-no-version-'));
+      try {
+        expect(inferBrowserMajorFromInstallDir(join(empty, 'chrome.exe'))).toBeNull();
+      } finally {
+        rmSync(empty, { recursive: true, force: true });
+      }
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test('probe strips CHROME_MCP_* from env and caches per path', () => {
+    clearBrowserMajorVersionCache();
+    const calls: any[][] = [];
+    const fakeSpawn = ((...args: any[]) => {
+      calls.push(args);
+      return { stdout: 'Chromium 150.0.7339.16\n', stderr: '' };
+    }) as any;
+    const path = join(tmpdir(), `no-such-browser-${Date.now()}`, 'chromium');
+    const env = {
+      PATH: '/usr/bin',
+      CHROME_MCP_BRIDGE_TOKEN: 'secret-token',
+      CHROME_MCP_BROWSER_PATH: path,
+    };
+    expect(detectBrowserMajorVersion(path, { platform: 'linux', env, spawnSync: fakeSpawn })).toBe(
+      '150',
+    );
+    expect(detectBrowserMajorVersion(path, { platform: 'linux', env, spawnSync: fakeSpawn })).toBe(
+      '150',
+    );
+    expect(calls).toHaveLength(1);
+    expect(calls[0][1]).toEqual(['--version']);
+    expect(calls[0][2].env).toEqual({ PATH: '/usr/bin' });
+    expect(calls[0][2].env.CHROME_MCP_BRIDGE_TOKEN).toBeUndefined();
+  });
+
+  test('Windows probe uses install-dir inference or PowerShell with stripped env', () => {
+    clearBrowserMajorVersionCache();
+    const root = mkdtempSync(join(tmpdir(), 'chromabridge-win-probe-'));
+    try {
+      const calls: any[][] = [];
+      const fakeSpawn = ((...args: any[]) => {
+        calls.push(args);
+        return { stdout: '150.0.7339.16\n', stderr: '' };
+      }) as any;
+      const exe = join(root, 'chrome.exe');
+      expect(
+        detectBrowserMajorVersion(exe, {
+          platform: 'win32',
+          env: { PATH: 'C:\\Windows', CHROME_MCP_BRIDGE_TOKEN: 'secret' },
+          spawnSync: fakeSpawn,
+        }),
+      ).toBe('150');
+      expect(calls).toHaveLength(1);
+      expect(calls[0][0]).toBe('powershell.exe');
+      expect(String(calls[0][2]?.env?.CHROME_MCP_BRIDGE_TOKEN ?? '')).toBe('');
+      expect(calls[0][2].env.PATH).toBe('C:\\Windows');
+
+      clearBrowserMajorVersionCache();
+      mkdirSync(join(root, '151.0.7000.1'), { recursive: true });
+      const callsAfterDir = calls.length;
+      expect(detectBrowserMajorVersion(exe, { platform: 'win32', spawnSync: fakeSpawn })).toBe(
+        '151',
+      );
+      expect(calls).toHaveLength(callsAfterDir);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });
