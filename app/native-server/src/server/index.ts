@@ -11,7 +11,9 @@
 import Fastify, { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import cors from '@fastify/cors';
 import {
+  CHROME_EXTENSION_ORIGIN_PREFIX,
   NATIVE_SERVER_PORT,
+  RELEASE_EXTENSION_ID,
   TIMEOUTS,
   SERVER_CONFIG,
   HTTP_STATUS,
@@ -40,15 +42,33 @@ interface ExtensionRequestPayload {
   data?: unknown;
 }
 
+export interface CorsOriginOptions {
+  /** Extra extension ids (with or without the chrome-extension:// prefix). */
+  allowedExtensionIds?: readonly string[];
+  /** Development escape hatch: accept any chrome-extension:// origin. */
+  allowAnyExtensionOrigin?: boolean;
+}
+
+function normalizeExtensionOriginId(value: string): string {
+  return value.startsWith(CHROME_EXTENSION_ORIGIN_PREFIX)
+    ? value.slice(CHROME_EXTENSION_ORIGIN_PREFIX.length)
+    : value;
+}
+
 /**
  * Decide whether a browser Origin may use the HTTP surface.
  *
  * String entries in SERVER_CONFIG.CORS_ORIGIN are parsed as URLs and compared
- * by protocol, hostname and port exactly. A substring/prefix check would let
+ * by protocol, hostname and port exactly. chrome-extension:// origins are
+ * matched against the release id plus explicitly configured dev ids instead
+ * of accepting every installed extension. A substring/prefix check would let
  * `http://127.0.0.1.attacker.example` match `http://127.0.0.1`, and the opaque
  * `Origin: null` value is always rejected.
  */
-export function isCorsOriginAllowed(origin: string | undefined | null): boolean {
+export function isCorsOriginAllowed(
+  origin: string | undefined | null,
+  options: CorsOriginOptions = {},
+): boolean {
   // No Origin header (curl, server-to-server, MCP clients) is fine.
   if (origin === undefined || origin === null || origin === '') return true;
   if (origin === 'null') return false;
@@ -60,8 +80,17 @@ export function isCorsOriginAllowed(origin: string | undefined | null): boolean 
     return false;
   }
 
+  if (parsed.protocol === 'chrome-extension:') {
+    if (options.allowAnyExtensionOrigin === true) return true;
+    if (parsed.hostname === RELEASE_EXTENSION_ID) return true;
+    for (const rawId of options.allowedExtensionIds ?? []) {
+      if (!rawId) continue;
+      if (normalizeExtensionOriginId(rawId) === parsed.hostname) return true;
+    }
+    return false;
+  }
+
   return SERVER_CONFIG.CORS_ORIGIN.some((pattern) => {
-    if (pattern instanceof RegExp) return pattern.test(origin);
     let rule: URL;
     try {
       rule = new URL(pattern);
@@ -87,6 +116,8 @@ export class Server {
   private transportsMap: Map<string, StreamableHTTPServerTransport | SSEServerTransport> =
     new Map();
   private proxyChains: ProxyChainRelay;
+  private corsAllowedExtensionIds: string[] = [];
+  private corsAllowAnyExtensionOrigin = false;
   constructor(proxyChains?: ProxyChainRelay) {
     this.proxyChains = proxyChains ?? new ProxyChainRelay();
     this.fastify = Fastify({ logger: SERVER_CONFIG.LOGGER_ENABLED });
@@ -101,10 +132,29 @@ export class Server {
     this.bridgeHost = bridgeHost;
   }
 
+  /**
+   * Align HTTP CORS with the WebSocket origin allowlist. Must be called
+   * before requests are served (the standalone entry does this after parse).
+   */
+  public configureCors(options: CorsOriginOptions): void {
+    for (const id of options.allowedExtensionIds ?? []) {
+      if (id) this.corsAllowedExtensionIds.push(id);
+    }
+    if (options.allowAnyExtensionOrigin === true) {
+      this.corsAllowAnyExtensionOrigin = true;
+    }
+  }
+
   private async setupPlugins(): Promise<void> {
     await this.fastify.register(cors, {
       origin: (origin, cb) => {
-        cb(null, isCorsOriginAllowed(origin));
+        cb(
+          null,
+          isCorsOriginAllowed(origin, {
+            allowedExtensionIds: this.corsAllowedExtensionIds,
+            allowAnyExtensionOrigin: this.corsAllowAnyExtensionOrigin,
+          }),
+        );
       },
       methods: ['GET', 'POST', 'DELETE', 'OPTIONS'],
       credentials: true,
@@ -317,12 +367,6 @@ export class Server {
     this.fastify.get('/sse', async (request, reply) => {
       if (this.rejectIfUnauthorized(request, reply)) return;
       try {
-        reply.raw.writeHead(HTTP_STATUS.OK, {
-          'Content-Type': 'text/event-stream',
-          'Cache-Control': 'no-cache',
-          Connection: 'keep-alive',
-        });
-
         const transport = new SSEServerTransport('/messages', reply.raw);
         this.transportsMap.set(transport.sessionId, transport);
 
@@ -331,11 +375,18 @@ export class Server {
         });
 
         const server = createMcpServer();
+        // connect() -> start() writes the SSE headers and endpoint event once.
+        // Writing them here first makes the SDK call writeHead() again and
+        // raises ERR_HTTP_HEADERS_SENT.
         await server.connect(transport);
 
         reply.raw.write(':\n\n');
+        // The stream owns the raw response from here on; without hijack()
+        // Fastify later tries to write a second HTTP response.
+        reply.hijack();
       } catch (error) {
         if (reply.raw.headersSent) {
+          reply.hijack();
           try {
             reply.raw.end();
           } catch {
@@ -359,8 +410,12 @@ export class Server {
         }
 
         await transport.handlePostMessage(req.raw, reply.raw, req.body);
+        // handlePostMessage writes and ends the raw response itself; hijack so
+        // Fastify does not try to send a second response.
+        reply.hijack();
       } catch (error) {
         if (reply.raw.headersSent) {
+          reply.hijack();
           try {
             reply.raw.end();
           } catch {

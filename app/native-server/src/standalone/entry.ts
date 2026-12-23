@@ -25,7 +25,7 @@ import {
   verifyHubProof,
 } from '../bridge-auth';
 import { startStdioProxy } from './stdio-proxy';
-import { createDoctorReport, formatDoctorReport } from './doctor';
+import { createDoctorReport, formatDoctorReport, probeExtensionOnline } from './doctor';
 import { decideHubReuse } from './hub-reuse';
 import fileHandler from '../file-handler';
 import { parseArgs, type CliOptions } from './cli-options';
@@ -241,7 +241,21 @@ async function main(): Promise<void> {
     return;
   }
   if (options.doctor) {
-    process.stdout.write(`${formatDoctorReport(createDoctorReport())}\n`);
+    const report = createDoctorReport();
+    const rawToken = options.token || process.env.CHROME_MCP_BRIDGE_TOKEN;
+    if (rawToken && isValidToken(rawToken)) {
+      report.extension = await probeExtensionOnline({
+        port: options.port,
+        token: normalizeToken(rawToken),
+      });
+    } else {
+      report.extension = {
+        status: 'skipped',
+        detail:
+          'Set CHROME_MCP_BRIDGE_TOKEN (or --token) to probe an already-running hub for extension connectivity.',
+      };
+    }
+    process.stdout.write(`${formatDoctorReport(report)}\n`);
     return;
   }
 
@@ -262,6 +276,10 @@ async function main(): Promise<void> {
     allowedExtensionIds: options.allowedExtensionIds,
     allowAnyExtensionOrigin: options.allowAnyExtensionOrigin,
     authToken: pairing.token,
+  });
+  serverInstance.configureCors({
+    allowedExtensionIds: options.allowedExtensionIds,
+    allowAnyExtensionOrigin: options.allowAnyExtensionOrigin,
   });
   serverInstance.setBridgeHost(bridgeHostInstance);
   bridgeHostInstance.setServer(serverInstance);

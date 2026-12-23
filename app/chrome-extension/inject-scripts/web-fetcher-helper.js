@@ -2792,7 +2792,9 @@ if (window.__WEB_FETCHER_HELPER_INITIALIZED__) {
 
     // Interactive elements feature has been removed
 
-    return true; // Async response
+    // Unknown action: return false so the message channel closes immediately
+    // instead of leaving the sender waiting for a response that never comes.
+    return false;
   });
 
   /**

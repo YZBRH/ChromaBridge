@@ -5,6 +5,7 @@ import {
   createDoctorReport,
   formatDoctorReport,
   parseVersionOutput,
+  probeExtensionOnline,
 } from './doctor';
 
 const chromiumPath = '/usr/bin/chromium';
@@ -180,5 +181,72 @@ describe('bridge doctor browser detection', () => {
 
     expect(report.browsers.map((browser) => browser.path)).toEqual([chromiumPath]);
     expect(report.selected?.path).toBe(chromiumPath);
+  });
+});
+
+describe('doctor extension connectivity probe', () => {
+  function fakeResponse(status: number, body: unknown) {
+    return {
+      ok: status >= 200 && status < 300,
+      status,
+      json: async () => body,
+    } as any;
+  }
+
+  test('reports online when the hub says the extension answered', async () => {
+    const calls: Array<{ url: string; init: any }> = [];
+    const fetchImpl = (async (url: any, init: any) => {
+      calls.push({ url: String(url), init });
+      return fakeResponse(200, { status: 'success', data: {} });
+    }) as unknown as typeof fetch;
+    const result = await probeExtensionOnline({
+      port: 12307,
+      token: 'a'.repeat(32),
+      fetchImpl,
+    });
+    expect(result.status).toBe('online');
+    expect(calls).toHaveLength(1);
+    expect(calls[0].url).toBe('http://127.0.0.1:12307/ask-extension');
+    expect(calls[0].init.headers.Authorization).toBe(`Bearer ${'a'.repeat(32)}`);
+  });
+
+  test('reports offline on gateway timeout and auth errors on 401', async () => {
+    const timeoutResult = await probeExtensionOnline({
+      port: 12307,
+      token: 'a'.repeat(32),
+      fetchImpl: async () => fakeResponse(504, { status: 'error' }),
+    });
+    expect(timeoutResult.status).toBe('offline');
+    expect(timeoutResult.detail).toMatch(/extension did not answer/i);
+
+    const authResult = await probeExtensionOnline({
+      port: 12307,
+      token: 'a'.repeat(32),
+      fetchImpl: async () => fakeResponse(401, { error: 'bad token' }),
+    });
+    expect(authResult.status).toBe('auth_error');
+  });
+
+  test('reports hub_unreachable when nothing listens and formats the extension line', async () => {
+    const result = await probeExtensionOnline({
+      port: 12307,
+      token: 'a'.repeat(32),
+      fetchImpl: async () => {
+        throw new Error('connect ECONNREFUSED');
+      },
+    });
+    expect(result.status).toBe('hub_unreachable');
+    expect(result.detail).toContain('No bridge hub responded');
+
+    const text = formatDoctorReport({
+      platform: 'linux',
+      nodeVersion: 'v22.20.0',
+      browsers: [],
+      selected: null,
+      warnings: [],
+      recommendations: [],
+      extension: result,
+    });
+    expect(text).toContain('Extension: hub_unreachable - No bridge hub responded');
   });
 });

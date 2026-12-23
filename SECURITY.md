@@ -18,7 +18,9 @@ no account system and no remote telemetry.
   origins for the fixed release ID `cdkefhjjhbjddbbgginjcefgiamkkghp`; `--allow-origin` adds an
   ID and `--any-origin` accepts any `chrome-extension://` origin for development only.
   HTTP MCP endpoints (`/mcp`, `/sse`, `/messages`) accept the token only via
-  `Authorization: Bearer`.
+  `Authorization: Bearer`. HTTP CORS likewise defaults to the release extension ID
+  plus exact loopback `http://127.0.0.1`; `--allow-origin <id>` and `--any-origin`
+  extend both the WebSocket and HTTP origin allowlists (the latter for development only).
 - **Other processes on the machine**: untrusted. The bridge listens on loopback only.
   Another user/process that reads your token or config file has full access; keep file
   permissions tight (managed browser profile directories are created with mode `0700`, and
@@ -27,8 +29,10 @@ no account system and no remote telemetry.
 ## Pairing token
 
 - Required: `CHROME_MCP_BRIDGE_TOKEN` (preferred) or `--token <32+ hex>`. The standalone
-  bridge refuses to start without one; token-less operation is only possible for embedders and
-  tests that explicitly construct the host.
+  bridge refuses to start without one and has no flag to disable authentication; token-less
+  operation is only possible for embedders and tests that explicitly construct the host with
+  `authToken: null`. Prefer the environment variable because `--token` is visible in
+  `ps`/process listings.
 - Kept in bridge memory only; never written to disk by the bridge. Hub mode prints a
   non-reversible fingerprint by default; `--show-token` opts into printing it.
 - Stored by the extension in `chrome.storage.local`.
@@ -37,7 +41,10 @@ no account system and no remote telemetry.
 ### Hub reuse
 
 When `--stdio` finds the port already owned by a bridge, it reuses the hub only after
-`/ping` proves the running hub knows the same token. Policy, origin and background flags
+`/ping` proves the running hub knows the same token. It is a hub liveness/identity probe
+only: it still answers `pong` when the extension is disconnected, so check `doctor` (with the
+token set), the extension popup status, or `/ask-extension` to verify extension connectivity.
+Policy, origin and background flags
 (`--read-only`, `--tool-profile`, `--disable-tool`, `--background-*`, …) are rejected unless
 `--reuse-hub` is passed explicitly; explicit reuse accepts the running hub's policy. Hub mode
 (no `--stdio`) never reuses another bridge; it exits non-zero. The stdio proxy re-verifies hub identity before every connect/reconnect.

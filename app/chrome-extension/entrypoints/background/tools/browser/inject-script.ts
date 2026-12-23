@@ -3,6 +3,7 @@ import { BaseBrowserToolExecutor } from '../base-browser';
 import { TOOL_NAMES } from 'chromabridge-shared';
 import { ExecutionWorld } from '@/common/constants';
 import { applyFocus } from '../../focus-policy';
+import { cdpSessionManager } from '@/utils/cdp-session-manager';
 
 interface InjectScriptParam {
   url?: string;
@@ -130,8 +131,12 @@ class SendCommandToInjectScriptTool extends BaseBrowserToolExecutor {
       let finalTabId: number | undefined = tabId;
 
       if (finalTabId === undefined) {
-        // Use active tab
-        const tabs = await chrome.tabs.query({ active: true });
+        // Use the active tab in the current/last-focused window, matching the
+        // other browser tools instead of picking an arbitrary window's tab.
+        let tabs = await chrome.tabs.query({ active: true, currentWindow: true });
+        if (!tabs[0]) {
+          tabs = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+        }
         if (!tabs[0]) {
           return createErrorResponse('No active tab found');
         }
@@ -180,6 +185,47 @@ async function isTabExists(tabId: number) {
 }
 
 /**
+ * CSP-strict pages can reject `new Function` inside the MAIN world. Evaluate
+ * the same function body through CDP instead, which is not subject to the
+ * page CSP. ISOLATED falls back to a fresh isolated world so it never leaks
+ * into page globals; MAIN uses Runtime.evaluate's default (page) context.
+ */
+async function executeViaCdp(tabId: number, jsScript: string, world: ExecutionWorld) {
+  cdpSessionManager.assertNotPaused(tabId, TOOL_NAMES.BROWSER.INJECT_SCRIPT);
+
+  let contextId: number | undefined;
+  if (world === ExecutionWorld.ISOLATED) {
+    const created = (await cdpSessionManager.sendCommand(tabId, 'Page.createIsolatedWorld', {
+      frameId: 0,
+      worldName: 'chromabridge-inject-script',
+      grantUniveralAccess: false,
+    })) as { executionContextId?: number };
+    contextId = created?.executionContextId;
+    if (typeof contextId !== 'number') {
+      throw new Error('CDP did not return an isolated world execution context');
+    }
+  }
+
+  const params: Record<string, unknown> = {
+    expression: `(function() {\n${jsScript}\n})()`,
+  };
+  if (contextId !== undefined) params.contextId = contextId;
+
+  const response = (await cdpSessionManager.sendCommand(tabId, 'Runtime.evaluate', params)) as {
+    exceptionDetails?: {
+      text?: string;
+      exception?: { description?: string };
+    };
+  };
+  if (response?.exceptionDetails) {
+    const details = response.exceptionDetails;
+    throw new Error(
+      details.exception?.description || details.text || 'Runtime.evaluate reported an exception',
+    );
+  }
+}
+
+/**
  * @description Handles the injection of user scripts into a specific tab.
  * @param {number} tabId - The ID of the target tab.
  * @param {object} scriptConfig - The configuration object for the script.
@@ -200,20 +246,32 @@ async function handleInject(tabId: number, scriptConfig: ScriptConfig) {
       files: ['inject-scripts/inject-bridge.js'],
       world: ExecutionWorld.ISOLATED,
     });
-    await chrome.scripting.executeScript({
-      target: { tabId },
-      func: (code) => new Function(code)(),
-      args: [jsScript],
-      world: ExecutionWorld.MAIN,
-    });
-  } else {
-    await chrome.scripting.executeScript({
-      target: { tabId },
-      func: (code) => new Function(code)(),
-      args: [jsScript],
-      world: ExecutionWorld.ISOLATED,
-    });
   }
+
+  try {
+    await chrome.scripting.executeScript({
+      target: { tabId },
+      func: (code) => new Function(code)(),
+      args: [jsScript],
+      world: hasMain ? ExecutionWorld.MAIN : ExecutionWorld.ISOLATED,
+    });
+  } catch (scriptingError) {
+    const primaryMessage =
+      scriptingError instanceof Error ? scriptingError.message : String(scriptingError);
+    try {
+      await executeViaCdp(tabId, jsScript, hasMain ? ExecutionWorld.MAIN : ExecutionWorld.ISOLATED);
+    } catch (cdpError) {
+      const fallbackMessage = cdpError instanceof Error ? cdpError.message : String(cdpError);
+      throw new Error(
+        `Script injection failed in ${type} world (${primaryMessage}); ` +
+          `CDP fallback also failed: ${fallbackMessage}`,
+      );
+    }
+    console.log(
+      `Script injection in ${type} world was blocked (${primaryMessage}); executed via CDP fallback.`,
+    );
+  }
+
   injectedTabs.set(tabId, scriptConfig);
   console.log(`Scripts successfully injected into tab ${tabId}.`);
   return { injected: true };

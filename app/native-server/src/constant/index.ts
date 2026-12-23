@@ -35,6 +35,15 @@ export const MCP_SERVER_INSTRUCTIONS = [
   'Reliability: on failure retry once with an explicit tabId and narrower scope; do not switch to another browser driver blindly. Full guide: docs/AGENT_GUIDE.md.',
 ].join('\n');
 
+/**
+ * Release extension id pinned by the manifest `key`. Shared by the WebSocket
+ * origin allowlist and the HTTP CORS allowlist.
+ */
+export const RELEASE_EXTENSION_ID = 'cdkefhjjhbjddbbgginjcefgiamkkghp';
+
+/** chrome-extension:// origins are checked against this id unless explicitly configured. */
+export const CHROME_EXTENSION_ORIGIN_PREFIX = 'chrome-extension://';
+
 // Timeout constants (in milliseconds)
 export const TIMEOUTS = {
   DEFAULT_REQUEST_TIMEOUT: 15000,
@@ -46,10 +55,11 @@ export const TIMEOUTS = {
 export const SERVER_CONFIG = {
   HOST: '127.0.0.1',
   /**
-   * CORS origin whitelist - only allow Chrome/Firefox extensions and local debugging.
-   * Use RegExp patterns for extension origins, string for exact match.
+   * HTTP CORS allowlist. chrome-extension:// origins are matched exactly
+   * against RELEASE_EXTENSION_ID plus configured dev ids (see
+   * isCorsOriginAllowed), so this list only holds non-extension origins.
    */
-  CORS_ORIGIN: [/^chrome-extension:\/\//, /^moz-extension:\/\//, 'http://127.0.0.1'] as const,
+  CORS_ORIGIN: ['http://127.0.0.1'] as const,
   LOGGER_ENABLED: false,
 } as const;
 

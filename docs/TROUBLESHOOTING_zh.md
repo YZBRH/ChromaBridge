@@ -12,18 +12,37 @@ stderr（常驻模式下显示在终端，`--stdio` 模式下由 MCP 客户端�
 node chromabridge-bridge.mjs --help
 
 # 检测本机 Chrome/Chromium/Edge、版本与建议
+# （设置 CHROME_MCP_BRIDGE_TOKEN 后，doctor 还会探测运行中的 hub 扩展是否在线）
 node chromabridge-bridge.mjs doctor
 
 # Node.js 版本（转发器运行时门槛为 Node.js 22+）
 node -v
 ```
 
-- 配对码至少 32 位十六进制字符（推荐用 `CHROME_MCP_BRIDGE_TOKEN`，也支持 `--token`）。
+- 配对码至少 32 位十六进制字符（推荐用 `CHROME_MCP_BRIDGE_TOKEN`；`--token` 会出现在
+  `ps`/进程列表中）。
+- `/ping` 对运行中的 hub 总会返回 `pong`，即使扩展未连接；它不能用于判断扩展在线，请查看
+  popup 状态、带配对码运行 `doctor`，或调用 `/ask-extension`。
 - 发布版扩展 ID 为 `cdkefhjjhbjddbbgginjcefgiamkkghp`。如果加载的是自定义 ID 的开发
   构建，请加 `--allow-origin <id>`（本地开发才可使用 `--any-origin`）。
 - 转发器默认监听 `127.0.0.1:12307`；用 `--port <port>` 改端口时，popup 中填写的端口
   必须一致。
 - 扩展清单要求 Chrome/Chromium 116+。
+
+## 常见启动失败原因
+
+以下是旧版 `mcp-chrome` 与当前独立转发器反复出现的启动问题：
+
+1. **扩展目录过期/不完整或 ID 不对** —— 默认只接受 `cdkefhjjhbjddbbgginjcefgiamkkghp`。
+   重新构建或解压后请在 `chrome://extensions` 刷新扩展（Chrome 可能缓存旧 service
+   worker）；自定义开发 ID 需加 `--allow-origin <id>`。
+2. **旧版安装/原生消息宿主残留或端口被占用** —— 当前版本为独立转发器，不使用旧的
+   native-messaging host 或 `report` 命令。确认没有其他进程占用 `12307`
+   （`ss -ltnp | grep ':12307 '`），必要时换 `--port`。
+3. **托管浏览器无法启动** —— 品牌版 Chrome/Edge 可能忽略 `--load-extension`，浏览器或
+   扩展路径缺失，Linux root 需要 `CHROME_MCP_BACKGROUND_NO_SANDBOX=1`，无头模式无需
+   display。先运行 `doctor`，再把 `CHROME_MCP_BROWSER_PATH`/`CHROME_MCP_EXTENSION_PATH`
+   指向正确文件，或用 `--no-background` 配合 `instanceId: "user"`。
 
 ## 配对 / 连接失败
 
@@ -51,7 +70,8 @@ CHROME_MCP_BRIDGE_TOKEN=<配对码> node chromabridge-bridge.mjs --stdio
   `ws://127.0.0.1:<port>/bridge`。
 - 确认扩展已启用且 service worker 正在运行。重新构建/重载解压扩展后，在
   `chrome://extensions` 点击刷新（Chrome 可能缓存旧的 service worker）。
-- 转发器只接受允许的扩展 Origin，参见上面的扩展 ID 说明。
+- 转发器只接受允许的扩展 Origin，参见上面的扩展 ID 说明。HTTP CORS 使用同一白名单
+  （默认仅发布版 ID；开发构建可用 `--allow-origin <id>` 或 `--any-origin`）。
 
 ### 端口被占用 / hub 复用
 

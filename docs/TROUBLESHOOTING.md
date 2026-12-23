@@ -16,17 +16,39 @@ node chromabridge-bridge.mjs --help
 node -v
 
 # Detected Chrome/Chromium/Edge paths, versions and guidance
+# (with CHROME_MCP_BRIDGE_TOKEN set, doctor also probes a running hub for extension connectivity)
 node chromabridge-bridge.mjs doctor
 ```
 
 - Pairing token must be at least 32 hex characters (`CHROME_MCP_BRIDGE_TOKEN`
-  is recommended; `--token` also works).
+  is recommended because `--token` is visible in `ps`/process listings).
+- `/ping` answers `pong` for a live hub even when the extension is disconnected; it is
+  not a connectivity check for the extension. Use the popup status, `doctor` with the
+  token set, or `/ask-extension` instead.
 - The release extension ID is `cdkefhjjhbjddbbgginjcefgiamkkghp`. If you
   loaded a development build with another ID, add `--allow-origin <id>` (or
   `--any-origin` for local development only).
 - The bridge listens on `127.0.0.1:12307` by default; use `--port <port>` to
   change it, and enter the same port in the popup.
 - Chrome/Chromium 116+ is required by the extension manifest.
+
+## Common startup failures
+
+These are the recurring setup problems seen with earlier `mcp-chrome` releases and the
+standalone bridge:
+
+1. **Extension loaded from a stale/incomplete folder or wrong ID** — the bridge accepts
+   only `cdkefhjjhbjddbbgginjcefgiamkkghp` by default. After rebuilding or unpacking, reload
+   the extension in `chrome://extensions` (Chrome may cache the old service worker) and use
+   `--allow-origin <id>` for a custom development ID.
+2. **Legacy install/native-host leftovers or a busy port** — this release is a standalone
+   bridge and does not use the old native-messaging host or `report` command. Ensure nothing
+   else owns `12307` (`ss -ltnp | grep ':12307 '`) and pick another `--port` if needed.
+3. **Managed browser cannot start** — branded Chrome/Edge may ignore `--load-extension`,
+   explicit paths to the browser/extension are missing, root Linux needs
+   `CHROME_MCP_BACKGROUND_NO_SANDBOX=1`, or headless needs no display. Run `doctor`, then
+   either point `CHROME_MCP_BROWSER_PATH`/`CHROME_MCP_EXTENSION_PATH` at correct files or use
+   `--no-background` with `instanceId: "user"`.
 
 ## Pairing / connection failures
 
@@ -60,7 +82,8 @@ the popup.
   rebuilding/reloading the unpacked extension, reload it from
   `chrome://extensions` (Chrome may keep the previous service worker cached).
 - The bridge accepts only allowed extension origins; see the extension ID note
-  above.
+  above. HTTP CORS uses the same allowlist (release ID by default; `--allow-origin <id>` or
+  `--any-origin` for development builds).
 
 ### Port already in use / hub reuse
 

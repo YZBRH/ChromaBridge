@@ -79,8 +79,11 @@ node chromabridge-bridge.mjs doctor
 The `doctor` command (also `--doctor`) needs no pairing token. It scans the current
 machine for Chrome, Chromium, Chrome for Testing and Edge executables, prints their
 paths, versions and source (env, well-known location or PATH), and shows which one
-the managed background browser would select. Branded Chrome/Edge builds may ignore
-`--load-extension`, so the report warns about them and prints guidance:
+the managed background browser would select. When `CHROME_MCP_BRIDGE_TOKEN` (or
+`--token`) is set, it also probes an already-running local hub through
+`/ask-extension` and reports whether the paired extension is online (the probe timeout
+is bounded and doctor never starts a browser or a hub). Branded Chrome/Edge builds may
+ignore `--load-extension`, so the report warns about them and prints guidance:
 
 ```bash
 npx -y @puppeteer/browsers install chrome@stable --path ./chrome-for-testing

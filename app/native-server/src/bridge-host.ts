@@ -27,7 +27,7 @@ import {
   safeEqualHex,
   verifyClientProof,
 } from './bridge-auth';
-import { TIMEOUTS } from './constant';
+import { CHROME_EXTENSION_ORIGIN_PREFIX, RELEASE_EXTENSION_ID, TIMEOUTS } from './constant';
 import fileHandler from './file-handler';
 import {
   type BackgroundBrowserController,
@@ -40,12 +40,7 @@ import type { Server } from './server';
 
 const LOG_PREFIX = '[BridgeHost]';
 
-/**
- * The ChromaBridge extension id. Release builds pin the manifest `key`,
- * so this id is stable for end users and distinct from upstream mcp-chrome.
- */
-const RELEASE_EXTENSION_ID = 'cdkefhjjhbjddbbgginjcefgiamkkghp';
-const EXTENSION_ORIGIN_PREFIX = 'chrome-extension://';
+const EXTENSION_ORIGIN_PREFIX = CHROME_EXTENSION_ORIGIN_PREFIX;
 const BRIDGE_PATH = '/bridge';
 const HEARTBEAT_INTERVAL_MS = 30_000;
 
@@ -1165,10 +1160,21 @@ export class BridgeHost {
       const requestId = uuidv4();
       const timeoutId = setTimeout(() => {
         this.pendingRequests.delete(requestId);
+        const toolName =
+          typeof messagePayload?.name === 'string' && messagePayload.name.trim()
+            ? messagePayload.name.trim()
+            : null;
+        const action =
+          typeof messagePayload?.args?.action === 'string' && messagePayload.args.action.trim()
+            ? messagePayload.args.action.trim()
+            : null;
         reject(
           new Error(
             `Request timed out after ${timeoutMs}ms ` +
-              `(effectiveInstanceId=${routing.effectiveInstanceId}, fellBack=${routing.fellBack})`,
+              `(stage=awaiting_extension_response, type=${messageType}` +
+              `${toolName ? `, tool=${toolName}` : ''}` +
+              `${action ? `, action=${action}` : ''}, ` +
+              `effectiveInstanceId=${routing.effectiveInstanceId}, fellBack=${routing.fellBack})`,
           ),
         );
       }, timeoutMs);

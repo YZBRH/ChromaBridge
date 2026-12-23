@@ -4,6 +4,54 @@ import { ERROR_MESSAGES } from '@/common/constants';
 import { applyFocus } from '../focus-policy';
 
 const PING_TIMEOUT_MS = 300;
+const SEND_MESSAGE_DEFAULT_TIMEOUT_MS = 30_000;
+const SEND_MESSAGE_TIMEOUT_MARGIN_MS = 5_000;
+const SEND_MESSAGE_MAX_TIMEOUT_MS = 130_000;
+
+/**
+ * Content-script helpers answer a fixed ping action, which does not always
+ * match the tool name that injects them (e.g. chrome_get_web_content injects
+ * web-fetcher-helper.js, whose ping is chrome_web_fetcher_ping). Keying the
+ * probe by helper file lets injectContentScript skip re-injection without
+ * waiting for a 300ms ping timeout on every call.
+ */
+const HELPER_PING_ACTIONS: Readonly<Record<string, readonly string[]>> = {
+  'inject-scripts/accessibility-tree-helper.js': ['chrome_read_page_ping'],
+  'inject-scripts/click-helper.js': ['chrome_click_element_ping'],
+  'inject-scripts/fill-helper.js': ['chrome_fill_or_select_ping', 'chrome_fill_form_ping'],
+  'inject-scripts/keyboard-helper.js': ['chrome_keyboard_ping'],
+  'inject-scripts/wait-helper.js': ['wait_helper_ping'],
+  'inject-scripts/web-fetcher-helper.js': ['chrome_web_fetcher_ping', 'search_tabs_content_ping'],
+  'inject-scripts/interactive-elements-helper.js': ['chrome_get_interactive_elements_ping'],
+  'inject-scripts/network-helper.js': ['chrome_network_request_ping'],
+  'inject-scripts/screenshot-helper.js': ['chrome_screenshot_ping'],
+  'inject-scripts/element-picker.js': ['chrome_request_element_selection_ping'],
+  'inject-scripts/dom-observer.js': ['dom_observer_ping'],
+  'inject-scripts/recorder.js': ['rr_recorder_ping'],
+  'inject-scripts/web-editor.js': ['web_editor_ping', 'web_editor_ping_v2'],
+  'inject-scripts/element-marker.js': ['element_marker_ping'],
+};
+
+/** Each file maps to a list of ping aliases; any matching pong counts. */
+function pingActionGroupsForFiles(files: string[], fallbackToolName: string): string[][] {
+  const groups: string[][] = [];
+  for (const file of files) {
+    const mapped = HELPER_PING_ACTIONS[file];
+    groups.push(mapped && mapped.length > 0 ? Array.from(mapped) : [`${fallbackToolName}_ping`]);
+  }
+  return groups;
+}
+
+function resolveSendMessageTimeoutMs(message: any): number {
+  const messageTimeout = Number(message?.timeout);
+  if (Number.isFinite(messageTimeout) && messageTimeout > 0) {
+    return Math.min(
+      SEND_MESSAGE_MAX_TIMEOUT_MS,
+      Math.max(SEND_MESSAGE_DEFAULT_TIMEOUT_MS, messageTimeout + SEND_MESSAGE_TIMEOUT_MARGIN_MS),
+    );
+  }
+  return SEND_MESSAGE_DEFAULT_TIMEOUT_MS;
+}
 
 /**
  * Base class for browser tool executors
@@ -26,36 +74,56 @@ export abstract class BaseBrowserToolExecutor implements ToolExecutor {
     console.log(`Injecting ${files.join(', ')} into tab ${tabId}`);
 
     // check if script is already injected
-    try {
-      const pingFrameId = frameIds?.[0];
-      const response = await Promise.race([
-        typeof pingFrameId === 'number'
-          ? chrome.tabs.sendMessage(
-              tabId,
-              { action: `${this.name}_ping` },
-              { frameId: pingFrameId },
-            )
-          : chrome.tabs.sendMessage(tabId, { action: `${this.name}_ping` }),
-        new Promise((_, reject) =>
-          setTimeout(
-            () => reject(new Error(`${this.name} Ping action to tab ${tabId} timed out`)),
-            PING_TIMEOUT_MS,
-          ),
-        ),
-      ]);
+    const pingGroups = pingActionGroupsForFiles(files, this.name);
+    const pingFrameId = frameIds?.[0];
+    let allActive = pingGroups.length > 0;
+    for (const pingActions of pingGroups) {
+      let matchedAction: string | null = null;
+      let lastError: string | null = null;
+      for (const pingAction of pingActions) {
+        try {
+          let timer: ReturnType<typeof setTimeout> | undefined;
+          const response = await Promise.race([
+            typeof pingFrameId === 'number'
+              ? chrome.tabs.sendMessage(tabId, { action: pingAction }, { frameId: pingFrameId })
+              : chrome.tabs.sendMessage(tabId, { action: pingAction }),
+            new Promise<never>((_, reject) => {
+              timer = setTimeout(
+                () => reject(new Error(`${pingAction} ping to tab ${tabId} timed out`)),
+                PING_TIMEOUT_MS,
+              );
+            }),
+          ]).finally(() => {
+            if (timer) clearTimeout(timer);
+          });
 
-      if (response && response.status === 'pong') {
-        console.log(
-          `pong received for action '${this.name}' in tab ${tabId}. Assuming script is active.`,
-        );
-        return;
-      } else {
-        console.warn(`Unexpected ping response in tab ${tabId}:`, response);
+          if (response && response.status === 'pong') {
+            matchedAction = pingAction;
+            break;
+          }
+          console.warn(
+            `Unexpected ping response for action '${pingAction}' in tab ${tabId}:`,
+            response,
+          );
+          lastError = `unexpected ping response for action '${pingAction}'`;
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error);
+          lastError = `ping failed for action '${pingAction}': ${message}`;
+        }
       }
-    } catch (error) {
-      console.error(
-        `ping content script failed: ${error instanceof Error ? error.message : String(error)}`,
+      if (!matchedAction) {
+        if (lastError) {
+          console.error(`ping content script '${files.join(', ')}' failed: ${lastError}`);
+        }
+        allActive = false;
+        break;
+      }
+    }
+    if (allActive) {
+      console.log(
+        `pong received for '${files.join(', ')}' in tab ${tabId}. Assuming script is active.`,
       );
+      return;
     }
 
     try {
@@ -88,11 +156,30 @@ export abstract class BaseBrowserToolExecutor implements ToolExecutor {
    * Send message to tab
    */
   protected async sendMessageToTab(tabId: number, message: any, frameId?: number): Promise<any> {
+    const action = typeof message?.action === 'string' ? message.action : 'unknown';
+    const timeoutMs = resolveSendMessageTimeoutMs(message);
     try {
-      const response =
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const response = await Promise.race([
         typeof frameId === 'number'
-          ? await chrome.tabs.sendMessage(tabId, message, { frameId })
-          : await chrome.tabs.sendMessage(tabId, message);
+          ? chrome.tabs.sendMessage(tabId, message, { frameId })
+          : chrome.tabs.sendMessage(tabId, message),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(
+            () =>
+              reject(
+                new Error(
+                  `Message to tab ${tabId} timed out after ${timeoutMs}ms ` +
+                    `(action=${action}, stage=send_message_to_content_script` +
+                    `${typeof frameId === 'number' ? `, frameId=${frameId}` : ''})`,
+                ),
+              ),
+            timeoutMs,
+          );
+        }),
+      ]).finally(() => {
+        if (timer) clearTimeout(timer);
+      });
 
       if (response && response.error) {
         throw new Error(String(response.error));
@@ -102,7 +189,8 @@ export abstract class BaseBrowserToolExecutor implements ToolExecutor {
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : String(error);
       console.error(
-        `Error sending message to tab ${tabId} for action ${message?.action || 'unknown'}: ${errorMessage}`,
+        `Error sending message to tab ${tabId} for action ${action} ` +
+          `(stage=send_message_to_content_script): ${errorMessage}`,
       );
 
       if (error instanceof Error) {

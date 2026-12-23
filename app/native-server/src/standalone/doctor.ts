@@ -23,6 +23,14 @@ export interface BrowserInfo extends BrowserCandidate {
   version: string | null;
 }
 
+export type ExtensionProbeStatus =
+  'online' | 'offline' | 'auth_error' | 'hub_unreachable' | 'timeout' | 'error' | 'skipped';
+
+export interface ExtensionProbeResult {
+  status: ExtensionProbeStatus;
+  detail: string;
+}
+
 export interface DoctorReport {
   platform: NodeJS.Platform;
   nodeVersion: string;
@@ -30,6 +38,7 @@ export interface DoctorReport {
   selected: BrowserInfo | null;
   warnings: string[];
   recommendations: string[];
+  extension?: ExtensionProbeResult;
 }
 
 export interface DoctorDeps {
@@ -277,6 +286,79 @@ export function createDoctorReport(deps: DoctorDeps = {}): DoctorReport {
   };
 }
 
+/**
+ * Ask an already-running local hub whether the paired extension is online.
+ * Reuses the existing authenticated `/ask-extension` diagnostic probe; doctor
+ * never starts a bridge or a background browser, so this only reports state.
+ */
+export async function probeExtensionOnline(options: {
+  port: number;
+  token: string;
+  timeoutMs?: number;
+  fetchImpl?: typeof fetch;
+}): Promise<ExtensionProbeResult> {
+  const fetchImpl = options.fetchImpl ?? fetch;
+  const timeoutMs = Math.max(100, options.timeoutMs ?? 3000);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetchImpl(`http://127.0.0.1:${options.port}/ask-extension`, {
+      headers: { Authorization: `Bearer ${options.token}` },
+      signal: controller.signal,
+    });
+    let body: any = null;
+    try {
+      body = await response.json();
+    } catch {
+      // Non-JSON error body; fall back to the HTTP status below.
+    }
+    if (response.status === 401) {
+      return {
+        status: 'auth_error',
+        detail:
+          'The running hub rejected the pairing token; use the same CHROME_MCP_BRIDGE_TOKEN as that hub.',
+      };
+    }
+    if (response.ok && body?.status === 'success') {
+      return { status: 'online', detail: 'Paired extension answered the diagnostic probe.' };
+    }
+    if (response.status === 504) {
+      return {
+        status: 'offline',
+        detail:
+          'Hub is running but the extension did not answer (not paired, service worker stopped, or wrong extension id).',
+      };
+    }
+    if (response.status === 500) {
+      return {
+        status: 'offline',
+        detail:
+          String(body?.message || body?.error || 'Hub could not reach the extension.') ||
+          'Hub could not reach the extension.',
+      };
+    }
+    return {
+      status: 'error',
+      detail: `Unexpected /ask-extension response: HTTP ${response.status}`,
+    };
+  } catch (error: any) {
+    if (error?.name === 'AbortError') {
+      return {
+        status: 'timeout',
+        detail: `Extension probe timed out after ${timeoutMs}ms (hub or extension unresponsive).`,
+      };
+    }
+    return {
+      status: 'hub_unreachable',
+      detail:
+        `No bridge hub responded on 127.0.0.1:${options.port}. ` +
+        'Start the bridge, pair the extension, then rerun doctor to check connectivity.',
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export function formatDoctorReport(report: DoctorReport): string {
   const lines: string[] = [];
   lines.push('ChromaBridge doctor');
@@ -305,6 +387,9 @@ export function formatDoctorReport(report: DoctorReport): string {
   if (report.warnings.length > 0) {
     lines.push('Warnings:');
     for (const warning of report.warnings) lines.push(`  - ${warning}`);
+  }
+  if (report.extension) {
+    lines.push(`Extension: ${report.extension.status} - ${report.extension.detail}`);
   }
   if (report.recommendations.length > 0) {
     lines.push('Recommendations:');

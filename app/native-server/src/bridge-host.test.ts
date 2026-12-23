@@ -941,6 +941,63 @@ describe('default routing fail-closed and background-disabled fallback', () => {
   });
 });
 
+describe('pending request timeout diagnostics', () => {
+  test('timeout error includes tool, action, stage and route', async () => {
+    const { bridge, port } = await startHarness(null);
+    const ws = connect(port);
+    await nextMessage(ws, 3000, 'started');
+    const info = {
+      instanceId: 'diag-1',
+      alias: 'diag-1',
+      extensionVersion: '2.3.7',
+      browserName: 'Chrome',
+      browserVersion: '150.0.0.0',
+      userAgent: 'Mozilla/5.0 Chrome/150.0.0.0',
+      platform: 'Linux',
+      os: 'linux',
+      arch: 'x86-64',
+      language: 'en',
+      languages: ['en'],
+      incognito: false,
+      background: false,
+      windowCount: 1,
+      focusedWindowId: 1,
+      tabCount: 1,
+      activeTab: null,
+      reportedAt: Date.now(),
+    };
+    ws.send(JSON.stringify({ type: 'client_info', payload: info }));
+    await new Promise<void>((resolve, reject) => {
+      const started = Date.now();
+      const tick = () => {
+        if (bridge.listInstances().some((i) => i.instanceId === 'diag-1')) {
+          resolve();
+          return;
+        }
+        if (Date.now() - started > 3000) {
+          reject(new Error('Timed out waiting for instance metadata'));
+          return;
+        }
+        setTimeout(tick, 20);
+      };
+      tick();
+    });
+
+    const pending = bridge.sendRequestToExtensionAndWait(
+      { name: 'chrome_read_page', args: { action: 'generate', tabId: 1 } },
+      'call_tool',
+      200,
+      { instanceId: 'diag-1' },
+    );
+    const request = await nextMessage(ws, 3000, 'diagnostic request');
+    expect(request.type).toBe('call_tool');
+    await expect(pending).rejects.toThrow(
+      /stage=awaiting_extension_response, type=call_tool, tool=chrome_read_page, action=generate, effectiveInstanceId=diag-1, fellBack=false/,
+    );
+    ws.close();
+  });
+});
+
 describe('stopping instance routing guard', () => {
   test('routed calls to an instance in stopping state are rejected without a frame', async () => {
     const { bridge, port } = await startHarness(null);
