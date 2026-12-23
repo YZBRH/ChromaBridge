@@ -28,4 +28,4 @@ async function init(): Promise<void> {
   createApp(App).mount('#app');
 }
 
-init();
+void init();

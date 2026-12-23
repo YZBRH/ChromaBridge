@@ -580,7 +580,7 @@ const props = defineProps<{
   error?: string | null;
 }>();
 
-const emit = defineEmits<{
+const _emit = defineEmits<{
   (e: 'refresh'): void;
   (e: 'create'): void;
   (e: 'run', id: string): void;

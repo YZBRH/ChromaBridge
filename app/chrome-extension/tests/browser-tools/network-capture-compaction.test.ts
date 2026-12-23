@@ -17,7 +17,7 @@ import {
 import { networkCaptureStartTool } from '../../entrypoints/background/tools/browser/network-capture-web-request';
 import { networkDebuggerStartTool } from '../../entrypoints/background/tools/browser/network-capture-debugger';
 
-function body(result: any): any {
+function _body(result: any): any {
   return JSON.parse(result.content[0].text);
 }
 

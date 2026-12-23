@@ -23,7 +23,6 @@ import {
   resolveGifEnhancedRenderingConfig,
   type ActionEvent,
   type ActionMetadata,
-  type ActionType,
   type GifEnhancedRenderingConfig,
   type ResolvedGifEnhancedRenderingConfig,
 } from './gif-enhanced-renderer';

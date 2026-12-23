@@ -27,12 +27,12 @@ watch(
     updatingFromProps.value = true;
     if (!mv) {
       text.value = '';
-      nextTick(() => (updatingFromProps.value = false));
+      void nextTick(() => (updatingFromProps.value = false));
       return;
     }
     if (typeof mv === 'string') {
       text.value = mv;
-      nextTick(() => (updatingFromProps.value = false));
+      void nextTick(() => (updatingFromProps.value = false));
       return;
     }
     try {
@@ -51,7 +51,7 @@ watch(
     } catch {
       text.value = '';
     }
-    nextTick(() => (updatingFromProps.value = false));
+    void nextTick(() => (updatingFromProps.value = false));
   },
   { immediate: true, deep: true },
 );

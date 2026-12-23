@@ -190,14 +190,6 @@ function getStopPreviewColor(stop: Pick<StopModel, 'color' | 'placeholderColor'>
   return stop.color;
 }
 
-/** Convert StopModel[] to GradientStop[] for preview rendering */
-function toPreviewStops(stops: StopModel[]): GradientStop[] {
-  return stops.map((s) => ({
-    color: getStopPreviewColor(s),
-    position: s.position,
-  }));
-}
-
 // =============================================================================
 // Color Interpolation (Phase 6)
 // =============================================================================
@@ -719,15 +711,6 @@ function normalizeStopPositions(stops: ParsedStop[]): GradientStop[] {
     color: colors[i]!,
     position: clampPercent(positions[i] ?? 0),
   }));
-}
-
-/**
- * Legacy normalize function for backward compatibility
- * @deprecated Use normalizeStopPositions for N stops
- */
-function normalizeStops(stops: [ParsedStop, ParsedStop]): [GradientStop, GradientStop] {
-  const normalized = normalizeStopPositions(stops);
-  return [normalized[0] ?? { ...DEFAULT_STOP_1 }, normalized[1] ?? { ...DEFAULT_STOP_2 }];
 }
 
 function parseGradientFunctionCall(

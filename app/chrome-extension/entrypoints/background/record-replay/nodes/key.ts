@@ -2,7 +2,7 @@ import { TOOL_NAMES } from 'chromabridge-shared';
 import { handleCallTool } from '@/entrypoints/background/tools';
 import type { StepKey } from '../types';
 import { expandTemplatesDeep } from '../rr-utils';
-import type { ExecCtx, ExecResult, NodeRuntime } from './types';
+import type { ExecResult, NodeRuntime } from './types';
 import { resolveNodeTabId } from './types';
 
 export const keyNode: NodeRuntime<StepKey> = {

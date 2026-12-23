@@ -261,18 +261,6 @@ function isFieldFocused(el: HTMLElement): boolean {
   }
 }
 
-/**
- * Normalize line-height value.
- * Keeps unitless numbers as-is (e.g., "1.5" stays "1.5", not "1.5px")
- * because unitless line-height is relative to font-size.
- */
-function normalizeLineHeight(raw: string): string {
-  const trimmed = raw.trim();
-  if (!trimmed) return '';
-  // Keep unitless numbers as-is for line-height
-  return trimmed;
-}
-
 function readInlineValue(element: Element, property: string): string {
   try {
     const style = (element as HTMLElement).style;

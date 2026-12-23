@@ -228,7 +228,7 @@ async function handleCleanup(tabId: number) {
   // Send cleanup signal. The bridge will forward it to the MAIN world.
   chrome.tabs
     .sendMessage(tabId, { type: 'chrome-mcp:cleanup' })
-    .catch((err) =>
+    .catch((_err) =>
       console.warn(`Could not send cleanup message to tab ${tabId}. It might have been closed.`),
     );
 

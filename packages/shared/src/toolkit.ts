@@ -239,7 +239,6 @@ export const LOCAL_HOSTS = ['localhost', '127.0.0.1'] as const;
 const MAX_HEADERS = 50;
 const MAX_REDIRECTS = 50;
 const MAX_DOMAINS = 100;
-const MAX_VALUE = 8192;
 const HEADER_NAME_RE = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
 
 /**

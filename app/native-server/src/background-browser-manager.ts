@@ -13,7 +13,6 @@ import {
   BackgroundBrowser,
   normalizeProfileName,
   type BackgroundBrowserController,
-  type BackgroundBrowserMode,
   type BackgroundBrowserOptions,
   type BackgroundBrowserStartOptions,
   type BackgroundBrowserStatus,
@@ -557,7 +556,6 @@ export class BackgroundBrowserManager {
     if (namedBase) {
       profileName = total > 1 ? normalizeProfileName(`${namedBase}-${index + 1}`) : namedBase;
     }
-    const effectiveMode: BackgroundBrowserMode = startOptions.mode ?? this.base.mode ?? 'private';
     // Only an explicit named profile or retainProfile:true survives destruction.
     // mode:"regular" only controls visibility/headless; it no longer implies a
     // persistent profile, so temp instances are always removed unless retained.

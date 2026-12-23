@@ -284,8 +284,19 @@ describe('V3 Scheduler Integration', () => {
 
       scheduler.start();
 
-      // Wait for run to be claimed
-      await new Promise((resolve) => setTimeout(resolve, 50));
+      const waitUntil = async (
+        check: () => boolean | Promise<boolean>,
+        timeoutMs = 2000,
+      ): Promise<void> => {
+        const deadline = Date.now() + timeoutMs;
+        while (Date.now() < deadline) {
+          if (await check()) return;
+          await new Promise((resolve) => setTimeout(resolve, 10));
+        }
+      };
+
+      // Wait for run to be claimed (poll instead of a fixed sleep so slow/coverage runs stay stable)
+      await waitUntil(() => runningItem !== null);
       expect(runningItem).not.toBeNull();
 
       // Check that lease is being renewed
@@ -294,7 +305,7 @@ describe('V3 Scheduler Integration', () => {
       expect(itemMidRun?.lease?.ownerId).toBe(ownerId);
 
       // Wait for completion
-      await new Promise((resolve) => setTimeout(resolve, 200));
+      await waitUntil(async () => (await queue.list()).length === 0);
 
       scheduler.stop();
 

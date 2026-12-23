@@ -72,16 +72,6 @@ export interface BuildPayloadOptions {
 // =============================================================================
 
 /**
- * Safely access object as record
- */
-function asRecord(value: unknown): Record<string, unknown> | null {
-  if (value && typeof value === 'object') {
-    return value as Record<string, unknown>;
-  }
-  return null;
-}
-
-/**
  * Read optional string value
  */
 function readString(value: unknown): string | undefined {
@@ -90,17 +80,6 @@ function readString(value: unknown): string | undefined {
     return trimmed || undefined;
   }
   return undefined;
-}
-
-/**
- * Read optional number value
- */
-function readNumber(value: unknown): number | undefined {
-  if (typeof value === 'number' && Number.isFinite(value)) {
-    return value;
-  }
-  const parsed = Number.parseInt(String(value), 10);
-  return Number.isFinite(parsed) ? parsed : undefined;
 }
 
 /**

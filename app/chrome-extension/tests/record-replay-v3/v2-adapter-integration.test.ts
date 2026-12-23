@@ -14,7 +14,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FlowV3 } from '@/entrypoints/background/record-replay-v3';
 import {
   FLOW_SCHEMA_VERSION,
-  RUN_SCHEMA_VERSION,
   closeRrV3Db,
   deleteRrV3Db,
   resetBreakpointRegistry,
@@ -25,7 +24,7 @@ import { ifHandler } from '@/entrypoints/background/record-replay/actions/handle
 import { delayHandler } from '@/entrypoints/background/record-replay/actions/handlers/delay';
 import { adaptV2ActionHandlerToV3NodeDefinition } from '@/entrypoints/background/record-replay-v3/engine/plugins/v2-action-adapter';
 import type { NodeExecutionResult } from '@/entrypoints/background/record-replay-v3/engine/plugins/types';
-import { createV3E2EHarness, type V3E2EHarness, type RpcClient } from './v3-e2e-harness';
+import { createV3E2EHarness, type V3E2EHarness } from './v3-e2e-harness';
 
 // ==================== Test Fixtures ====================
 
@@ -44,7 +43,7 @@ function expectSucceeded(
 /**
  * Create a Flow that uses the 'if' node with branching
  */
-function createIfBranchingFlow(id: string, conditionVar: string): FlowV3 {
+function _createIfBranchingFlow(id: string, conditionVar: string): FlowV3 {
   const iso = new Date(0).toISOString();
   return {
     schemaVersion: FLOW_SCHEMA_VERSION,
@@ -88,7 +87,7 @@ function createIfBranchingFlow(id: string, conditionVar: string): FlowV3 {
 /**
  * Create a simple delay flow to test timing-based handlers
  */
-function createDelayFlow(id: string, delayMs: number): FlowV3 {
+function _createDelayFlow(id: string, delayMs: number): FlowV3 {
   const iso = new Date(0).toISOString();
   return {
     schemaVersion: FLOW_SCHEMA_VERSION,
@@ -113,7 +112,7 @@ function createDelayFlow(id: string, delayMs: number): FlowV3 {
 /**
  * Extended harness that registers real V2 handlers
  */
-function createV2IntegrationHarness(): V3E2EHarness {
+function _createV2IntegrationHarness(): V3E2EHarness {
   // First create base harness (which registers 'test' node)
   const harness = createV3E2EHarness({ autoStartScheduler: false });
 
@@ -127,7 +126,6 @@ function createV2IntegrationHarness(): V3E2EHarness {
 
 describe('V2 Action Adapter Integration', () => {
   let h: V3E2EHarness;
-  let client: RpcClient;
   let plugins: PluginRegistry;
 
   beforeEach(async () => {
@@ -137,7 +135,6 @@ describe('V2 Action Adapter Integration', () => {
 
     // Create harness without auto-starting scheduler
     h = createV3E2EHarness({ autoStartScheduler: false });
-    client = h.createClient();
 
     // Create a separate plugin registry for testing
     plugins = new PluginRegistry();

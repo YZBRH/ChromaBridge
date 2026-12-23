@@ -1,5 +1,4 @@
 import {
-  makeProxyProfile,
   parseProxyUrl,
   type ProxyProfile,
   type ProxySettings,

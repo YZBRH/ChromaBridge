@@ -22,7 +22,6 @@ import type {
   HttpOkStatus,
   HttpResponse,
   JsonValue,
-  Resolvable,
   VariableStore,
 } from '../types';
 

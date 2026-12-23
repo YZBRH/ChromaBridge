@@ -341,7 +341,7 @@ const theme = ref<'light' | 'dark'>(
   (localStorage.getItem('rr-theme') as 'light' | 'dark' | null) ||
     (matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'),
 );
-function toggleTheme() {
+function _toggleTheme() {
   theme.value = theme.value === 'dark' ? 'light' : 'dark';
   document.documentElement.dataset.rrTheme = theme.value;
   try {
@@ -491,7 +491,7 @@ const currentSubflowIdVal = computed<string | null>(
 );
 const highlightField = ref<string | null>(null);
 const fitSeq = ref(0);
-function focusSearch() {
+function _focusSearch() {
   const q = search.value.trim().toLowerCase();
   if (!q) return;
   const matches = (n: any): boolean => {
@@ -996,12 +996,12 @@ function onKey(e: KeyboardEvent) {
     else store.undo();
   } else if (isMeta && e.key.toLowerCase?.() === 's') {
     e.preventDefault();
-    save();
+    void save();
   }
 }
 onMounted(() => {
   document.addEventListener('keydown', onKey);
-  bootstrap();
+  void bootstrap();
 });
 onUnmounted(() => document.removeEventListener('keydown', onKey));
 
@@ -1073,7 +1073,7 @@ watch(
 
 // Fallback suggestion from run logs
 const fallbackNotice = ref<{ nodeId: string; type: string; prevIndex: number } | null>(null);
-function applyFallbackPromotion(nodeId: string, toType: string) {
+function _applyFallbackPromotion(nodeId: string, toType: string) {
   const node = store.nodes.find((n) => n.id === nodeId);
   if (!node || (node.type !== 'click' && node.type !== 'fill')) return;
   const cands = (node as any).config?.target?.candidates as Array<{ type: string; value: string }>;

@@ -1,6 +1,9 @@
 {
   "name": "chromabridge-shared",
   "version": "1.0.1",
+  "engines": {
+    "node": ">=22.0.0"
+  },
   "author": "hangye",
   "main": "dist/index.js",
   "module": "./dist/index.mjs",
@@ -28,7 +31,7 @@
     "dist"
   ],
   "devDependencies": {
-    "@types/node": "^18.0.0",
+    "@types/node": "^22.15.3",
     "@typescript-eslint/parser": "^8.32.0",
     "tsup": "^8.4.0"
   },

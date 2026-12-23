@@ -37,7 +37,6 @@ import {
   createExecutor,
 } from '@/entrypoints/background/record-replay/engine/runners/step-executor';
 import { executeStep as legacyExecuteStep } from '@/entrypoints/background/record-replay/nodes';
-import { createStepExecutor as createAdapterExecutor } from '@/entrypoints/background/record-replay/actions/adapter';
 
 describe('ExecutionModeConfig contract', () => {
   describe('DEFAULT_EXECUTION_MODE_CONFIG', () => {

@@ -2,7 +2,7 @@ import { TOOL_NAMES } from 'chromabridge-shared';
 import { handleCallTool } from '@/entrypoints/background/tools';
 import type { StepDrag } from '../types';
 import { locateElement } from '../selector-engine';
-import type { ExecCtx, ExecResult, NodeRuntime } from './types';
+import type { ExecResult, NodeRuntime } from './types';
 
 export const dragNode: NodeRuntime<StepDrag> = {
   run: async (_ctx, step: StepDrag) => {

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * Verify that the version stamped into build artifacts matches package.json.
+ * Verify that the version stamped into source, package metadata, built artifacts
+ * and the changelog agrees with the root package.json version.
  *
  *   node scripts/check-manifest-version.mjs [--manifest <path>] [--root <dir>]
  *
@@ -19,10 +20,25 @@ function readJson(filePath) {
   return JSON.parse(readFileSync(filePath, 'utf8'));
 }
 
+/** Parse `export const PRODUCT_VERSION = '1.2.3';` from the native constant file. */
+function readProductVersion(filePath) {
+  const source = readFileSync(filePath, 'utf8');
+  const match = source.match(/export\s+const\s+PRODUCT_VERSION\s*=\s*['"]([^'"]+)['"]/);
+  return match ? match[1] : null;
+}
+
+/** Parse the first `## [x.y.z] ...` heading from CHANGELOG.md. */
+function readLatestChangelogVersion(filePath) {
+  const text = readFileSync(filePath, 'utf8');
+  const match = text.match(/^##\s+\[?v?(\d+\.\d+\.\d+(?:[-+][^\s\]]+)?)\]?(?:\s|$|[-—(])/m);
+  return match ? match[1] : null;
+}
+
 /**
- * Compare the root package version with every workspace package and the built
- * extension manifest. Returns a structured result instead of exiting so the
- * same logic can be covered by tests.
+ * Compare the root package version with every workspace package, the built
+ * extension manifest, the native PRODUCT_VERSION constant and the latest
+ * CHANGELOG entry. Returns a structured result instead of exiting so the same
+ * logic can be covered by tests.
  */
 export function checkManifestVersion(options = {}) {
   const root = resolve(options.root ?? scriptRoot);
@@ -52,6 +68,27 @@ export function checkManifestVersion(options = {}) {
       mismatches.push(`${label}: ${actual ?? '(missing)'}`);
     }
   }
+
+  const constantPath = join(root, 'app/native-server/src/constant/index.ts');
+  if (!existsSync(constantPath)) {
+    mismatches.push(`native PRODUCT_VERSION: missing (${constantPath})`);
+  } else {
+    const actual = readProductVersion(constantPath);
+    if (actual !== expected) {
+      mismatches.push(`native PRODUCT_VERSION: ${actual ?? '(missing)'}`);
+    }
+  }
+
+  const changelogPath = join(root, 'CHANGELOG.md');
+  if (!existsSync(changelogPath)) {
+    mismatches.push(`changelog latest: missing (${changelogPath})`);
+  } else {
+    const actual = readLatestChangelogVersion(changelogPath);
+    if (actual !== expected) {
+      mismatches.push(`changelog latest: ${actual ?? '(missing)'}`);
+    }
+  }
+
   return { ok: mismatches.length === 0, expected, root, manifestPath, mismatches };
 }
 
@@ -103,7 +140,7 @@ function main() {
     process.exit(1);
   }
   console.log(
-    `[version-check] ${result.expected} matches package.json, workspace packages and built manifest`,
+    `[version-check] ${result.expected} matches package.json, workspace packages, built manifest, PRODUCT_VERSION and CHANGELOG`,
   );
 }
 

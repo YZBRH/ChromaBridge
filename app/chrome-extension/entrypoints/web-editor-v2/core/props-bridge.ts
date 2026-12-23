@@ -233,7 +233,7 @@ export interface PropsResponseData {
   meta?: Record<string, unknown>;
 }
 
-interface PropsRawResponse {
+interface _PropsRawResponse {
   v: 1;
   requestId: string;
   success: boolean;

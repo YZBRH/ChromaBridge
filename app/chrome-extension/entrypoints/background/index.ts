@@ -26,7 +26,7 @@ export default defineBackground(() => {
       // onboarding there so the silent instance starts on a clean blank tab.
       void chrome.storage.local.get(['browserInstanceBackground']).then((stored) => {
         if (stored?.browserInstanceBackground === true) return;
-        chrome.tabs.create({
+        void chrome.tabs.create({
           url: chrome.runtime.getURL('/welcome.html'),
         });
       });

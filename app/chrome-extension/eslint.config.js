@@ -48,8 +48,33 @@ export default defineConfig([
   {
     rules: {
       '@typescript-eslint/no-explicit-any': 'off',
-      '@typescript-eslint/no-unused-vars': 'off',
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        {
+          argsIgnorePattern: '^_',
+          varsIgnorePattern: '^_',
+          // Catch bindings are frequently unused on purpose (best-effort cleanup).
+          caughtErrors: 'none',
+          ignoreRestSiblings: true,
+        },
+      ],
       'no-empty': 'off',
+    },
+  },
+  // Type-aware floating-promise check for extension TypeScript sources.
+  {
+    files: ['**/*.ts', '**/*.vue'],
+    ignores: ['**/public/**', '**/inject-scripts/**'],
+    languageOptions: {
+      parserOptions: {
+        parser: tseslint.parser,
+        projectService: true,
+        extraFileExtensions: ['.vue'],
+        tsconfigRootDir: import.meta.dirname,
+      },
+    },
+    rules: {
+      '@typescript-eslint/no-floating-promises': 'warn',
     },
   },
   pluginVue.configs['flat/essential'],

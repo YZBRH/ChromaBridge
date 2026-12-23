@@ -216,13 +216,6 @@ function collectDataAttrSelectors(element: Element, root: ParentNode, max: numbe
 }
 
 /**
- * Try to build a unique data-attribute selector (single best)
- */
-function tryDataAttrSelector(element: Element, root: ParentNode): string | null {
-  return collectDataAttrSelectors(element, root, 1)[0] ?? null;
-}
-
-/**
  * Collect unique class-based selector candidates.
  * Phase 2.9: Produces multiple variants (single class, tag+class, combinations) with early stop.
  */
@@ -285,13 +278,6 @@ function collectClassSelectors(element: Element, root: ParentNode, max: number):
   }
 
   return out;
-}
-
-/**
- * Try to build a unique class-based selector (single best)
- */
-function tryClassSelector(element: Element, root: ParentNode): string | null {
-  return collectClassSelectors(element, root, 1)[0] ?? null;
 }
 
 /**

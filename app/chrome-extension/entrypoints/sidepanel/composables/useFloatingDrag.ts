@@ -151,7 +151,7 @@ export function useFloatingDrag(
   function resetToDefault(): void {
     position.value = getDefaultPosition();
     updatePositionStyle();
-    savePosition(storageKey, position.value);
+    void savePosition(storageKey, position.value);
   }
 
   async function initPosition(): Promise<void> {

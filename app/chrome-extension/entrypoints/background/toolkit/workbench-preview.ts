@@ -8,7 +8,7 @@
  * the user wrote, and the tab shows that response as if it were a normal visit.
  */
 import { cdpSessionManager } from '@/utils/cdp-session-manager';
-import { bytesToBase64, textToBase64 } from '@/common/toolkit/http';
+import { textToBase64 } from '@/common/toolkit/http';
 
 export interface PreviewResponse {
   status: number;

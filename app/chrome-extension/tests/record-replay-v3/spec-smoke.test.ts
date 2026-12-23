@@ -8,56 +8,37 @@ import { describe, it, expect, beforeEach } from 'vitest';
 // ==================== Domain Types ====================
 import {
   // JSON types
-  type JsonValue,
-  type JsonObject,
-  type UnixMillis,
 
   // ID types
-  type FlowId,
-  type NodeId,
-  type RunId,
   EDGE_LABELS,
 
   // Error types
   RR_ERROR_CODES,
-  type RRError,
   createRRError,
 
   // Policy types
-  type TimeoutPolicy,
-  type RetryPolicy,
-  type OnErrorPolicy,
   type NodePolicy,
   mergeNodePolicy,
 
   // Variable types
-  type PersistentVariableName,
   isPersistentVariable,
   parseVariablePointer,
 
   // Flow types
   FLOW_SCHEMA_VERSION,
   type FlowV3,
-  type NodeV3,
-  type EdgeV3,
   findNodeById,
 
   // Event types
   type RunEvent,
-  type RunStatus,
-  type Unsubscribe,
   RUN_SCHEMA_VERSION,
-  type RunRecordV3,
   isTerminalStatus,
   isActiveStatus,
 
   // Debug types
-  type DebuggerState,
-  type DebuggerCommand,
   createInitialDebuggerState,
 
   // Trigger types
-  type TriggerKind,
   type TriggerSpec,
   isTriggerEnabled,
 } from '@/entrypoints/background/record-replay-v3';
@@ -229,25 +210,19 @@ describe('V3 Domain Types', () => {
 // ==================== Engine Types ====================
 import {
   // Kernel
-  type ExecutionKernel,
-  type RunStartRequest,
   createNotImplementedKernel,
 
   // Queue
-  type RunQueue,
-  type RunQueueItem,
   DEFAULT_QUEUE_CONFIG,
   createNotImplementedQueue,
 
   // Plugins
   type NodeDefinition,
-  type PluginRegistry,
   getPluginRegistry,
   resetPluginRegistry,
 
   // Transport
   RR_V3_PORT_NAME,
-  type RpcMessage,
   createRpcRequest,
   InMemoryEventsBus,
 } from '@/entrypoints/background/record-replay-v3';

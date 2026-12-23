@@ -2,7 +2,6 @@ import { TOOL_NAMES } from 'chromabridge-shared';
 import { handleCallTool } from '@/entrypoints/background/tools';
 import type { StepFill } from '../types';
 import { locateElement } from '../selector-engine';
-import { expandTemplatesDeep } from '../rr-utils';
 import type { ExecCtx, ExecResult, NodeRuntime } from './types';
 import { resolveNodeTabId } from './types';
 

@@ -6,13 +6,7 @@
 import type { NodeId, RunId } from '../../domain/ids';
 import type { JsonValue } from '../../domain/json';
 import type { PauseReason, RunEvent, Unsubscribe } from '../../domain/events';
-import type {
-  DebuggerCommand,
-  DebuggerResponse,
-  DebuggerState,
-  Breakpoint,
-} from '../../domain/debug';
-import { createInitialDebuggerState } from '../../domain/debug';
+import type { DebuggerCommand, DebuggerResponse, DebuggerState } from '../../domain/debug';
 
 import type { StoragePort } from '../storage/storage-port';
 import type { EventsBus } from '../transport/events-bus';

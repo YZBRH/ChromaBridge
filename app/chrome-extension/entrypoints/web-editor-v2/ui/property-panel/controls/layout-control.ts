@@ -441,15 +441,6 @@ function createVerticalAlignIcon(value: AlignmentAxisValue): SVGElement {
   return svg;
 }
 
-function createGapIcon(): SVGElement {
-  const svg = createBaseIconSvg();
-  const path = document.createElementNS(SVG_NS, 'path');
-  path.setAttribute('stroke', 'currentColor');
-  path.setAttribute('d', 'M1.5 4.5H13.5M1.5 10.5H13.5');
-  svg.append(path);
-  return svg;
-}
-
 function createGridColumnsIcon(): SVGElement {
   const svg = createBaseIconSvg();
 

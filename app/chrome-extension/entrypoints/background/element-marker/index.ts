@@ -262,7 +262,7 @@ export function initElementMarkerListeners() {
         }
         case BACKGROUND_MESSAGE_TYPES.ELEMENT_MARKER_VALIDATE: {
           // Validate via MCP tool chain
-          (async () => {
+          void (async () => {
             const req = message as MarkerValidationRequest & { listMode?: boolean };
             const selector = String(req.selector || '').trim();
             const selectorType = (req.selectorType || 'css') as 'css' | 'xpath';

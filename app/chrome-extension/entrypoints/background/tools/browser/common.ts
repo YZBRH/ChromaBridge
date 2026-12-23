@@ -232,7 +232,6 @@ class NavigateTool extends BaseBrowserToolExecutor {
         };
 
         const hostBase = (h: string) => h.replace(/^www\./, '').toLowerCase();
-        const isRootTarget = normalizePath(targetUrl.pathname) === '/' && !targetUrl.search;
         const targetPath = normalizePath(targetUrl.pathname);
         const targetSearch = targetUrl.search || '';
         const targetHostBase = hostBase(targetUrl.host);

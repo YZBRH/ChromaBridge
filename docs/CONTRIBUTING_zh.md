@@ -20,7 +20,6 @@
 - **Node.js 22+** 和 **pnpm**（最新版本）用于从源码构建与测试。打包后的单文件转发器本身运行在 **Node.js 22+**（运行时门槛），CI 测试 Node.js 22 与 24。
 - **Chrome/Chromium 116+** 用于测试。托管后台浏览器优先使用 Chromium 或 Chrome for Testing；品牌版 Chrome 可能忽略 `--load-extension`。
 - **Git** 版本控制
-- **Rust**（用于 WASM 开发，可选）
 - **TypeScript** 知识
 
 ### 开发环境设置
@@ -66,8 +65,7 @@ chromabridge/
 │       ├── src/standalone/   # 单文件入口、stdio 代理、hub 复用/身份校验
 │       └── src/bridge-host.ts # 扩展 WebSocket hub 与实例路由
 ├── packages/
-│   ├── shared/               # 共享工具 schema、分档、类型、GM 加密
-│   └── wasm-simd/            # 实验性 WASM 数学库（默认构建不包含）
+│   └── shared/               # 共享工具 schema、分档、类型、GM 加密
 ├── scripts/                  # 构建/文档/版本/agent 指南/发布脚本
 ├── tests/e2e/                # 真实 Chrome E2E 冒烟套件
 └── docs/                     # 文档
@@ -119,6 +117,7 @@ pnpm test:extension    # 仅 Vitest
 pnpm test:native       # 仅 Jest（无覆盖率）
 pnpm test:agent-guide  # Agent 指南安装器测试
 pnpm test:e2e          # 真实 Chrome E2E 冒烟套件（见下）
+pnpm test:e2e:ui       # 真实 Chrome UI 交互场景
 node --test scripts/check-manifest-version.test.mjs  # 版本校验脚本测试
 ```
 
@@ -131,6 +130,10 @@ HTTP 测试页面与临时 Chromium 实例，结束后清理进程和临时 prof
 - `chrome_screenshot` 标注
 - 多实例 `start count:2`、localStorage 隔离与临时 profile 清理
 - 扩展目录缺失时后台浏览器快速失败
+
+`pnpm test:e2e:ui` 运行 `tests/e2e/ui-scenarios.mjs`，前置条件与环境变量相同，覆盖测试页上的
+交互式 UI 流程：`chrome_read_page` refs、`chrome_fill_form`（文本/下拉/复选/多行）、按标签
+`chrome_click_element`、`chrome_keyboard`，以及 `chrome_emulate` 视口覆盖与重置。
 
 前提：先运行 `pnpm build:standalone`，并安装 Chromium/Chrome for Testing（116+）。可用环境
 变量覆盖自动发现：
@@ -161,12 +164,59 @@ chromabridge-extension exec vitest run tests/build/inject-scripts-minify.test.ts
   文件）、带覆盖率测试、agent 指南测试、版本脚本测试、构建独立产物、生产压缩守卫；Node 22
   上额外执行打包与校验和验证。
 - **真实 Chrome E2E（Linux）** — Node 22 下安装 Chrome for Testing 与 Xvfb，运行
-  `pnpm build:standalone` 后执行 `pnpm test:e2e`。
+  `pnpm build:standalone` 后执行 `pnpm test:e2e` 与 `pnpm test:e2e:ui`。
 - **OS 冒烟（Windows、macOS）** — Node 22 安装依赖、构建 shared、类型检查、agent 指南与
   版本脚本测试。
 
-提交 PR 前请对改动文件运行 `pnpm exec prettier --check <files>`。部分历史源码文件尚未
-Prettier 化；CI 会完整检查文档/脚本/原生源码，并对所有包检查变更文件，因此修改文件请先格式化。
+### 格式化（Prettier）
+
+格式统一由 Prettier 负责：配置在 `.prettierrc.json`，忽略规则在 `.prettierignore`；
+ESLint 配置末尾引入 `eslint-config-prettier`，避免格式规则冲突。
+
+- 全量格式化：`pnpm format`（调用各包的 `prettier --write` 脚本）。
+- 格式化单个文件：`pnpm exec prettier --write <路径>`；校验用
+  `pnpm exec prettier --check <路径>`。
+- CI 会检查全部文档/声明/工作流/校验脚本/E2E 测试，以及 `packages/shared/src`、
+  `app/native-server/src`、`app/chrome-extension/**`（生成产物除外）。部分历史源码尚未
+  Prettier 化，因此 CI 对所有包检查变更文件——提交 PR 前请先格式化你修改的文件。
+
+### Firefox 构建（实验性）
+
+`app/chrome-extension/package.json` 中的 `dev:firefox`、`build:firefox`、`zip:firefox`
+使用 WXT 的 Firefox 目标。它们属于**实验性、未验证**功能：CI、发布打包与文档只覆盖
+Chrome/Chromium 116+。不要把 Firefox 产物纳入发布。
+
+### 发布流程
+
+发布由 `.github/workflows/release.yml` 驱动，并在本地同步一份 `releases/` 便于测试。
+
+1. **同步版本号。** 以下位置统一为同一版本 `X.Y.Z`：根 `package.json`、
+   `app/chrome-extension/package.json`、`app/native-server/package.json`、
+   `packages/shared/package.json`、`app/native-server/src/constant/index.ts` 的
+   `PRODUCT_VERSION`，并在 `CHANGELOG.md` 顶部新增对应小节
+   `## [X.Y.Z] - YYYY-MM-DD`。同时更新 `README.md` / `README_zh.md` 的版本徽章、发布包
+   链接与测试统计数字（以及 `releases/README.md`）。
+2. **构建与校验。** 运行 `pnpm install`、`pnpm build:standalone`、
+   `pnpm --filter chromabridge-extension zip`、`pnpm test`、`pnpm typecheck`、
+   `pnpm lint`、`pnpm --filter chromabridge-extension compile`。`pnpm check:version` 会校验
+   所有包版本、构建出的 manifest、`PRODUCT_VERSION` 与 `CHANGELOG.md` 最新版本是否与根
+   `package.json` 一致。
+3. **CI 发布打包。** 推送 `vX.Y.Z` 标签（或用已有标签手动触发工作流）会运行发布工作流：
+   校验标签与包版本一致、重跑类型检查/lint/测试、构建单文件转发器与扩展 zip，然后把
+   12 个文件放入 `release-staging/`：`chromabridge-extension-vX.Y.Z.zip`、
+   `chromabridge-bridge-vX.Y.Z.mjs`、`使用说明.md`（复制自 `docs/INSTALL_zh.md`）、
+   `插件编写手册.md`（复制自 `docs/USERSCRIPT_GUIDE.md`）、`TOOLS.md`、
+   `mcp-config.example.json`、`RELEASE_NOTES.md`（由 `scripts/extract-release-notes.mjs`
+   从 `CHANGELOG.md` 提取）、`SECURITY.md`、`THIRD_PARTY_NOTICES.md`、`LICENSE`、
+   `LICENSES/GPL-3.0.txt` 与 `LICENSES/MPL-2.0.txt`。随后用
+   `scripts/release-checksums.mjs` 生成 `SHA256SUMS.txt`、以 `sha256sum -c` 校验，打包为
+   整合压缩包 `chromabridge-vX.Y.Z.zip`，并作为唯一 GitHub Release 资产发布（发布正文为
+   `RELEASE_NOTES.md`）。
+4. **本地 `releases/` 同步。** `releases/` 已被 **gitignore**，仅用于本地测试，切勿提交。
+   本地构建完成后运行 `pnpm sync:release`（`scripts/sync-release.mjs`），把同样 12 个
+   产物复制到 `releases/vX.Y.Z/`、重新生成 `SHA256SUMS.txt`，并刷新
+   `releases/README.md` 中该版本的文件表。脚本可幂等重复执行，不改动历史版本目录，并校验
+   校验和。每个发布目录都必须包含 `插件编写手册.md`（见 `releases/README.md` 约定）。
 
 ### 代码风格指南
 
@@ -237,23 +287,6 @@ git push origin feature/your-feature-name
 - **附加上下文**：截图、示例等
 
 ## 🔧 开发技巧
-
-### 使用 WASM SIMD（实验性、无人维护）
-
-`packages/wasm-simd/` 是实验性的 Rust/WASM 包。扩展、转发器、测试与默认构建均未
-引用它：根目录的 `build` 与 `typecheck` 明确排除 `@chromabridge/wasm-simd`，仓库中也
-没有提交 `pkg/` 产物。除非你专门要复活该模块，否则可将其视为范围之外。
-
-```bash
-cd packages/wasm-simd
-# 需要 Rust 与 wasm-pack，默认未安装
-cargo install wasm-pack
-pnpm build          # 只构建 pkg/
-```
-
-根目录没有为这个包提供构建脚本。若你要复活它，请运行上面的包内构建，并在把扩展
-接入消费这些产物后，再把 `pkg/simd_math.js` 与 `pkg/simd_math_bg.wasm` 复制到
-`app/chrome-extension/workers/`。扩展当前并不消费该产物，因此这不是必需的构建步骤。
 
 ### 调试 Chrome 扩展
 

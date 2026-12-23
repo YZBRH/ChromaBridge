@@ -348,7 +348,7 @@ class NetworkCaptureStartTool extends BaseBrowserToolExecutor {
       console.log(
         `NetworkCaptureV2: No activity for ${inactiveTime}ms, stopping capture for tab ${tabId}`,
       );
-      this.stopCaptureByInactivity(tabId);
+      void this.stopCaptureByInactivity(tabId);
     } else {
       // If inactivity time hasn't been reached yet, continue checking
       const remainingTime = captureInfo.inactivityTimeout - inactiveTime;

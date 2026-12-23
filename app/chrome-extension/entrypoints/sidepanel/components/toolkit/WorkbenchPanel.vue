@@ -1807,7 +1807,6 @@ async function saveResponse(): Promise<void> {
     : new TextEncoder().encode(current.body);
   const mime = current.contentType || 'application/octet-stream';
   // BlobPart is a TypeScript DOM type, not a runtime identifier.
-  // eslint-disable-next-line no-undef
   const blob = new Blob([bytes as BlobPart], { type: mime });
   const objectUrl = URL.createObjectURL(blob);
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');

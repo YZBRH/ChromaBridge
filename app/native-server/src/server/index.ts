@@ -90,7 +90,7 @@ export class Server {
   constructor(proxyChains?: ProxyChainRelay) {
     this.proxyChains = proxyChains ?? new ProxyChainRelay();
     this.fastify = Fastify({ logger: SERVER_CONFIG.LOGGER_ENABLED });
-    this.setupPlugins();
+    void this.setupPlugins();
     this.setupRoutes();
   }
 

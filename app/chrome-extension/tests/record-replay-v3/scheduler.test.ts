@@ -438,11 +438,9 @@ describe('V3 RunScheduler', () => {
 
       const items: RunQueueItem[] = [makeClaimedItem('run-1'), makeClaimedItem('run-2')];
 
-      let claimCalls = 0;
       const doneIds: string[] = [];
       const queue = {
         claimNext: async () => {
-          claimCalls += 1;
           return items.shift() ?? null;
         },
         markDone: async (runId: string) => {

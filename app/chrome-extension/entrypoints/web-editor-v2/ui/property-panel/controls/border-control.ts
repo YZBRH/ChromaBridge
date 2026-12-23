@@ -17,7 +17,7 @@ import type {
   TransactionManager,
 } from '../../../core/transaction-manager';
 import type { DesignTokensService } from '../../../core/design-tokens';
-import { createIconButtonGroup, type IconButtonGroup } from '../components/icon-button-group';
+import { createIconButtonGroup } from '../components/icon-button-group';
 import { createInputContainer, type InputContainer } from '../components/input-container';
 import { createColorField, type ColorField } from './color-field';
 import { createGradientControl } from './gradient-control';

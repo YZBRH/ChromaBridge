@@ -20,7 +20,7 @@
     "build:shared": "pnpm --filter chromabridge-shared build",
     "build:native": "pnpm --filter chromabridge-bridge build",
     "build:extension": "pnpm --filter chromabridge-extension build",
-    "build": "pnpm -r --filter='!@chromabridge/wasm-simd' build",
+    "build": "pnpm -r build",
     "dev:shared": "pnpm --filter chromabridge-shared dev",
     "dev:native": "pnpm --filter chromabridge-bridge dev",
     "dev:extension": "pnpm --filter chromabridge-extension dev",
@@ -34,25 +34,27 @@
     "test:native": "pnpm --filter chromabridge-bridge test",
     "test:native:coverage": "pnpm --filter chromabridge-bridge test:coverage",
     "test:agent-guide": "node --test scripts/install-agent-guide.test.mjs",
+    "test:sync-release": "node --test scripts/sync-release.test.mjs",
     "test:e2e": "node tests/e2e/browser-smoke.mjs",
     "test:coverage": "node scripts/test-runner.mjs coverage",
     "clean:dist": "pnpm -r exec rm -rf dist .turbo",
     "clean:modules": "pnpm -r exec rm -rf node_modules && rm -rf node_modules",
-    "clean": "npm run clean:dist && npm run clean:modules",
-    "typecheck": "pnpm -r --filter='!@chromabridge/wasm-simd' exec tsc --noEmit",
+    "clean": "pnpm run clean:dist && pnpm run clean:modules",
+    "typecheck": "pnpm -r exec tsc --noEmit",
     "check:version": "node scripts/check-manifest-version.mjs",
     "release:checksums": "node scripts/release-checksums.mjs",
     "prepare": "husky",
     "build:standalone": "pnpm --filter chromabridge-shared build && pnpm --filter chromabridge-bridge bundle && node scripts/copy-bridge.mjs && pnpm --filter chromabridge-extension build",
     "build:tech-scan-db": "node scripts/build-tech-scan-db.mjs",
-    "agent:init": "node scripts/install-agent-guide.mjs"
+    "agent:init": "node scripts/install-agent-guide.mjs",
+    "sync:release": "node scripts/sync-release.mjs",
+    "test:e2e:ui": "node tests/e2e/ui-scenarios.mjs",
+    "test:e2e:stealth": "node tests/e2e/stealth-benchmark.mjs"
   },
   "devDependencies": {
     "@commitlint/cli": "^19.8.1",
     "@commitlint/config-conventional": "^19.8.1",
     "@eslint/js": "^9.25.1",
-    "@typescript-eslint/eslint-plugin": "^8.32.0",
-    "@typescript-eslint/parser": "^8.32.0",
     "eslint": "^9.26.0",
     "eslint-config-prettier": "^10.1.5",
     "eslint-plugin-vue": "^10.0.0",
@@ -73,5 +75,6 @@
       "prettier --write"
     ]
   },
-  "description": "霁桥 ChromaBridge — local-first Chrome MCP server & extension: drive your real Chrome browser from AI agents (52 tools, user scripts, workflows, Web Toolkit)"
+  "description": "霁桥 ChromaBridge — local-first Chrome MCP server & extension: drive your real Chrome browser from AI agents (57 tools, user scripts, workflows, Web Toolkit)",
+  "packageManager": "pnpm@11.22.0"
 }

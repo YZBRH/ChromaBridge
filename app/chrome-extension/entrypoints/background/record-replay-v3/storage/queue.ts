@@ -473,7 +473,7 @@ export function createQueueStore(): RunQueue {
       });
     },
 
-    async markDone(runId: RunId, now: number): Promise<void> {
+    async markDone(runId: RunId, _now: number): Promise<void> {
       await withTransaction(RR_V3_STORES.QUEUE, 'readwrite', async (stores) => {
         const store = stores[RR_V3_STORES.QUEUE];
         return new Promise<void>((resolve, reject) => {

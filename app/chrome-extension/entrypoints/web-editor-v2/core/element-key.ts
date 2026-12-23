@@ -94,17 +94,6 @@ function truncate(value: string, maxLength: number): string {
 }
 
 /**
- * Normalize shadow host chain array
- */
-function normalizeShadowHostChain(shadowHostChain?: readonly string[]): string[] | undefined {
-  if (!Array.isArray(shadowHostChain) || shadowHostChain.length === 0) {
-    return undefined;
-  }
-  const normalized = shadowHostChain.map((s) => String(s ?? '').trim()).filter(Boolean);
-  return normalized.length > 0 ? normalized : undefined;
-}
-
-/**
  * Get frame context prefix for iframe isolation.
  * Cached for performance.
  */

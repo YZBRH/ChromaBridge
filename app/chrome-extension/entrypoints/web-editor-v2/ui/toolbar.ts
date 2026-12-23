@@ -117,34 +117,6 @@ export interface Toolbar {
 // Helpers
 // =============================================================================
 
-/**
- * Check if value is Promise-like
- */
-function isPromiseLike(value: unknown): value is PromiseLike<unknown> {
-  return (
-    !!value &&
-    (typeof value === 'object' || typeof value === 'function') &&
-    typeof (value as { then?: unknown }).then === 'function'
-  );
-}
-
-/**
- * Check if value is ApplyResult
- */
-function isApplyResult(value: unknown): value is ApplyResult {
-  if (!value || typeof value !== 'object') return false;
-  const req = (value as { requestId?: unknown }).requestId;
-  return req === undefined || typeof req === 'string';
-}
-
-/**
- * Format status message with optional request ID
- */
-function formatStatusMessage(base: string, result?: ApplyResult): string {
-  const req = result?.requestId ? `requestId=${result.requestId}` : '';
-  return req ? `${base} (${req})` : base;
-}
-
 // =============================================================================
 // Status Reset Timer
 // =============================================================================

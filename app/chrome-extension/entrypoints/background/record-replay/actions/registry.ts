@@ -9,23 +9,17 @@
  */
 
 import type {
-  Action,
   ActionError,
   ActionErrorCode,
   ActionExecutionContext,
   ActionExecutionResult,
   ActionHandler,
-  EdgeLabel,
-  ElementTarget,
   ExecutableAction,
   ExecutableActionType,
-  FrameTarget,
   JsonValue,
   NonEmptyArray,
   Resolvable,
   RetryPolicy,
-  SelectorCandidate,
-  TimeoutPolicy,
   ValidationResult,
   VariablePathSegment,
   VariablePointer,
@@ -36,7 +30,7 @@ import type {
 // 类型定义
 // ================================
 
-type AnyExecutableAction = {
+type _AnyExecutableAction = {
   [T in ExecutableActionType]: ExecutableAction<T>;
 }[ExecutableActionType];
 type AnyExecutableHandler = { [T in ExecutableActionType]: ActionHandler<T> }[ExecutableActionType];

@@ -576,7 +576,6 @@ export function buildGmShimCode(
 ): string {
   const token = JSON.stringify(options.bridgeToken ?? '');
   const scriptId = JSON.stringify(script.id);
-  const extVersion = JSON.stringify(options.extensionVersion ?? '');
   const canonicalGrants = canonicalGmGrants(script);
   const grants = JSON.stringify(canonicalGrants);
   const resources = JSON.stringify(options.resources ?? {});

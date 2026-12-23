@@ -10,7 +10,6 @@ import type {
   EdgeV3,
   FlowV3,
   NodeV3,
-  RunEvent,
   RunRecordV3,
   NodeDefinition,
   NodeExecutionResult,
@@ -18,7 +17,6 @@ import type {
 } from '@/entrypoints/background/record-replay-v3';
 
 import {
-  EDGE_LABELS,
   FLOW_SCHEMA_VERSION,
   RUN_SCHEMA_VERSION,
   InMemoryEventsBus,
@@ -420,7 +418,7 @@ describe('V3 Debugger contracts', () => {
       plugins.registerNode(createTestNodeDefinition(calls, resolvers));
 
       const bus = new InMemoryEventsBus();
-      const { store: runs, byId: runsById } = createInMemoryRunsStore();
+      const { store: runs, byId: _runsById } = createInMemoryRunsStore();
       const { store: flows, byId: flowsById } = createInMemoryFlowsStore();
 
       const flow = createFlow('A', [{ id: 'A', kind: 'test', config: { action: 'slow' } }], []);

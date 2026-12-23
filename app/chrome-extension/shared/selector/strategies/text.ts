@@ -6,7 +6,7 @@
  * is more likely to change (i18n, dynamic content, etc.).
  */
 
-import type { SelectorCandidate, SelectorStrategy } from '../types';
+import type { SelectorStrategy } from '../types';
 
 /**
  * Weight penalty for text selectors.

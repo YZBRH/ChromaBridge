@@ -10,7 +10,7 @@
     "mcp-chrome-bridge": "./dist/standalone/entry.js"
   },
   "scripts": {
-    "dev": "nodemon --watch src --ext ts,js,json --ignore dist/ --exec \"npm run build && node dist/standalone/entry.js\"",
+    "dev": "nodemon --watch src --ext ts,js,json --ignore dist/ --exec \"pnpm run build && node dist/standalone/entry.js\"",
     "build": "ts-node src/scripts/build.ts",
     "test": "jest --coverage=false --runInBand",
     "test:coverage": "jest --coverage --runInBand",
@@ -53,7 +53,7 @@
     "@types/ws": "^8.18.2",
     "@typescript-eslint/parser": "^8.31.1",
     "cross-env": "^7.0.3",
-    "esbuild": "^0.28.2",
+    "esbuild": "0.27.7",
     "husky": "^9.1.7",
     "jest": "^29.7.0",
     "lint-staged": "^15.5.1",

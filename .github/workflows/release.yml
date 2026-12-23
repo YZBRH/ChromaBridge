@@ -34,8 +34,6 @@ jobs:
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
-        with:
-          version: 11
 
       - name: Setup Node.js
         uses: actions/setup-node@v7
@@ -85,6 +83,7 @@ jobs:
         run: |
           pnpm test:agent-guide
           node --test scripts/check-manifest-version.test.mjs
+          pnpm test:sync-release
 
       - name: Build standalone extension (embeds bridge)
         run: pnpm build:standalone

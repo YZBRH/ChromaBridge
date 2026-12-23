@@ -574,7 +574,7 @@ if (window.__CLICK_HELPER_INITIALIZED__) {
   /**
    * Simulate double click using element when available
    */
-  function simulateDomDoubleClick(element, x, y, options) {
+  function _simulateDomDoubleClick(element, x, y, options) {
     dispatchClickSequence(element, x, y, options, true);
   }
 
@@ -700,7 +700,7 @@ if (window.__CLICK_HELPER_INITIALIZED__) {
    * @param {Element} element - The element to check
    * @returns {boolean} - Whether the element is visible
    */
-  function isElementVisible(element) {
+  function _isElementVisible(element) {
     if (!element) return false;
 
     const style = window.getComputedStyle(element);

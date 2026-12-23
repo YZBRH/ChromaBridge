@@ -415,6 +415,6 @@ async function waitForTabComplete(tabId: number, timeoutMs: number): Promise<voi
       }
     };
 
-    checkStatus();
+    void checkStatus();
   });
 }

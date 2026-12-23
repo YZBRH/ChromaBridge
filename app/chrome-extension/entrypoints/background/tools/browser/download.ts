@@ -95,7 +95,7 @@ export async function waitForDownload(opts: {
       try {
         if (!matches(item)) return;
         if (!waitForComplete) {
-          fulfill(item);
+          void fulfill(item);
         }
       } catch {}
     };
@@ -109,7 +109,7 @@ export async function waitForDownload(opts: {
             const item = arr && arr[0];
             if (!item) return;
             if (!matches(item)) return;
-            if (waitForComplete && item.state === 'complete') fulfill(item);
+            if (waitForComplete && item.state === 'complete') void fulfill(item);
           })
           .catch(() => {});
       } catch {}
@@ -137,7 +137,7 @@ export async function waitForDownload(opts: {
           // onChanged will resolve once it completes; the listener is already attached.
           return;
         }
-        fulfill(hit);
+        void fulfill(hit);
       })
       .catch(() => {});
   });

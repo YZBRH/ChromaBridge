@@ -10,7 +10,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { RestoreFn } from './test-utils/dom';
-import { mockBoundingClientRect, mockGetComputedStyle } from './test-utils/dom';
 
 // =============================================================================
 // Test Utilities
@@ -231,7 +230,7 @@ describe('drag-reorder: insertion line direction', () => {
     // This is a conceptual test - actual line is calculated in computeInsertPosition
 
     const rect = { left: 100, top: 50, width: 80, height: 40 };
-    const axis = 'x';
+    const _axis = 'x';
     const side = 'before';
     const reverse = false;
 
@@ -254,7 +253,7 @@ describe('drag-reorder: insertion line direction', () => {
 
   it('vertical layout should produce horizontal line (y1 === y2)', () => {
     const rect = { left: 100, top: 50, width: 80, height: 40 };
-    const axis = 'y';
+    const _axis = 'y';
     const side = 'before';
     const reverse = false;
 

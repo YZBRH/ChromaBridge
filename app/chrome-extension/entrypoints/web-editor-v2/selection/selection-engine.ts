@@ -619,7 +619,6 @@ export function createSelectionEngine(options: SelectionEngineOptions): Selectio
     let parent = getParentElementOrHost(current);
     if (!parent) return null;
 
-    const viewportArea = getViewportArea();
     const styleCache = new Map<Element, CSSStyleDeclaration>();
 
     while (parent) {
@@ -743,81 +742,6 @@ export function createSelectionEngine(options: SelectionEngineOptions): Selectio
       if (candidate) return candidate.element;
     }
     return null;
-  }
-
-  /**
-   * Get candidates from composedPath elements using the same scoring logic.
-   * Merges with point-based candidates for comprehensive selection.
-   */
-  function getCandidatesFromPath(
-    pathElements: Element[],
-    point: { x: number; y: number } | null,
-  ): SelectionCandidate[] {
-    if (pathElements.length === 0 && !point) return [];
-
-    const map = new Map<Element, CandidateMeta>();
-
-    function addCandidate(element: Element, meta: CandidateMeta): void {
-      if (isOverlayElement(element)) return;
-      if (map.size >= MAX_CANDIDATES && !map.has(element)) return;
-
-      const prev = map.get(element);
-      if (!prev || compareMeta(meta, prev) < 0) {
-        map.set(element, meta);
-      }
-    }
-
-    // Add composedPath elements with high priority (hitOrder = 0)
-    // These are the "seeds" from the actual event path
-    for (let i = 0; i < pathElements.length && i < MAX_HIT_ELEMENTS; i++) {
-      const el = pathElements[i];
-      addCandidate(el, { hitOrder: 0, depthFromHit: i });
-
-      // Also traverse ancestors (cross Shadow DOM boundaries)
-      let current: Element | null = el;
-      for (let depth = 1; depth <= MAX_ANCESTOR_DEPTH; depth++) {
-        current = current ? getParentElementOrHost(current) : null;
-        if (!current) break;
-        addCandidate(current, { hitOrder: 0, depthFromHit: i + depth });
-      }
-    }
-
-    // Merge with point-based candidates if available (for better coverage)
-    if (point) {
-      const hitElements = getHitElementsAtPoint(point.x, point.y);
-      const limit = Math.min(hitElements.length, MAX_HIT_ELEMENTS);
-      for (let i = 0; i < limit; i++) {
-        const el = hitElements[i];
-        // hitOrder = 1 to give composedPath elements priority in tie-breaking
-        addCandidate(el, { hitOrder: 1, depthFromHit: 0 });
-
-        let current: Element | null = el;
-        for (let depth = 1; depth <= MAX_ANCESTOR_DEPTH; depth++) {
-          current = current ? getParentElementOrHost(current) : null;
-          if (!current) break;
-          addCandidate(current, { hitOrder: 1, depthFromHit: depth });
-        }
-      }
-    }
-
-    // Score all candidates
-    const viewportArea = getViewportArea();
-    const styleCache = new Map<Element, CSSStyleDeclaration>();
-
-    const scored: Array<SelectionCandidate & CandidateMeta> = [];
-    for (const [element, meta] of map) {
-      const candidate = scoreElement(element, styleCache, viewportArea);
-      if (!candidate) continue;
-      scored.push({ ...candidate, ...meta });
-    }
-
-    // Sort by score (descending), then by DOM order
-    scored.sort((a, b) => {
-      if (b.score !== a.score) return b.score - a.score;
-      return compareMeta(a, b);
-    });
-
-    return scored.map(({ hitOrder: _, depthFromHit: __, ...c }) => c);
   }
 
   /**

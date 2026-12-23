@@ -556,7 +556,7 @@ export class RecordingSessionManager {
             ? [this.state.originTabId]
             : [];
       for (const tabId of list) {
-        chrome.tabs.sendMessage(
+        void chrome.tabs.sendMessage(
           tabId,
           { action: TOOL_MESSAGE_TYPES.RR_TIMELINE_UPDATE, steps: fullSteps },
           { frameId: 0 },

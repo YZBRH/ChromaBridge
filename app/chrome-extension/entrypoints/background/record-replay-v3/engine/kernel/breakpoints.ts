@@ -4,7 +4,7 @@
  */
 
 import type { NodeId, RunId } from '../../domain/ids';
-import type { Breakpoint, DebuggerState } from '../../domain/debug';
+import type { Breakpoint } from '../../domain/debug';
 
 /**
  * 断点管理器

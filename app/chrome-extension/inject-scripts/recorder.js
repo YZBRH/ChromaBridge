@@ -1067,7 +1067,7 @@
      * @param {Object} options
      * @param {boolean} [options.bestEffort=false] - If true, don't await (for unload events)
      */
-    _commitAndFlush(options = {}) {
+    _commitAndFlush(_options = {}) {
       if (!this.isRecording || this.isPaused) return;
 
       try {
@@ -1930,7 +1930,7 @@
           return;
         }
 
-        const { step, href } = payload;
+        const { step, href: _href } = payload;
         if (!step || typeof step !== 'object') return;
 
         // Compose frame selector for iframe steps

@@ -409,7 +409,7 @@ export function initRecordReplayListeners() {
     try {
       if (message && message.action === 'dom_trigger_fired') {
         const id = message.triggerId;
-        listTriggers().then(async (arr) => {
+        void listTriggers().then(async (arr) => {
           const t = arr.find((x) => x.id === id && x.type === 'dom');
           if (!t || t.enabled === false) return;
           const flow = await getFlow(t.flowId);

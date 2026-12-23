@@ -67,11 +67,11 @@ export function readImageDimensions(
   mimeHint?: string,
 ): ImageDimensions | null {
   let base64 = dataUrlOrBase64;
-  let mimeType = mimeHint || '';
+  let _mimeType = mimeHint || '';
   if (base64.startsWith('data:')) {
     const split = splitDataUrl(base64);
     base64 = split.base64;
-    mimeType = split.mimeType;
+    _mimeType = split.mimeType;
   }
   // 512 KB of base64 is ~384 KB of bytes, enough for any JPEG SOF header.
   const headerBase64 = base64.slice(0, Math.min(base64.length, 512 * 1024));

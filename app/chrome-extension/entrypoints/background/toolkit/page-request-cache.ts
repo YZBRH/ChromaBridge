@@ -157,11 +157,6 @@ export async function flushPageRequestStorage(): Promise<void> {
   }
 }
 
-function contentTypeOf(headers: Array<{ name: string; value: string }>): string {
-  const found = headers.find((header) => header.name.toLowerCase() === 'content-type');
-  return found?.value ?? '';
-}
-
 interface PersistedBody {
   bodyText: string;
   bodyBase64?: string;

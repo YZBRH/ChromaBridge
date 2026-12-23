@@ -274,14 +274,6 @@ export function createEventController(options: EventControllerOptions): EventCon
     event.stopPropagation();
   }
 
-  /** Default modifiers (all false) */
-  const defaultModifiers: EventModifiers = {
-    alt: false,
-    shift: false,
-    ctrl: false,
-    meta: false,
-  };
-
   /**
    * Extract modifiers from an event
    */

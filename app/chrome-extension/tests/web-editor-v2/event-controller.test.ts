@@ -22,7 +22,7 @@ import { mockBoundingClientRect } from './test-utils/dom';
 // Test Utilities
 // =============================================================================
 
-const NO_MODIFIERS: EventModifiers = { alt: false, shift: false, ctrl: false, meta: false };
+const _NO_MODIFIERS: EventModifiers = { alt: false, shift: false, ctrl: false, meta: false };
 
 /**
  * Check if an element is part of the editor overlay.

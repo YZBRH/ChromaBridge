@@ -5,7 +5,7 @@ import { TOOL_NAMES } from 'chromabridge-shared';
 import { cdpSessionManager } from '@/utils/cdp-session-manager';
 import { callNativeFileOperation } from '../../native-host';
 
-type OwnerTag = 'performance';
+type _OwnerTag = 'performance';
 
 interface StartTraceParams {
   reload?: boolean; // whether to reload the page after starting trace

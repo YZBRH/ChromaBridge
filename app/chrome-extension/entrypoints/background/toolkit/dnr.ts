@@ -63,13 +63,11 @@ export async function applyDnrRules(settings: WebToolkitSettings): Promise<DnrSt
     .filter((rule) => rule.id >= NETWORK_RULE_ID_BASE && rule.id < TOOLKIT_RULE_ID_END)
     .map((rule) => rule.id);
 
-  let applied = 0;
   let appliedNetwork = 0;
   if (removeRuleIds.length || addRules.length) {
     if (addRules.length) {
       try {
         await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds, addRules });
-        applied = addRules.length;
         appliedNetwork = networkRules.length;
       } catch {
         // One invalid rule rejects the whole batch; apply individually instead.
@@ -92,7 +90,6 @@ export async function applyDnrRules(settings: WebToolkitSettings): Promise<DnrSt
         for (const rule of fallbackRules) {
           try {
             await chrome.declarativeNetRequest.updateDynamicRules({ addRules: [rule] });
-            applied += 1;
             if (rule.id < UA_RULE_ID_BASE) appliedNetwork += 1;
           } catch (error: any) {
             const headers = [

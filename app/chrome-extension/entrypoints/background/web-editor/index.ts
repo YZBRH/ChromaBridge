@@ -10,18 +10,13 @@ import {
 import {
   WEB_EDITOR_V2_ACTIONS,
   WEB_EDITOR_V1_ACTIONS,
-  type ElementChangeSummary,
-  type WebEditorApplyBatchPayload,
   type WebEditorTxChangedPayload,
   type WebEditorHighlightElementPayload,
   type WebEditorRevertElementPayload,
-  type WebEditorCancelExecutionPayload,
-  type WebEditorCancelExecutionResponse,
 } from '@/common/web-editor-types';
 
 const CONTEXT_MENU_ID = 'web_editor_toggle';
 const COMMAND_KEY = 'toggle_web_editor';
-const DEFAULT_NATIVE_SERVER_PORT = 12307;
 
 let currentUiLocale: UiLocale = DEFAULT_UI_LOCALE;
 
@@ -66,118 +61,6 @@ const V2_SCRIPT_PATH = 'web-editor-v2.js';
 
 /** Script path for Phase 7 props agent (MAIN world) */
 const PROPS_AGENT_SCRIPT_PATH = 'inject-scripts/props-agent.js';
-
-type WebEditorInstructionType = 'update_text' | 'update_style';
-
-interface WebEditorFingerprint {
-  tag: string;
-  id?: string;
-  classes: string[];
-  text?: string;
-}
-
-/** Debug source from React/Vue fiber (file, line, component name) */
-interface DebugSource {
-  file: string;
-  line?: number;
-  column?: number;
-  componentName?: string;
-}
-
-/** Style operation details (before/after diff) */
-interface StyleOperation {
-  type: 'update_style';
-  before: Record<string, string>;
-  after: Record<string, string>;
-  removed: string[];
-}
-
-interface WebEditorApplyPayload {
-  pageUrl: string;
-  targetFile?: string;
-  fingerprint: WebEditorFingerprint;
-  techStackHint?: string[];
-  instruction: {
-    type: WebEditorInstructionType;
-    description: string;
-    text?: string;
-    style?: Record<string, string>;
-  };
-
-  // V2 extended fields (best-effort, optional)
-  selectorCandidates?: string[];
-  debugSource?: DebugSource;
-  operation?: StyleOperation;
-}
-
-function normalizeString(value: unknown): string {
-  return typeof value === 'string' ? value : '';
-}
-
-function normalizeStringArray(value: unknown): string[] {
-  if (!Array.isArray(value)) return [];
-  return value.map((item) => normalizeString(item)).filter(Boolean);
-}
-
-function normalizeStyleMap(value: unknown): Record<string, string> | undefined {
-  if (!value || typeof value !== 'object') return undefined;
-  const out: Record<string, string> = {};
-  for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-    const key = normalizeString(k).trim();
-    const val = normalizeString(v).trim();
-    if (!key || !val) continue;
-    out[key] = val;
-  }
-  return Object.keys(out).length ? out : undefined;
-}
-
-function normalizeStyleMapAllowEmpty(value: unknown): Record<string, string> | undefined {
-  if (!value || typeof value !== 'object') return undefined;
-  const out: Record<string, string> = {};
-  for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-    const key = normalizeString(k).trim();
-    if (!key) continue;
-    // Allow empty values (represents removed styles)
-    out[key] = normalizeString(v).trim();
-  }
-  return Object.keys(out).length ? out : undefined;
-}
-
-function normalizeDebugSource(value: unknown): DebugSource | undefined {
-  if (!value || typeof value !== 'object') return undefined;
-  const obj = value as Record<string, unknown>;
-  const file = normalizeString(obj.file).trim();
-  if (!file) return undefined;
-
-  const source: DebugSource = { file };
-  const line = Number(obj.line);
-  if (Number.isFinite(line) && line > 0) source.line = line;
-  const column = Number(obj.column);
-  if (Number.isFinite(column) && column >= 0) source.column = column;
-  const componentName = normalizeString(obj.componentName).trim();
-  if (componentName) source.componentName = componentName;
-
-  return source;
-}
-
-function normalizeOperation(value: unknown): StyleOperation | undefined {
-  if (!value || typeof value !== 'object') return undefined;
-  const obj = value as Record<string, unknown>;
-  if (obj.type !== 'update_style') return undefined;
-
-  const before = normalizeStyleMapAllowEmpty(obj.before);
-  const after = normalizeStyleMapAllowEmpty(obj.after);
-  const removed = normalizeStringArray(obj.removed);
-
-  if (!before && !after && removed.length === 0) return undefined;
-
-  return {
-    type: 'update_style',
-    before: before ?? {},
-    after: after ?? {},
-    removed,
-  };
-}
 
 async function ensureContextMenu(): Promise<void> {
   try {
@@ -499,7 +382,7 @@ export function initWebEditorListeners(): void {
     try {
       // Phase 7.1.6: Handle early injection registration request
       if (message?.type === BACKGROUND_MESSAGE_TYPES.WEB_EDITOR_PROPS_REGISTER_EARLY_INJECTION) {
-        (async () => {
+        void (async () => {
           const senderTab = (_sender as chrome.runtime.MessageSender)?.tab;
           const senderTabId = senderTab?.id;
           const senderTabUrl = senderTab?.url;

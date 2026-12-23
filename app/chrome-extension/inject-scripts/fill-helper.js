@@ -595,7 +595,7 @@ if (window.__FILL_HELPER_INITIALIZED__) {
         if (Number.isNaN(numericValue)) {
           return { error: 'Range input requires a numeric value', elementInfo };
         }
-        const previous = element.value;
+        const _previous = element.value;
         element.value = String(numericValue);
         element.focus();
         element.dispatchEvent(new Event('input', { bubbles: true }));
@@ -681,7 +681,7 @@ if (window.__FILL_HELPER_INITIALIZED__) {
    * @param {Element} element - The element to check
    * @returns {boolean} - Whether the element is visible
    */
-  function isElementVisible(element) {
+  function _isElementVisible(element) {
     if (!element) return false;
 
     const style = window.getComputedStyle(element);
@@ -1904,7 +1904,7 @@ if (window.__FILL_HELPER_INITIALIZED__) {
     return out;
   }
 
-  async function ffSelectCustom(element, value, timeout) {
+  async function ffSelectCustom(element, value, _timeout) {
     ffFocus(element);
     ffClick(element);
     var options = await ffWaitOptions(300);

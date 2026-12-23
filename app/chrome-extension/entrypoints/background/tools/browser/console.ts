@@ -2,7 +2,7 @@ import { createErrorResponse, ToolResult } from '@/common/tool-handler';
 import { BaseBrowserToolExecutor } from '../base-browser';
 import { TOOL_NAMES } from 'chromabridge-shared';
 import { cdpSessionManager } from '@/utils/cdp-session-manager';
-import { consoleBuffer, BufferedConsoleMessage, BufferedConsoleException } from './console-buffer';
+import { consoleBuffer } from './console-buffer';
 import { applyFocus, shouldTakeover } from '../../focus-policy';
 
 const DEFAULT_MAX_MESSAGES = 100;
@@ -543,7 +543,7 @@ class ConsoleTool extends BaseBrowserToolExecutor {
           resolve();
         }
       };
-      checkTab();
+      void checkTab();
     });
   }
 

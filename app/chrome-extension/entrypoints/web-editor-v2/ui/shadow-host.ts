@@ -3610,7 +3610,7 @@ function setImportantStyle(element: HTMLElement, property: string, value: string
 /**
  * Mount the Shadow DOM host and return a manager interface
  */
-export function mountShadowHost(options: ShadowHostOptions = {}): ShadowHostManager {
+export function mountShadowHost(_options: ShadowHostOptions = {}): ShadowHostManager {
   const disposer = new Disposer();
   let elements: ShadowHostElements | null = null;
 

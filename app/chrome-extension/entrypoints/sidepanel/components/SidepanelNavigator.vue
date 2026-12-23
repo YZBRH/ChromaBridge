@@ -274,7 +274,7 @@ type TabType = 'workflows' | 'element-markers' | 'userscripts' | 'toolkit';
 const BUTTON_SIZE = 36;
 const CLAMP_MARGIN = 12;
 
-const props = defineProps<{
+const _props = defineProps<{
   activeTab: TabType;
   activeToolkitView?: string;
 }>();

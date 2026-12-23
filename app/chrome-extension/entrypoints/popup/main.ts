@@ -8,7 +8,7 @@ import { preloadUiLocale } from '../shared/composables/useUiLocale';
 import App from './App.vue';
 
 // Avoid a theme/language flash: preload stored preferences before mounting.
-Promise.all([preloadAgentTheme(), preloadUiLocale()]).then(() => {
+void Promise.all([preloadAgentTheme(), preloadUiLocale()]).then(() => {
   // Trigger ensure native connection (fire-and-forget, don't block UI mounting)
   void chrome.runtime.sendMessage({ type: NativeMessageType.ENSURE_NATIVE }).catch(() => {
     // Silent failure - background will handle reconnection

@@ -145,7 +145,6 @@ function isClearSelectionRequest(request: unknown): request is WebEditorV2ClearS
 // =============================================================================
 
 /** Currently highlighted element (for clearing on next hover or explicit clear) */
-let currentHighlightElement: Element | null = null;
 let currentHighlightOverlay: HTMLElement | null = null;
 
 /**
@@ -156,7 +155,6 @@ function clearHighlight(): void {
     currentHighlightOverlay.parentNode.removeChild(currentHighlightOverlay);
   }
   currentHighlightOverlay = null;
-  currentHighlightElement = null;
 }
 
 /**
@@ -192,7 +190,6 @@ function showHighlight(element: Element): void {
 
   document.body.appendChild(overlay);
   currentHighlightOverlay = overlay;
-  currentHighlightElement = element;
 }
 
 /**
@@ -267,7 +264,7 @@ export function installMessageListener(api: WebEditorV2Api): RemoveMessageListen
     // Handle revert element requests (Phase 2 - Selective Undo)
     if (isRevertRequest(request)) {
       // Revert is async, so we return true and call sendResponse later
-      (async () => {
+      void (async () => {
         try {
           const result = await api.revertElement(request.elementKey);
           sendResponse(result);

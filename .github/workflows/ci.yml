@@ -28,8 +28,6 @@ jobs:
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
-        with:
-          version: 11
 
       - name: Setup Node.js
         uses: actions/setup-node@v7
@@ -50,7 +48,7 @@ jobs:
           pnpm exec prettier --write docs/TOOLS.md docs/TOOLS_zh.md
           git diff --exit-code docs/TOOLS.md docs/TOOLS_zh.md
 
-      - name: Typecheck (wasm-simd excluded)
+      - name: Typecheck
         run: pnpm typecheck
 
       - name: Prepare WXT types (.wxt/tsconfig.json)
@@ -78,6 +76,8 @@ jobs:
           ".github/workflows/*.yml"
           "scripts/check-manifest-version.mjs"
           "scripts/check-manifest-version.test.mjs"
+          "scripts/sync-release.mjs"
+          "scripts/sync-release.test.mjs"
           "tests/e2e/**/*.mjs"
 
       - name: Prettier check (all packages - shared, native bridge, extension)
@@ -98,6 +98,9 @@ jobs:
 
       - name: Version check script tests
         run: node --test scripts/check-manifest-version.test.mjs
+
+      - name: Sync-release script tests
+        run: pnpm test:sync-release
 
       - name: Upload coverage reports
         if: always()
@@ -239,8 +242,6 @@ jobs:
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
-        with:
-          version: 11
 
       - name: Setup Node.js
         uses: actions/setup-node@v7
@@ -275,6 +276,18 @@ jobs:
           CHROME_MCP_BACKGROUND_NO_SANDBOX: '1'
         run: xvfb-run -a pnpm test:e2e
 
+      - name: Run real-Chrome UI scenario suite
+        env:
+          CHROME_MCP_E2E_REQUIRE: '1'
+          CHROME_MCP_BACKGROUND_NO_SANDBOX: '1'
+        run: xvfb-run -a pnpm test:e2e:ui
+
+      - name: Run real-Chrome stealth benchmark
+        env:
+          CHROME_MCP_E2E_REQUIRE: '1'
+          CHROME_MCP_BACKGROUND_NO_SANDBOX: '1'
+        run: xvfb-run -a pnpm test:e2e:stealth
+
       - name: Upload E2E logs on failure
         if: failure()
         uses: actions/upload-artifact@v7
@@ -300,8 +313,6 @@ jobs:
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
-        with:
-          version: 11
 
       - name: Setup Node.js
         uses: actions/setup-node@v7
@@ -315,7 +326,7 @@ jobs:
       - name: Build shared package
         run: pnpm build:shared
 
-      - name: Typecheck (wasm-simd excluded)
+      - name: Typecheck
         run: pnpm typecheck
 
       - name: Agent guide tests
@@ -323,3 +334,6 @@ jobs:
 
       - name: Version check script tests
         run: node --test scripts/check-manifest-version.test.mjs
+
+      - name: Sync-release script tests
+        run: pnpm test:sync-release

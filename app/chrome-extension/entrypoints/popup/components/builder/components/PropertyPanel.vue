@@ -131,7 +131,7 @@ function onRemove() {
   emit('remove-node', n.id);
 }
 
-const waitJson = computed({
+const _waitJson = computed({
   get() {
     const n = props.node;
     if (!n || n.type !== 'wait') return '';
@@ -150,7 +150,7 @@ const waitJson = computed({
   },
 });
 
-const assertJson = computed({
+const _assertJson = computed({
   get() {
     const n = props.node;
     if (!n || n.type !== 'assert') return '';
@@ -169,7 +169,7 @@ const assertJson = computed({
   },
 });
 
-const ifJson = computed({
+const _ifJson = computed({
   get() {
     const n = props.node;
     if (!n || n.type !== 'if') return '';
@@ -190,7 +190,7 @@ const ifJson = computed({
 
 // --- if node helpers ---
 const variables = computed(() => props.variables || []);
-const ops = ['==', '!=', '>', '>=', '<', '<=', '&&', '||'];
+const _ops = ['==', '!=', '>', '>=', '<', '<=', '&&', '||'];
 const ifBranches = computed<any[]>({
   get() {
     const n = props.node as any;
@@ -208,7 +208,7 @@ const ifBranches = computed<any[]>({
     n.config.branches = v;
   },
 });
-const elseEnabled = computed({
+const _elseEnabled = computed({
   get() {
     const n = props.node as any;
     if (!n || n.type !== 'if') return true;
@@ -220,13 +220,13 @@ const elseEnabled = computed({
     n.config = { ...(n.config || {}), else: !!v };
   },
 });
-function addIfCase() {
+function _addIfCase() {
   ifBranches.value = [
     ...ifBranches.value,
     { id: `c_${Math.random().toString(36).slice(2, 6)}`, name: '', expr: '' },
   ];
 }
-function removeIfCase(i: number) {
+function _removeIfCase(i: number) {
   const arr = [...ifBranches.value];
   if (arr.length <= 1) {
     arr[0] = arr[0] || { id: `c_${Math.random().toString(36).slice(2, 6)}` };
@@ -238,7 +238,7 @@ function removeIfCase(i: number) {
   arr.splice(i, 1);
   ifBranches.value = arr;
 }
-function insertVar(key: string, idx: number) {
+function _insertVar(key: string, idx: number) {
   if (!key) return;
   const arr = ifBranches.value;
   const c = arr[idx];
@@ -246,7 +246,7 @@ function insertVar(key: string, idx: number) {
   const token = `workflow.${key}`;
   c.expr = (c.expr ? c.expr + ' ' : '') + token;
 }
-function insertOp(op: string, idx: number) {
+function _insertOp(op: string, idx: number) {
   if (!op) return;
   const arr = ifBranches.value;
   const c = arr[idx];
@@ -254,7 +254,7 @@ function insertOp(op: string, idx: number) {
   c.expr = (c.expr ? c.expr + ' ' : '') + op + ' ';
 }
 
-const whileJson = computed({
+const _whileJson = computed({
   get() {
     const n = props.node;
     if (!n || n.type !== 'while') return '';
@@ -273,7 +273,7 @@ const whileJson = computed({
   },
 });
 
-async function onCreateSubflow() {
+async function _onCreateSubflow() {
   const id = await promptDialog({ title: msg('popup.property.subflowIdPrompt') });
   if (!id) return;
   // Emit kebab-case event to match parent template listener
@@ -283,7 +283,7 @@ async function onCreateSubflow() {
 }
 
 const nodeErrors = computed(() => (props.node ? validateNodeWithRegistry(props.node) : []));
-const extractErrors = computed(() => {
+const _extractErrors = computed(() => {
   const n = props.node;
   if (!n || n.type !== 'extract') return [] as string[];
   const errs: string[] = [];
@@ -291,42 +291,42 @@ const extractErrors = computed(() => {
   if (!n.config?.selector && !n.config?.js) errs.push(t('popup.properties.extractSelectorOrJs'));
   return errs;
 });
-const switchTabError = computed(() => {
+const _switchTabError = computed(() => {
   const n = props.node;
   if (!n || n.type !== 'switchTab') return false;
   return !(n.config?.tabId || n.config?.urlContains || n.config?.titleContains);
 });
 
 // retry helpers mapped into node.config.retry
-const retryCount = computed(() => Number((props.node as any)?.config?.retry?.count ?? 0));
-const retryInterval = computed(() => Number((props.node as any)?.config?.retry?.intervalMs ?? 0));
-const retryBackoff = computed(() => String((props.node as any)?.config?.retry?.backoff ?? 'none'));
+const _retryCount = computed(() => Number((props.node as any)?.config?.retry?.count ?? 0));
+const _retryInterval = computed(() => Number((props.node as any)?.config?.retry?.intervalMs ?? 0));
+const _retryBackoff = computed(() => String((props.node as any)?.config?.retry?.backoff ?? 'none'));
 function ensureRetry() {
   const n = props.node;
   if (!n) return;
   if (!n.config) n.config = {};
   if (!n.config.retry) n.config.retry = { count: 0, intervalMs: 0, backoff: 'none' };
 }
-function onRetryCount(v: string) {
+function _onRetryCount(v: string) {
   const n = props.node as any;
   if (!n) return;
   ensureRetry();
   n.config.retry.count = Math.max(0, Number(v || 0));
 }
-function onRetryInterval(v: string) {
+function _onRetryInterval(v: string) {
   const n = props.node as any;
   if (!n) return;
   ensureRetry();
   n.config.retry.intervalMs = Math.max(0, Number(v || 0));
 }
-function onRetryBackoff(v: string) {
+function _onRetryBackoff(v: string) {
   const n = props.node as any;
   if (!n) return;
   ensureRetry();
   n.config.retry.backoff = v === 'exp' ? 'exp' : 'none';
 }
 
-function swapCand(arr: any[], i: number, j: number) {
+function _swapCand(arr: any[], i: number, j: number) {
   if (j < 0 || j >= arr.length) return;
   const t = arr[i];
   arr[i] = arr[j];
@@ -350,7 +350,7 @@ async function ensurePickerInjected(tabId: number) {
   }
 }
 
-async function pickFromPage() {
+async function _pickFromPage() {
   try {
     if (!props.node) return;
     const t = props.node.type;
@@ -383,7 +383,7 @@ async function pickFromPage() {
 }
 
 // http json helpers
-const headersJson = computed({
+const _headersJson = computed({
   get() {
     const n = props.node;
     if (!n || n.type !== 'http') return '';
@@ -401,7 +401,7 @@ const headersJson = computed({
     } catch {}
   },
 });
-const bodyJson = computed({
+const _bodyJson = computed({
   get() {
     const n = props.node;
     if (!n || n.type !== 'http') return '';
@@ -420,7 +420,7 @@ const bodyJson = computed({
   },
 });
 
-const formDataJson = computed({
+const _formDataJson = computed({
   get() {
     const n = props.node;
     if (!n || n.type !== 'http') return '';
@@ -440,7 +440,7 @@ const formDataJson = computed({
 });
 
 // script assign json helper
-const scriptAssignJson = computed({
+const _scriptAssignJson = computed({
   get() {
     const n = props.node;
     if (!n || n.type !== 'script') return '';
@@ -460,7 +460,7 @@ const scriptAssignJson = computed({
 });
 
 // executeFlow args json
-const execArgsJson = computed({
+const _execArgsJson = computed({
   get() {
     const n = props.node;
     if (!n || n.type !== 'executeFlow') return '';

@@ -1,0 +1,314 @@
+/**
+ * Local environment diagnostics for the standalone bridge (`doctor` command).
+ *
+ * Detects Chrome / Chromium / Edge executables on the current machine and
+ * reports their versions. Branded Chrome and Edge builds may ignore
+ * `--load-extension` when launched by the bridge, so the report explains how to
+ * install Chrome for Testing and point `CHROME_MCP_BROWSER_PATH` at it.
+ */
+import { spawnSync } from 'node:child_process';
+import { accessSync, constants as fsConstants, existsSync, realpathSync } from 'node:fs';
+
+export type BrowserBrand = 'chrome-for-testing' | 'chromium' | 'chrome' | 'edge' | 'unknown';
+export type BrowserSource = 'env' | 'known' | 'path';
+
+export interface BrowserCandidate {
+  path: string;
+  source: BrowserSource;
+}
+
+export interface BrowserInfo extends BrowserCandidate {
+  brand: BrowserBrand;
+  branded: boolean;
+  version: string | null;
+}
+
+export interface DoctorReport {
+  platform: NodeJS.Platform;
+  nodeVersion: string;
+  browsers: BrowserInfo[];
+  selected: BrowserInfo | null;
+  warnings: string[];
+  recommendations: string[];
+}
+
+export interface DoctorDeps {
+  platform?: NodeJS.Platform;
+  env?: NodeJS.ProcessEnv;
+  exists?: (filePath: string) => boolean;
+  isExecutable?: (filePath: string) => boolean;
+  realpath?: (filePath: string) => string;
+  readVersion?: (filePath: string) => string | null;
+  nodeVersion?: string;
+}
+
+const MIN_CHROME_MAJOR = 116;
+const CHROME_FOR_TESTING_COMMAND =
+  'npx -y @puppeteer/browsers install chrome@stable --path ./chrome-for-testing';
+
+function realpathDefault(filePath: string): string {
+  try {
+    return realpathSync(filePath);
+  } catch {
+    return filePath;
+  }
+}
+
+function isExecutableDefault(filePath: string): boolean {
+  try {
+    accessSync(filePath, process.platform === 'win32' ? fsConstants.F_OK : fsConstants.X_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function readBrowserVersion(filePath: string): string | null {
+  try {
+    const result = spawnSync(filePath, ['--version'], {
+      encoding: 'utf8',
+      timeout: 3000,
+      windowsHide: true,
+    });
+    if (result.error) return null;
+    const output = `${result.stdout ?? ''}\n${result.stderr ?? ''}`;
+    const match = output.match(/(\d+\.\d+\.\d+(?:\.\d+)?)/);
+    return match ? match[1] : null;
+  } catch {
+    return null;
+  }
+}
+
+export function parseVersionOutput(output: string | null | undefined): string | null {
+  if (!output) return null;
+  const match = String(output).match(/(\d+\.\d+\.\d+(?:\.\d+)?)/);
+  return match ? match[1] : null;
+}
+
+export function classifyBrowser(filePath: string, versionText = ''): BrowserBrand {
+  const label = `${filePath} ${versionText}`.toLowerCase();
+  if (label.includes('chrome for testing') || label.includes('chrome-for-testing')) {
+    return 'chrome-for-testing';
+  }
+  if (label.includes('chromium')) return 'chromium';
+  if (
+    label.includes('msedge') ||
+    label.includes('microsoft edge') ||
+    label.includes('microsoft-edge') ||
+    label.includes('edge.app')
+  ) {
+    return 'edge';
+  }
+  if (
+    label.includes('google chrome') ||
+    label.includes('google-chrome') ||
+    label.includes('chrome.exe') ||
+    /(^|\/)chrome$/.test(label)
+  ) {
+    return 'chrome';
+  }
+  return 'unknown';
+}
+
+export function isBrandedBrowser(brand: BrowserBrand): boolean {
+  return brand === 'chrome' || brand === 'edge';
+}
+
+export function candidateBrowserPaths(
+  platform: NodeJS.Platform,
+  env: NodeJS.ProcessEnv,
+): BrowserCandidate[] {
+  const list: BrowserCandidate[] = [];
+  const envPath = env.CHROME_MCP_BROWSER_PATH?.trim();
+  if (envPath) list.push({ path: envPath, source: 'env' });
+
+  if (platform === 'win32') {
+    const programFiles = env.PROGRAMFILES || 'C:\\Program Files';
+    const programFilesX86 = env['PROGRAMFILES(X86)'] || 'C:\\Program Files (x86)';
+    const localAppData = env.LOCALAPPDATA || '';
+    const known = [
+      `${programFiles}\\Google\\Chrome\\Application\\chrome.exe`,
+      `${programFilesX86}\\Google\\Chrome\\Application\\chrome.exe`,
+      localAppData ? `${localAppData}\\Google\\Chrome\\Application\\chrome.exe` : '',
+      `${programFilesX86}\\Microsoft\\Edge\\Application\\msedge.exe`,
+      `${programFiles}\\Microsoft\\Edge\\Application\\msedge.exe`,
+    ];
+    for (const path of known) if (path) list.push({ path, source: 'known' });
+  } else if (platform === 'darwin') {
+    for (const path of [
+      '/Applications/Chromium.app/Contents/MacOS/Chromium',
+      '/Applications/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing',
+      '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+      '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
+    ]) {
+      list.push({ path, source: 'known' });
+    }
+  } else {
+    for (const path of [
+      '/usr/bin/chromium',
+      '/usr/bin/chromium-browser',
+      '/snap/bin/chromium',
+      '/usr/bin/google-chrome-stable',
+      '/usr/bin/google-chrome',
+      '/usr/bin/microsoft-edge',
+    ]) {
+      list.push({ path, source: 'known' });
+    }
+  }
+
+  const pathNames =
+    platform === 'win32'
+      ? ['chrome.exe', 'chromium.exe', 'msedge.exe']
+      : [
+          'chromium',
+          'chromium-browser',
+          'google-chrome-stable',
+          'google-chrome',
+          'chrome',
+          'microsoft-edge',
+        ];
+  const pathValue = env.PATH || '';
+  const separator = platform === 'win32' ? ';' : ':';
+  for (const dir of pathValue.split(separator)) {
+    if (!dir) continue;
+    for (const name of pathNames) {
+      const join = platform === 'win32' ? '\\' : '/';
+      const candidate = dir.endsWith(join) ? `${dir}${name}` : `${dir}${join}${name}`;
+      list.push({ path: candidate, source: 'path' });
+    }
+  }
+  return list;
+}
+
+export function createDoctorReport(deps: DoctorDeps = {}): DoctorReport {
+  const platform = deps.platform ?? process.platform;
+  const env = deps.env ?? process.env;
+  const exists = deps.exists ?? existsSync;
+  const isExecutable = deps.isExecutable ?? isExecutableDefault;
+  const realpath = deps.realpath ?? realpathDefault;
+  const readVersion = deps.readVersion ?? readBrowserVersion;
+  const nodeVersion = deps.nodeVersion ?? process.version;
+
+  const warnings: string[] = [];
+  const recommendations: string[] = [];
+  const browsers: BrowserInfo[] = [];
+  const seen = new Set<string>();
+  const seenCanonical = new Set<string>();
+
+  const envPath = env.CHROME_MCP_BROWSER_PATH?.trim();
+  if (envPath && !exists(envPath)) {
+    warnings.push(`CHROME_MCP_BROWSER_PATH points to a missing file: ${envPath}`);
+  }
+
+  for (const candidate of candidateBrowserPaths(platform, env)) {
+    if (seen.has(candidate.path)) continue;
+    seen.add(candidate.path);
+    if (!exists(candidate.path)) continue;
+    let canonical = candidate.path;
+    try {
+      canonical = realpath(candidate.path) || candidate.path;
+    } catch {
+      canonical = candidate.path;
+    }
+    // Skip duplicate candidates that point at the same file (e.g. merged /bin -> /usr/bin).
+    if (seenCanonical.has(canonical)) continue;
+    seenCanonical.add(canonical);
+    if (!isExecutable(candidate.path)) {
+      if (candidate.source === 'env') {
+        warnings.push(`CHROME_MCP_BROWSER_PATH is not executable: ${candidate.path}`);
+      } else if (candidate.source === 'known') {
+        warnings.push(`Browser candidate is not executable: ${candidate.path}`);
+      }
+      continue;
+    }
+    const versionText = readVersion(candidate.path) ?? '';
+    const version = parseVersionOutput(versionText);
+    const brand = classifyBrowser(candidate.path, versionText);
+    browsers.push({
+      path: candidate.path,
+      source: candidate.source,
+      brand,
+      branded: isBrandedBrowser(brand),
+      version,
+    });
+  }
+
+  const selected = browsers[0] ?? null;
+  if (!selected) {
+    warnings.push(
+      'No Chrome/Chromium/Edge executable found. Install Chromium or Chrome for Testing.',
+    );
+  } else if (selected.branded) {
+    warnings.push(
+      `Selected browser looks like branded ${selected.brand === 'edge' ? 'Edge' : 'Chrome'} (${selected.path}). ` +
+        'Branded builds may ignore --load-extension, so the managed background browser can fail to load the extension.',
+    );
+  }
+  if (selected?.version) {
+    const major = Number.parseInt(selected.version.split('.')[0] ?? '', 10);
+    if (Number.isFinite(major) && major < MIN_CHROME_MAJOR) {
+      warnings.push(
+        `Selected browser is ${selected.version}; the extension requires Chrome/Chromium ${MIN_CHROME_MAJOR}+.`,
+      );
+    }
+  }
+
+  if (!selected || selected.branded) {
+    recommendations.push(
+      `Install Chrome for Testing: ${CHROME_FOR_TESTING_COMMAND}`,
+      'Then point the bridge at its executable: CHROME_MCP_BROWSER_PATH=<extracted chrome binary> (or --browser-path <path>)',
+      'On Linux the binary is .../chrome-linux64/chrome; on macOS .../Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing; on Windows .../chrome.exe.',
+      'Alternatively disable the managed background browser with --no-background (CHROME_MCP_BACKGROUND=0) and target your paired browser via instanceId: "user".',
+    );
+  }
+  if (!envPath && selected) {
+    recommendations.push(
+      'Set CHROME_MCP_BROWSER_PATH explicitly when the bridge does not run from this repository.',
+    );
+  }
+
+  return {
+    platform,
+    nodeVersion,
+    browsers,
+    selected,
+    warnings,
+    recommendations,
+  };
+}
+
+export function formatDoctorReport(report: DoctorReport): string {
+  const lines: string[] = [];
+  lines.push('ChromaBridge doctor');
+  lines.push(`Node.js: ${report.nodeVersion}`);
+  lines.push(`Platform: ${report.platform}`);
+  if (report.browsers.length === 0) {
+    lines.push('Browsers: none found');
+  } else {
+    lines.push('Browsers:');
+    for (const browser of report.browsers) {
+      const details = [browser.brand, browser.version ?? 'version unknown', browser.source].join(
+        ', ',
+      );
+      lines.push(`  - ${browser.path} (${details})`);
+    }
+  }
+  if (report.selected) {
+    lines.push(
+      `Selected background browser: ${report.selected.path} ` +
+        `(${report.selected.brand}${report.selected.version ? ` ${report.selected.version}` : ''})` +
+        `${report.selected.branded ? ' [may ignore --load-extension]' : ''}`,
+    );
+  } else {
+    lines.push('Selected background browser: none');
+  }
+  if (report.warnings.length > 0) {
+    lines.push('Warnings:');
+    for (const warning of report.warnings) lines.push(`  - ${warning}`);
+  }
+  if (report.recommendations.length > 0) {
+    lines.push('Recommendations:');
+    for (const recommendation of report.recommendations) lines.push(`  - ${recommendation}`);
+  }
+  return lines.join('\n');
+}

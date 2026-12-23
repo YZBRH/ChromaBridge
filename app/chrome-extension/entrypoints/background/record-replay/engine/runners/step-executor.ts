@@ -218,7 +218,7 @@ export class HybridStepExecutor implements StepExecutorInterface {
     };
   }
 
-  supports(stepType: string): boolean {
+  supports(_stepType: string): boolean {
     // Hybrid executor supports all types (via fallback)
     return true;
   }

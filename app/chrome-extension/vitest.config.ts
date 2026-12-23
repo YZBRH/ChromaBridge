@@ -1,10 +1,13 @@
 import { fileURLToPath } from 'node:url';
 
+import vue from '@vitejs/plugin-vue';
 import { defineConfig } from 'vitest/config';
 
 const rootDir = fileURLToPath(new URL('.', import.meta.url));
 
 export default defineConfig({
+  // Vitest 2 ships Vite 5 types while WXT uses Vite 8; the plugin works at runtime.
+  plugins: [vue() as never],
   resolve: {
     alias: {
       // Match WXT's path aliases from .wxt/tsconfig.json
@@ -36,7 +39,13 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       all: true,
-      include: ['entrypoints/**/*.ts', 'utils/**/*.ts', 'common/**/*.ts', 'shared/**/*.ts'],
+      include: [
+        'entrypoints/**/*.ts',
+        'entrypoints/**/*.vue',
+        'utils/**/*.ts',
+        'common/**/*.ts',
+        'shared/**/*.ts',
+      ],
       exclude: [
         '**/*.d.ts',
         '**/tests/**',
@@ -49,14 +58,15 @@ export default defineConfig({
       ],
       reportsDirectory: 'coverage',
       reporter: ['text', 'json', 'json-summary', 'lcov'],
-      // Initial floor measured on 2026-12-12 (baseline was 0% measurable):
-      // statements 30.8, branches 66.8, functions 56.8, lines 30.8.
-      // These are a ratchet, not a target: raise them as tests are added.
+      // Floor measured 2026-12-23 after including Vue SFCs (.vue) in coverage
+      // and adding UI smoke tests: statements/lines 35.35, branches 67.03,
+      // functions 61.91. These are a ratchet, not a target: raise them as tests
+      // are added instead of lowering them.
       thresholds: {
-        statements: 30,
-        branches: 65,
-        functions: 55,
-        lines: 30,
+        statements: 34,
+        branches: 66,
+        functions: 60,
+        lines: 34,
       },
     },
   },

@@ -2130,7 +2130,6 @@ class ScreenshotTool extends BaseBrowserToolExecutor {
     let partIndex = 0;
 
     while (capturedHeightPx < totalHeightPx && partIndex < SCREENSHOT_CONSTANTS.MAX_CAPTURE_PARTS) {
-      const partStart = Date.now();
       this.logInfo(
         `Capturing part ${partIndex + 1}... (${Math.round((capturedHeightPx / totalHeightPx) * 100)}%)`,
       );

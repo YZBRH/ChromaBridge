@@ -33,16 +33,26 @@ function makeFixture(options = {}) {
   });
   const manifestPath = join(root, 'app/chrome-extension/.output/chrome-mv3/manifest.json');
   writeJson(manifestPath, { manifest_version: 3, version: options.manifestVersion ?? version });
+  mkdirSync(join(root, 'app/native-server/src/constant'), { recursive: true });
+  writeFileSync(
+    join(root, 'app/native-server/src/constant/index.ts'),
+    `export enum NATIVE_MESSAGE_TYPE {}\n\nexport const PRODUCT_VERSION = '${options.productVersion ?? version}';\n`,
+  );
+  writeFileSync(
+    join(root, 'CHANGELOG.md'),
+    `# Changelog\n\n## [${options.changelogVersion ?? version}] - 2026-01-01\n\n- noted\n\n## [0.0.1] - 2025-01-01\n`,
+  );
   return { root, manifestPath };
 }
 
-test('passes when root, extension, native, shared and manifest versions agree', () => {
+test('passes when root, packages, manifest, PRODUCT_VERSION and CHANGELOG agree', () => {
   const fixture = makeFixture();
   try {
     const result = checkManifestVersion(fixture);
     assert.equal(result.ok, true);
     assert.deepEqual(result.mismatches, []);
     assert.equal(result.expected, '9.8.7');
+    assert.equal(result.mismatches.length, 0);
 
     const run = spawnSync(
       process.execPath,
@@ -114,6 +124,62 @@ test('reports a missing manifest path', () => {
     );
     assert.notEqual(run.status, 0);
     assert.match(run.stderr, /manifest not found/);
+  } finally {
+    rmSync(fixture.root, { recursive: true, force: true });
+  }
+});
+
+test('reports a PRODUCT_VERSION constant mismatch', () => {
+  const fixture = makeFixture({ productVersion: '9.8.0' });
+  try {
+    const result = checkManifestVersion(fixture);
+    assert.equal(result.ok, false);
+    assert.ok(
+      result.mismatches.some((item) => item === 'native PRODUCT_VERSION: 9.8.0'),
+      JSON.stringify(result.mismatches),
+    );
+
+    const run = spawnSync(
+      process.execPath,
+      [script, '--root', fixture.root, '--manifest', fixture.manifestPath],
+      { encoding: 'utf8' },
+    );
+    assert.notEqual(run.status, 0);
+    assert.match(run.stderr, /native PRODUCT_VERSION: 9\.8\.0/);
+  } finally {
+    rmSync(fixture.root, { recursive: true, force: true });
+  }
+});
+
+test('reports a CHANGELOG latest-version mismatch', () => {
+  const fixture = makeFixture({ changelogVersion: '9.8.1' });
+  try {
+    const result = checkManifestVersion(fixture);
+    assert.equal(result.ok, false);
+    assert.ok(
+      result.mismatches.some((item) => item === 'changelog latest: 9.8.1'),
+      JSON.stringify(result.mismatches),
+    );
+  } finally {
+    rmSync(fixture.root, { recursive: true, force: true });
+  }
+});
+
+test('reports missing PRODUCT_VERSION and CHANGELOG sources', () => {
+  const fixture = makeFixture();
+  try {
+    rmSync(join(fixture.root, 'CHANGELOG.md'));
+    writeFileSync(join(fixture.root, 'app/native-server/src/constant/index.ts'), 'export {};\n');
+    const result = checkManifestVersion(fixture);
+    assert.equal(result.ok, false);
+    assert.ok(
+      result.mismatches.some((item) => item === 'native PRODUCT_VERSION: (missing)'),
+      JSON.stringify(result.mismatches),
+    );
+    assert.ok(
+      result.mismatches.some((item) => item.startsWith('changelog latest: missing')),
+      JSON.stringify(result.mismatches),
+    );
   } finally {
     rmSync(fixture.root, { recursive: true, force: true });
   }

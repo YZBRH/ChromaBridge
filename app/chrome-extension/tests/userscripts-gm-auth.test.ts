@@ -441,7 +441,7 @@ describe('manual-run grant durability', () => {
   });
 
   it('clears grants when the tab closes', async () => {
-    const { chrome, state } = installChrome({
+    const { chrome: _chrome, state } = installChrome({
       seed: {
         [STORAGE_KEYS.USER_SCRIPTS]: [
           storedScript({ matchType: 'manual', matchValue: '', grants: ['GM_setValue'] }),

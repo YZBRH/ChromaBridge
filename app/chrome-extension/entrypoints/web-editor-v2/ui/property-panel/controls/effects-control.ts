@@ -1051,7 +1051,7 @@ const EFFECT_TYPE_OPTIONS = [
 ] as const;
 
 type EffectTypeValue = (typeof EFFECT_TYPE_OPTIONS)[number]['value'];
-type EffectCategory = 'shadow' | 'blur';
+type _EffectCategory = 'shadow' | 'blur';
 
 // -----------------------------------------------------------------------------
 // ID Generation
@@ -1294,25 +1294,6 @@ function reconcileEffectItems(
   const remainingHidden = prevItems.filter((item) => !item.enabled && !usedIds.has(item.id));
 
   return [...reconciledEnabled, ...remainingHidden];
-}
-
-// -----------------------------------------------------------------------------
-// DOM Helpers
-// -----------------------------------------------------------------------------
-
-function getActiveElementInSameRoot(root: HTMLElement): Element | null {
-  try {
-    const rootNode = root.getRootNode();
-    if (rootNode instanceof ShadowRoot) return rootNode.activeElement;
-    return document.activeElement;
-  } catch {
-    return null;
-  }
-}
-
-function isFocusedWithin(root: HTMLElement): boolean {
-  const active = getActiveElementInSameRoot(root);
-  return active instanceof HTMLElement ? root.contains(active) : false;
 }
 
 // -----------------------------------------------------------------------------

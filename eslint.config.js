@@ -83,7 +83,31 @@ export default tseslint.config(
     rules: {
       '@typescript-eslint/no-explicit-any': 'off',
       '@typescript-eslint/no-require-imports': 'off',
-      '@typescript-eslint/no-unused-vars': 'off',
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        {
+          argsIgnorePattern: '^_',
+          varsIgnorePattern: '^_',
+          // Catch bindings are frequently unused on purpose (best-effort cleanup).
+          caughtErrors: 'none',
+          ignoreRestSiblings: true,
+        },
+      ],
+    },
+  },
+  // Type-aware rules for TypeScript sources (shared + native bridge).
+  // Tests are excluded from tsconfig.json, so they are checked without type info.
+  {
+    files: ['app/**/*.{ts,tsx}', 'packages/**/*.{ts,tsx}'],
+    ignores: ['**/workers/**', '**/*.test.ts', '**/*.spec.ts'],
+    languageOptions: {
+      parserOptions: {
+        projectService: true,
+        tsconfigRootDir: import.meta.dirname,
+      },
+    },
+    rules: {
+      '@typescript-eslint/no-floating-promises': 'warn',
     },
   },
   // In-page injected helpers execute in the page's browser context.

@@ -3,7 +3,7 @@
  * @description 将 V2 格式数据转换为 V3 格式，支持双向转换
  */
 
-import type { FlowV3, NodeV3, EdgeV3, FlowBinding } from '../../domain/flow';
+import type { FlowV3, NodeV3, EdgeV3 } from '../../domain/flow';
 import type { TriggerSpec } from '../../domain/triggers';
 import type { VariableDefinition } from '../../domain/variables';
 import type { NodeId, FlowId, EdgeId } from '../../domain/ids';

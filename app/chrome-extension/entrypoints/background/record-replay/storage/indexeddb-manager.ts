@@ -19,7 +19,7 @@ const DB_VERSION = 3;
 
 const REQUIRED_STORES = ['flows', 'runs', 'published', 'schedules', 'triggers'] as const;
 
-const idb = new IndexedDbClient(DB_NAME, DB_VERSION, (db, oldVersion) => {
+const idb = new IndexedDbClient(DB_NAME, DB_VERSION, (db, _oldVersion) => {
   // Idempotent upgrade: ensure all required stores exist regardless of oldVersion
   // This handles both fresh installs (oldVersion=0) and upgrades from any version
   for (const storeName of REQUIRED_STORES) {
@@ -49,10 +49,6 @@ async function putOne<T>(store: StoreName, value: T): Promise<void> {
 
 async function deleteOne(store: StoreName, key: string): Promise<void> {
   return idb.delete(store, key);
-}
-
-async function clearStore(store: StoreName): Promise<void> {
-  return idb.clear(store);
 }
 
 async function putMany<T>(storeName: StoreName, values: T[]): Promise<void> {

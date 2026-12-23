@@ -20,7 +20,6 @@ We welcome contributions in many forms:
 - **Node.js 22+** and **pnpm** (latest version) for building and testing from source. The packaged standalone bridge itself runs on **Node.js 22+** (runtime gate) and CI tests Node.js 22 and 24.
 - **Chrome/Chromium 116+** for testing. Prefer Chromium or Chrome for Testing for the managed background browser; branded Chrome may ignore `--load-extension`.
 - **Git** for version control
-- **Rust** (for WASM development, optional)
 - **TypeScript** knowledge
 
 ### Development Setup
@@ -66,8 +65,7 @@ chromabridge/
 │       ├── src/standalone/   # Single-file entrypoint, stdio proxy, hub reuse/identity
 │       └── src/bridge-host.ts # Extension WebSocket hub + instance routing
 ├── packages/
-│   ├── shared/               # Shared tool schemas, profiles, types, GM crypto
-│   └── wasm-simd/            # Experimental WASM math (excluded from default build)
+│   └── shared/               # Shared tool schemas, profiles, types, GM crypto
 ├── scripts/                  # Build/doc/version/agent-guide/release scripts
 ├── tests/e2e/                # Real-Chrome E2E smoke suite
 └── docs/                     # Documentation
@@ -118,14 +116,15 @@ pnpm test:extension    # Vitest only
 pnpm test:native       # Jest only (no coverage)
 pnpm test:agent-guide  # agent-guide installer tests
 pnpm test:e2e          # real-Chrome E2E smoke suite (see below)
+pnpm test:e2e:ui       # real-Chrome UI interaction scenarios
 node --test scripts/check-manifest-version.test.mjs  # version-check script tests
 ```
 
 - Extension coverage uses the Vitest `v8` provider and writes `text`, `json`,
   `json-summary` and `lcov` reports to `app/chrome-extension/coverage/`.
   Initial thresholds are a ratchet measured from the current baseline
-  (statements/lines 30, branches 65, functions 55) — raise them as tests are
-  added instead of lowering them.
+  (statements/lines 34, branches 66, functions 60; Vue SFCs are included in
+  coverage) — raise them as tests are added instead of lowering them.
 - Native coverage is emitted to `app/native-server/coverage/` and enforced only
   when coverage is requested (`jest --coverage`); thresholds are likewise a
   ratchet set just below the measured baseline.
@@ -154,6 +153,12 @@ cleans up processes/temp profiles afterwards. It covers:
 - multi-instance `start count:2`, localStorage isolation and temporary-profile cleanup
 - fail-fast background startup when the extension directory is missing
 
+`pnpm test:e2e:ui` runs `tests/e2e/ui-scenarios.mjs` with the same prerequisites and
+environment variables. It covers interactive UI flows against a fixture page:
+`chrome_read_page` refs, `chrome_fill_form` (text/select/checkbox/textarea),
+`chrome_click_element` by label, `chrome_keyboard`, and `chrome_emulate` viewport
+override + reset.
+
 Prerequisites: run `pnpm build:standalone` first, and install Chromium/Chrome for Testing
 (116+). Configure with environment variables if discovery does not find them:
 
@@ -180,13 +185,66 @@ message and exits 0 (unless `CHROME_MCP_E2E_REQUIRE=1`). CI builds first and set
   guide tests, version-check script tests, build standalone, production minify guard, and
   on Node 22 packaging/checksum verification.
 - **Real-Chrome E2E (Linux)** — installs Chrome for Testing + Xvfb with Node 22, runs
-  `pnpm build:standalone`, then `pnpm test:e2e`.
+  `pnpm build:standalone`, then `pnpm test:e2e` and `pnpm test:e2e:ui`.
 - **OS smoke (Windows, macOS)** — Node 22 install, shared build, typecheck, agent-guide and
   version-check tests.
 
-Run `pnpm exec prettier --check <files-you-touched>` before opening a PR. Some legacy
-source files are not yet Prettier-clean; CI checks all docs/scripts/native source fully and
-changed files across all packages, so format any file you modify.
+### Formatting (Prettier)
+
+Formatting is owned by Prettier, configured in `.prettierrc.json` with ignore rules in
+`.prettierignore`; the ESLint config ends with `eslint-config-prettier` so lint and format
+never fight.
+
+- Format everything: `pnpm format` (runs each package's `prettier --write` script).
+- Format one file: `pnpm exec prettier --write <path>`; verify with
+  `pnpm exec prettier --check <path>`.
+- CI checks all docs/notices/workflows/check scripts/E2E tests plus
+  `packages/shared/src`, `app/native-server/src` and `app/chrome-extension/**` (except
+  generated output). Some legacy source files are not yet Prettier-clean, so CI checks
+  changed files across all packages — format any file you modify before opening a PR.
+
+### Firefox builds (experimental)
+
+`dev:firefox`, `build:firefox` and `zip:firefox` in `app/chrome-extension/package.json`
+select WXT's Firefox target. They are **experimental and unverified**: CI, release packaging
+and documentation cover Chrome/Chromium 116+ only. Do not publish Firefox output as part
+of a release.
+
+### Release process
+
+Releases are driven by `.github/workflows/release.yml` and mirrored locally for testing.
+
+1. **Bump the version everywhere.** Use one version (`X.Y.Z`) in `package.json`,
+   `app/chrome-extension/package.json`, `app/native-server/package.json`,
+   `packages/shared/package.json`, `PRODUCT_VERSION` in
+   `app/native-server/src/constant/index.ts`, and add a matching top section
+   `## [X.Y.Z] - YYYY-MM-DD` to `CHANGELOG.md`. Update the version badge, release table
+   links and test-result numbers in `README.md` / `README_zh.md` (and `releases/README.md`).
+2. **Build and verify.** Run `pnpm install`, `pnpm build:standalone`,
+   `pnpm --filter chromabridge-extension zip`, `pnpm test`, `pnpm typecheck`,
+   `pnpm lint` and `pnpm --filter chromabridge-extension compile`. `pnpm check:version`
+   validates every package version, the built manifest, `PRODUCT_VERSION` and the latest
+   `CHANGELOG.md` version against the root `package.json`.
+3. **CI release packaging.** Pushing a `vX.Y.Z` tag (or manually dispatching the workflow
+   with an existing tag) runs the release workflow. It checks that the tag matches the
+   package version, re-runs typecheck/lint/tests, builds the standalone bundle and extension
+   zip, then stages 12 files into `release-staging/`: `chromabridge-extension-vX.Y.Z.zip`,
+   `chromabridge-bridge-vX.Y.Z.mjs`, `使用说明.md` (from `docs/INSTALL_zh.md`),
+   `插件编写手册.md` (from `docs/USERSCRIPT_GUIDE.md`), `TOOLS.md`,
+   `mcp-config.example.json`, `RELEASE_NOTES.md` (extracted from `CHANGELOG.md` by
+   `scripts/extract-release-notes.mjs`), `SECURITY.md`, `THIRD_PARTY_NOTICES.md`,
+   `LICENSE`, `LICENSES/GPL-3.0.txt` and `LICENSES/MPL-2.0.txt`. It generates
+   `SHA256SUMS.txt` with `scripts/release-checksums.mjs`, verifies it with
+   `sha256sum -c`, wraps the directory in `chromabridge-vX.Y.Z.zip`, and publishes that
+   combined archive as the single GitHub Release asset (with `RELEASE_NOTES.md` as the
+   release body).
+4. **Local `releases/` sync.** `releases/` is **gitignored** and local-only for convenient
+   testing; never commit it. After a local build, run `pnpm sync:release`
+   (`scripts/sync-release.mjs`) to copy the same staged artifacts into
+   `releases/vX.Y.Z/`, regenerate `SHA256SUMS.txt`, and refresh the per-version file table
+   in `releases/README.md`. The script is idempotent, keeps historical version directories
+   untouched, and verifies checksums. See `releases/README.md` for the convention that
+   every release directory includes `插件编写手册.md`.
 
 ### Code Style Guidelines
 
@@ -257,25 +315,6 @@ For feature requests, please provide:
 - **Additional context**: Screenshots, examples, etc.
 
 ## 🔧 Development Tips
-
-### Using WASM SIMD (experimental, unmaintained)
-
-`packages/wasm-simd/` is an experimental Rust/WASM package. Nothing in the
-extension, bridge, tests, or default build imports it: root `build` and
-`typecheck` explicitly exclude `@chromabridge/wasm-simd`, and no `pkg/` output is
-checked in. Treat it as out of scope unless you are specifically reviving it.
-
-```bash
-cd packages/wasm-simd
-# Requires Rust and wasm-pack; not installed by default.
-cargo install wasm-pack
-pnpm build          # builds pkg/ only
-```
-
-There is no root build script for this package. If you revive it, run the
-package build shown above and copy `pkg/simd_math.js` + `pkg/simd_math_bg.wasm`
-into `app/chrome-extension/workers/` only after wiring the extension to consume
-them. It currently does not, so this is not a required build step.
 
 ### Debugging Chrome Extension
 

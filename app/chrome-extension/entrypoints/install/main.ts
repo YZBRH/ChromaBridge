@@ -6,6 +6,6 @@ import '../sidepanel/styles/agent-chat.css';
 import { preloadAgentTheme } from '../sidepanel/composables/useAgentTheme';
 import { preloadUiLocale } from '../shared/composables/useUiLocale';
 
-Promise.all([preloadAgentTheme(), preloadUiLocale()]).then(() => {
+void Promise.all([preloadAgentTheme(), preloadUiLocale()]).then(() => {
   createApp(App).mount('#app');
 });

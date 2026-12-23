@@ -2,7 +2,6 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import type { ToolkitStatus } from '@/entrypoints/background/toolkit';
 import type {
-  InterceptAction,
   InterceptMode,
   InterceptRecord,
   InterceptRule,
@@ -216,10 +215,10 @@ const form = ref({
 
 const selected = computed(() => records.value.find((item) => item.id === selectedId.value) ?? null);
 const isResponse = computed(() => selected.value?.stage === 'response');
-const requestHex = computed(() =>
+const _requestHex = computed(() =>
   bodyBinary.value ? hexPreview(selected.value?.requestBody) : '',
 );
-const responseHex = computed(() =>
+const _responseHex = computed(() =>
   responseBinary.value ? hexPreview(selected.value?.responseBody) : '',
 );
 const bodyBinary = ref(false);

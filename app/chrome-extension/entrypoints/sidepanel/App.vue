@@ -707,7 +707,7 @@ const groupedMarkers = computed(() => {
     .sort((a, b) => a.domain.localeCompare(b.domain));
 });
 
-const totalMarkersCount = computed(() => filteredMarkers.value.length);
+const _totalMarkersCount = computed(() => filteredMarkers.value.length);
 
 const filtered = computed(() => {
   const list = onlyBound.value ? flows.value.filter(isBoundToCurrent) : flows.value;
@@ -886,7 +886,7 @@ function openBuilder(opts: { flowId?: string; newFlow?: boolean }) {
   const url = new URL(chrome.runtime.getURL('builder.html'));
   if (opts.flowId) url.searchParams.set('flowId', opts.flowId);
   if (opts.newFlow) url.searchParams.set('new', '1');
-  chrome.windows.create({ url: url.toString(), type: 'popup', width: 1280, height: 800 });
+  void chrome.windows.create({ url: url.toString(), type: 'popup', width: 1280, height: 800 });
 }
 
 // Element markers functions
@@ -1064,7 +1064,7 @@ function editMarker(marker: ElementMarker) {
   openMarkerEditor(marker);
 }
 
-function cancelEdit() {
+function _cancelEdit() {
   closeMarkerEditor();
 }
 

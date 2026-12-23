@@ -151,7 +151,7 @@ watch(
     const nd = getNodes.value.find((n) => n.id === id);
     if (!nd) return;
     try {
-      fitView({ nodes: [nd.id], duration: 300, padding: 0.2 });
+      void fitView({ nodes: [nd.id], duration: 300, padding: 0.2 });
     } catch {}
   },
 );
@@ -160,13 +160,13 @@ watch(
   () => props.fitSeq,
   () => {
     try {
-      fitView({ duration: 300, padding: 0.2 });
+      void fitView({ duration: 300, padding: 0.2 });
     } catch {}
   },
 );
 
 // if node helpers (for labeling)
-function getIfBranches(node: any): Array<{ id: string; name?: string; expr?: string }> {
+function _getIfBranches(node: any): Array<{ id: string; name?: string; expr?: string }> {
   try {
     const arr = (node?.config?.branches || []) as Array<any>;
     return Array.isArray(arr)
@@ -250,7 +250,7 @@ function zoomOut() {
 }
 function fitAll() {
   try {
-    fitView({ duration: 300, padding: 0.2 });
+    void fitView({ duration: 300, padding: 0.2 });
   } catch {}
 }
 defineExpose({ zoomIn, zoomOut, fitAll });
