@@ -2,7 +2,7 @@
 
 适用版本：**霁桥（ChromaBridge）≥ 1.0.0**。
 
-本手册描述霁桥的用户脚本系统：如何编写、导入、调试一个 `.user.js`，以及它提供的全部 GM API、匹配规则、运行模型与已知限制。用户脚本以页面 **MAIN world** 身份运行，并通过扩展内置的桥接层提供与 Tampermonkey 兼容的 GM 接口。
+本手册描述霁桥的用户脚本系统：如何编写、导入、调试一个 `.user.js`，以及它提供的全部 GM API、匹配规则、运行模型与已知限制。用户脚本以页面 **MAIN world** 身份运行，并通过扩展内置的桥接层提供与 Tampermonkey 兼容的 GM 接口。**支持导入并运行篡改猴（Tampermonkey，中文常称油猴）/ Greasemonkey 格式的 `.user.js` 脚本**，导出文件也可直接在 Tampermonkey / Violentmonkey 中使用；兼容范围与差异以[第 9 节](#9-tampermonkey-兼容性与差异)为准。
 
 ---
 
@@ -16,7 +16,7 @@
 6. [GM API 参考](#6-gm-api-参考)
 7. [依赖与资源](#7-依赖与资源)
 8. [调试](#8-调试)
-9. [与 Tampermonkey 的差异](#9-与-tampermonkey-的差异)
+9. [Tampermonkey 兼容性与差异](#9-tampermonkey-兼容性与差异)
 10. [完整示例](#10-完整示例)
 11. [发布要求（维护者）](#11-发布要求维护者)
 
@@ -76,10 +76,10 @@ GM_registerMenuCommand('切换主题', () => {
 
 侧边栏 →「用户脚本」→「导入」：
 
-- 选择本地 `.user.js` 文件（单文件上限 **2 MB**，一次最多 **20 个**）；
+- 选择本地 `.user.js` 文件（Tampermonkey / 篡改猴（油猴） / Greasemonkey 格式；单文件上限 **2 MB**，一次最多 **20 个**）；
 - 或直接粘贴脚本源码导入。
 
-导入的脚本只会在已有「同名 + 同 namespace」的导入脚本上原地更新，保留 id、启用状态、顺序与 GM 存储。
+导入前会展示解析结果与警告，确认后才写入；导入的脚本默认**停用**，启用后才会按规则自动运行。导入的脚本只会在已有「同名 + 同 namespace」的导入脚本上原地更新，保留 id、启用状态、顺序与 GM 存储。
 
 ### 2.2 从链接安装（`.user.js` URL）
 
@@ -88,16 +88,16 @@ GM_registerMenuCommand('切换主题', () => {
 - 展示脚本名称、版本、作者、匹配/排除规则、`@require` / `@resource`、GM 权限、警告与源码预览；
 - 点击「安装」后导入（默认停用）；勾选「安装后立即启用」可在导入后直接启用。
 
-该拦截只针对路径以 `.user.js` 结尾的 URL，以及指向这类 URL 的下载；扩展自身导出的 `.user.js` 不会被拦截。
+该拦截只针对路径以 `.user.js` 结尾的 URL，以及指向这类 URL 的下载；扩展自身导出的 `.user.js` 不会被拦截。安装页抓取脚本 URL 时**不携带 Cookie**（`credentials: 'omit'`）；需要登录才能下载的脚本请先在普通标签页下载到本地，再通过 2.1 导入。
 
 ### 2.3 运行方式
 
-| 方式     | 说明                                                           |
-| -------- | -------------------------------------------------------------- |
-| 自动运行 | 启用后按 `@match` / `@include` / `@exclude` 在页面加载时执行   |
-| 手动运行 | 侧边栏脚本行的「运行」按钮，绕过 URL 匹配，在当前标签页执行    |
-| 多 frame | 未声明 `@noframes` 时默认在所有 frame 中执行（自动与手动一致） |
-| 静默模式 | 侧边栏「静默」开关关闭每次运行后的完成提示，不影响脚本本身     |
+| 方式     | 说明                                                                                        |
+| -------- | ------------------------------------------------------------------------------------------- |
+| 自动运行 | 启用后按 `@match` / `@include` / `@exclude` 在页面加载时执行                                |
+| 手动运行 | 侧边栏脚本行的「运行」按钮，绕过 URL 匹配，在当前标签页执行                                 |
+| 多 frame | 未声明 `@noframes` 时默认在所有 frame 中执行（自动与手动一致；调试器回退后端见第 8 节限制） |
+| 静默模式 | 侧边栏「静默执行」开关关闭每次运行后的完成提示，不影响脚本本身                              |
 
 手动运行的 GM 授权按「脚本 + 标签页（+ frame）」记入 `chrome.storage.session`，Service Worker 重启后仍有效，标签页关闭即清理；声明 allFrames 的脚本会获得覆盖该标签页所有 frame 的授权。
 
@@ -130,7 +130,7 @@ GM_registerMenuCommand('切换主题', () => {
 | `@exclude-match`                      | Chrome 风格的排除匹配模式                                                                   |
 | `@run-at`                             | `document-start` / `document-end` / `document-idle`（`document-body` 归入 `document-idle`） |
 | `@grant`                              | 声明使用的 GM API；旧式 `GM_xxx` 与新式 `GM.xxx` 均可                                       |
-| `@connect`                            | 允许 `GM_xmlhttpRequest` 跨域访问的主机，可多行                                             |
+| `@connect`                            | 允许 `GM_xmlhttpRequest`（及 `GM_cookie`）跨域访问的主机，可多行                            |
 | `@require`                            | 运行前加载并执行的远程 JS，可多行，按声明顺序                                               |
 | `@resource`                           | 通过 `GM_getResourceText` / `GM_getResourceURL` 读取的远程资源，格式 `@resource 名称 URL`   |
 | `@noframes`                           | 只在顶层 frame 运行；不写则默认所有 frame                                                   |
@@ -153,9 +153,11 @@ GM_registerMenuCommand('切换主题', () => {
 @grant GM_setValue
 ```
 
-`@grant none` 表示不使用 GM API；此时不会注入 GM 兼容层，脚本仍以 MAIN world 运行。
+`@grant none` 表示不使用 GM API：此时不会注入 GM 兼容层，脚本仍以 MAIN world 运行，但 `GM_*` / `GM.*` / `GM_info` / `unsafeWindow` 均未定义，请直接使用 `window` / `document` 等页面对象。
 
 原生窗口能力按 Tampermonkey 约定声明即可，无需实现：`window.close`、`window.focus`、`window.onurlchange`。
+
+旧式 `GM_xxx` 与新式 `GM.xxx` 两种 `@grant` 写法都支持；未知的 `GM_*` / `GM.*` grant 会在导入时给出警告，调用时抛错。
 
 ### 3.3 `@connect`
 
@@ -170,7 +172,9 @@ GM_registerMenuCommand('切换主题', () => {
 - `*.example.com` 同时匹配 `example.com` 与任意子域；
 - `*` 允许全部主机；
 - 可带 scheme 或端口，匹配时只看主机名；
-- 未授权时请求会抛出错误：`GM_xmlhttpRequest 被 @connect 拒绝：…`。
+- 未授权时请求会抛出错误：`GM_xmlhttpRequest 被 @connect 拒绝：…`；
+- `GM_cookie` 同样受 `@connect` 约束：除当前页同源主机（或其父域）外，访问其他主机必须在 `@connect` 中声明；
+- `@connect` 不限制 `GM_download`，也不限制脚本直接使用页面 `fetch` / `XMLHttpRequest`。
 
 ---
 
@@ -195,12 +199,12 @@ GM_registerMenuCommand('切换主题', () => {
 
 ## 5. 运行模型与安全边界
 
-- 脚本通过 `chrome.userScripts` 在页面 **MAIN world** 执行；不可用时回退到 CDP 调试器注入（会出现调试横幅），两种后端都支持多 frame。
+- 脚本通过 `chrome.userScripts` 在页面 **MAIN world** 执行；不可用时回退到 CDP 调试器注入（会出现调试横幅）。两种后端都支持多 frame，但调试器回退后端的自动触发只由顶层 frame 导航驱动（见第 8 节）。
 - GM 调用链：脚本（MAIN world）通过每次执行独立的 `MessagePort` ↔ 桥接内容脚本（扩展隔离世界）↔ 后台 Service Worker。桥接只在存在 GM 脚本时按需注入；`window.postMessage` 只承载不含任何秘密的握手信号（实例 ID + 一次性随机 challenge）。
 - **端口加密**：页面可以监听 `window.postMessage` 并抢到被转移的 `MessagePort`，因此端口上的每一帧都是密文。脚本先用「共享 token + 随机 challenge」派生的密钥发送认证 hello；桥接确认后生成该次执行专属的通道密钥，并用握手密钥加密回传。之后所有请求、响应、事件、菜单命令都用通道密钥做 HMAC-SHA-256 加密 + 认证，并带严格递增的方向序号：页面既无法解密，也无法伪造或重放。实现不依赖 `crypto.subtle`，在 http 页面同样生效。
 - GM 函数只存在于用户脚本包装函数的闭包里，**不会挂到 `window`**（与 Tampermonkey 一致），因此页面脚本无法直接调用 `GM_*`。桥接仍会校验脚本鉴权、来源与 `@grant`；未声明对应 grant 的调用会被拒绝。手动运行使用按标签页/帧的短期授权，跨 Service Worker 重启保留。
 - `GM_getValue` 保留**同步**语义：运行前预加载该脚本的存储快照；其他 frame/标签页的 `GM_setValue` 会通过广播同步到快照。脚本更新、删除或标签页关闭时，对应的值变化监听会被清理，不会跨实例泄漏。
-- 脚本拥有页面的全部权限（可读写 DOM、调用页面 API）。`@connect` 只约束扩展代发的网络请求，**不是沙箱**。请只启用可信脚本。
+- 脚本拥有页面的全部权限（可读写 DOM、调用页面 API）。`@connect` 只约束扩展代发的 `GM_xmlhttpRequest` / `GM_cookie`，**不是沙箱**。请只启用可信脚本。
 - `unsafeWindow` 等于 `window`（本来就在 MAIN world）。
 
 ### 配额与上限
@@ -313,10 +317,12 @@ handle.abort(); // 触发 onabort
 
 说明：
 
-- 同源请求无需 `@connect`；跨域请求必须声明；
+- 只支持 `http:` / `https:` URL；同源请求无需 `@connect`；跨域请求必须声明 `@connect` 中的主机名；
+- 默认携带 Cookie（`credentials: 'include'`）；`anonymous: true` 时不携带 Cookie；
+- 默认超时 60 秒（可用 `timeout` 覆盖）；`nocache: true` 使用 `cache: 'no-store'`；`redirect` 支持 `follow` / `manual` / `error`；
 - `binary: true` 等价于 `responseType: 'arraybuffer'`；
 - 上传进度依赖浏览器支持流式请求体；不支持时会自动重试为普通请求，并在上传完成后补发一次 100% 进度与 `upload.onload`；
-- 响应超过上限会中止并抛出错误。
+- 响应上限：文本类 5 MB、二进制类（`arraybuffer` / `blob` / `binary`）20 MB，超过会中止并抛出错误。
 
 ### 6.5 `GM_download`
 
@@ -337,9 +343,10 @@ const handle = GM_download({
 handle.abort();
 ```
 
-- 支持 `http/https/data:` URL；页面 `blob:` URL 会先转为 data URL；
+- 支持 `http/https/data:` URL；页面 `blob:` URL 会先转为 data URL（上限 48 MB）；
 - `name` 会做文件名清理，限制在 Downloads 目录内；
 - 自定义请求头在 Chrome 拒绝时会自动重试一次（不带请求头）；
+- 不受 `@connect` 限制（`@connect` 只约束 `GM_xmlhttpRequest` 与 `GM_cookie`）；
 - 需要 `@grant GM_download`。
 
 ### 6.6 Cookie
@@ -354,6 +361,7 @@ GM_cookie.delete({ url: 'https://example.com/', name: 'theme' });
 
 - 参数直接映射 `chrome.cookies` 的查询/设置字段（`url`、`name`、`domain`、`path`、`secure`、`httpOnly`、`sameSite`、`expirationDate`、`storeId` 等）；
 - 支持回调 `(result, error)` 与 Promise 两种风格；
+- **作用域限制**：只能访问当前页面同源主机（或其父域，如页面在 `a.example.com` 时 `domain: '.example.com'`）或 `@connect` 明确允许的主机；必须提供 `url` 或 `domain`，不支持无范围读取全部 Cookie；越权调用会报错 `GM_cookie 被同源/@connect 限制拒绝`；
 - 扩展已内置 `cookies` 权限，无需额外授权。
 
 ### 6.7 标签页存储
@@ -376,8 +384,7 @@ const notification = GM_notification({
   progress: 100, // 0-100，使用 progress 型通知
   silent: true,
   timeout: 5000, // 毫秒；到点自动关闭并触发 ontimeout
-  buttons: ['打开', '忽略'], // 最多 2 个；也可 { title, iconUrl }
-  onclick(buttonIndex) {},
+  onclick() {},
   ondone(byUser) {},
   ontimeout() {},
 });
@@ -386,9 +393,9 @@ notification.close();
 ```
 
 - 使用系统通知（`chrome.notifications`）；创建失败时回退为页内提示；
-- `onclick` 在点击通知或按钮时调用，按钮点击会收到下标；
-- `ondone(byUser)` 在通知关闭时调用；`ontimeout` 在超时关闭时优先调用；
-- `highlight` 等 Firefox 专有字段会被忽略。
+- 支持字段：`title`、`text` / `message`、`image` / `iconUrl`、`progress`、`silent`、`timeout`，以及 `onclick`（点击通知时调用，无参数）、`ondone(byUser)`、`ontimeout()`、`close()`；
+- **已知限制**：`buttons` 目前不会透传（传入会被忽略，按钮点击回调不会触发）；Firefox 专有字段如 `highlight` 也会被忽略；
+- `ondone(byUser)` 在通知关闭时调用；`ontimeout` 在超时关闭时优先调用。
 
 ### 6.9 新标签页
 
@@ -562,7 +569,7 @@ const config = JSON.parse(GM_getResourceText('config'));
 ## 8. 调试
 
 - 脚本在页面控制台输出前缀为 `[GM]` 的日志；
-- 侧边栏「用户脚本」顶部会显示执行后端：`userScripts`（原生）或 `debugger`（兼容模式，浏览器顶部会出现调试提示）；调试器回退后端在部分 Chrome 版本对子 frame（如跨进程 iframe）存在已知限制，需要多 frame 时优先使用原生 `chrome.userScripts`；
+- 侧边栏「用户脚本」顶部会显示执行后端：`userScripts`（原生）或 `debugger`（兼容模式，浏览器顶部会出现调试提示）；调试器回退后端在部分 Chrome 版本对子 frame（如跨进程 iframe）存在已知限制：自动运行只由**顶层 frame 导航**触发，后续子 frame 单独导航不会重新触发（原生 `chrome.userScripts` 后端支持子 frame 导航）；需要多 frame 时优先使用原生 `chrome.userScripts`；
 - 手动运行会立即执行并给出成功/失败提示（静默模式仅关闭成功提示）；
 - 导入时若有元数据问题，会在导入结果中列出警告（例如未实现的 `@grant`、无法识别的匹配规则）；
 - 抓取 `@require` / `@resource` 失败会输出 `[UserScripts] @require failed: …`；
@@ -580,31 +587,50 @@ const config = JSON.parse(GM_getResourceText('config'));
 
 ---
 
-## 9. 与 Tampermonkey 的差异
+## 9. Tampermonkey 兼容性与差异
 
-### 已实现
+本节面向篡改猴（Tampermonkey，中文常称油猴）、Greasemonkey 与 Violentmonkey 风格的 `.user.js` 脚本，汇总当前实现**已核验**的兼容范围、导入步骤与差异。核验依据：`packages/shared/src/userscript-file.ts`（元数据解析/序列化）、`packages/shared/src/userscripts.ts`（GM 兼容层与匹配）、`app/chrome-extension/entrypoints/background/userscripts/index.ts`（后台执行与授权）与 `app/chrome-extension/entrypoints/install/App.vue`（安装确认页）。
 
-- `.user.js` 元数据解析、本地化名称/描述、函数式导入/导出；
-- `@match` / `@include` / `@exclude` / `@exclude-match` / `@run-at` / `@noframes`；
-- `@grant`（旧式与新式）、`@connect`、`@require`、`@resource`；
-- 存储、值监听、资源、XHR（含二进制/上传进度/文档响应）、下载、Cookie、标签页存储、系统通知、新标签页、网络规则、剪贴板、菜单、`GM_info`、`GM.*`；
-- `window.onurlchange`；
-- `.user.js` 链接/下载的安装确认页。
+### 9.1 支持范围（已核验）
 
-### 不支持或行为不同
+**结论：支持导入、启用并运行篡改猴（Tampermonkey / 油猴）格式的 `.user.js`，也支持导出同格式脚本。**
 
-| 项目                     | 差异                                                                                            |
-| ------------------------ | ----------------------------------------------------------------------------------------------- |
-| 自动更新                 | `@updateURL` / `@downloadURL` 仅告警，不检查更新；更新需重新导入（同名同 namespace 会原地更新） |
-| 云同步                   | 无脚本/GM 存储同步                                                                              |
-| 后台脚本 / `@background` | 不支持；脚本只在匹配页面的 frame 中运行                                                         |
-| 通知图片字段             | 支持 `image` / `iconUrl` 作为通知图标；Firefox 的 `highlight` 忽略                              |
-| `GM_openInTab.setParent` | 接受参数但忽略（Firefox 专有）                                                                  |
-| `GM_openInTab.incognito` | 尽力创建无痕窗口，失败回退普通标签                                                              |
-| 上传进度                 | 浏览器拒绝流式请求体时退化为“完成后补发 100%”                                                   |
-| `GM_webRequest` 选择器   | 必须能转换为 RE2 兼容正则，不支持复杂回溯/lookbehind                                            |
-| 沙箱                     | 无隔离沙箱；脚本以 MAIN world 页面权限运行                                                      |
-| `window.onurlchange`     | 页面级单例属性，多脚本会互相覆盖                                                                |
+- **导入方式**：侧边栏「用户脚本」→「导入」，选择本地 `.user.js`（单文件 ≤ 2 MB、一次 ≤ 20 个）或粘贴源码；访问/下载 `.user.js` 链接打开内置安装确认页；`chrome_user_scripts` 工具的 `action: "import"`（`text` / `files`）与 `action: "export"` 走同一实现。侧边栏与安装页在写入前展示解析结果与警告并需确认，MCP 导入则直接返回 `imported` 与 `warnings`。导入脚本默认**停用**，需在列表中启用。相同「名称 + namespace」的已导入脚本再次导入会原地更新（保留 id、启用状态、顺序与 GM 存储）。没有 `// ==UserScript==` 元数据块时整段文本作为代码导入并标记「仅手动」；无 `@match` / `@include` 的脚本同样按「仅手动」处理。
+- **元数据字段**：`@name`（含 `@name:xx` 本地化）、`@namespace`、`@version`、`@description`（含 `@description:xx`）、`@author`、`@homepageURL` / `@homepage`、`@icon` / `@iconURL` / `@defaulticon`（仅 `http(s)` / `data:` URL）、`@match`（支持 `<all_urls>`；含通配符主机或端口的模式在运行时按等效正则匹配）、`@include`（glob 或 `/regex/`）、`@exclude`、`@exclude-match`、`@run-at`（`document-start` / `document-end` / `document-idle`；`document-body` 及其他值归入 `document-idle`）、`@grant`（旧式 `GM_xxx` 与新式 `GM.xxx`）、`@connect`、`@require`、`@resource`、`@noframes`，以及私有键 `@chrome-mcp-plus-order`、`@chrome-mcp-plus-manual`。`@updateURL` / `@downloadURL` 仅导入告警、不生效；未知键忽略。
+- **GM API（`@grant` 可声明，含 Promise 化的 `GM.*` 命名空间）**：`GM_getValue`、`GM_setValue`、`GM_deleteValue`、`GM_listValues`、`GM_getValues`、`GM_setValues`、`GM_deleteValues`、`GM_addValueChangeListener`、`GM_removeValueChangeListener`、`GM_getResourceText`、`GM_getResourceURL`、`GM_cookie`、`GM_getTab`、`GM_saveTab`、`GM_getTabs`、`GM_webRequest`、`GM_download`、`GM_addStyle`、`GM_addElement`、`GM_xmlhttpRequest`、`GM_openInTab`、`GM_notification`、`GM_setClipboard`、`GM_registerMenuCommand`、`GM_unregisterMenuCommand`、`GM_info`、`GM_log`、`unsafeWindow`，以及 `window.onurlchange`（按 Tampermonkey 约定声明，无需实现）。`GM_info.scriptHandler` 固定报告 `Tampermonkey`，`scriptWillUpdate` 为 `false`。
+- **`@grant none`**：不注入 GM 兼容层，脚本仍以 MAIN world 运行，但上述 `GM_*` / `GM.*` / `GM_info` / `unsafeWindow` 均不可用。
+- **运行模型**：脚本在页面 **MAIN world** 执行；未声明 `@noframes` 时默认在所有 frame 运行（自动与手动一致）；启用后按 `@match` / `@include` 自动匹配，手动运行跳过 URL 匹配；`GM_registerMenuCommand` 注册的命令显示在侧边栏脚本行。
+- **依赖与资源**：`@require` 按声明顺序在用户代码前执行；`@require` / `@resource` 由扩展携带 Cookie 抓取，单个上限 10 MB、缓存 7 天（刷新失败回退旧缓存），抓取失败时记录警告并跳过，不阻塞主脚本；`@resource` 通过 `GM_getResourceURL` 以 data URL 暴露。
+- **GM 桥接**：GM 函数只存在于用户脚本包装函数的闭包中，不挂到 `window`；桥接校验脚本鉴权、来源与 `@grant`，通道使用每次执行独立的 MessagePort 加密与认证。
+
+### 9.2 最小导入与使用步骤
+
+1. 打开侧边栏 →「用户脚本」，点击「导入 .user.js」，选择篡改猴 / Tampermonkey 的 `.user.js` 文件（或粘贴源码）。
+2. 在「导入预览」中核对名称、匹配规则、`@grant` / `@connect`、依赖与警告，点击「确认导入」；脚本默认停用。
+3. 在列表中打开该脚本的启用开关；之后在匹配页面自动运行（若显示兼容模式，见 9.3 的调试器限制）。
+4. 需要立即在当前标签页试跑时点击「运行」（跳过 URL 匹配；停用脚本需先启用）；已注册的 `GM_registerMenuCommand` 命令显示在脚本行下方。
+5. 需要迁移回篡改猴时点击「导出」，得到的 `.user.js` 可直接拖入 Tampermonkey / Violentmonkey。
+
+### 9.3 不支持或行为不同
+
+| 项目                     | 行为 / 差异                                                                                                                                                                                                                                  |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 自动更新                 | `@updateURL` / `@downloadURL` 仅导入告警，不检查更新、不自动更新；更新需重新导入（同名 + 同 namespace 原地更新）。                                                                                                                           |
+| 云同步                   | 无脚本、GM 存储或设置的云同步；GM 存储保存在 `chrome.storage.local`，不加密，受扩展存储配额约束。                                                                                                                                            |
+| 后台脚本 / `@background` | 不支持；脚本只在匹配页面（及其 frame）中运行。                                                                                                                                                                                               |
+| `GM_notification` 按钮   | `buttons` 当前未透传，按钮不显示、按钮点击回调不会触发；支持 `title` / `text` / `image` / `iconUrl` / `progress` / `silent` / `timeout` / `onclick` / `ondone` / `ontimeout` / `close()`；`highlight` 忽略；系统通知创建失败时回退页内提示。 |
+| `GM_cookie` 范围         | 仅当前页同源主机（或其父域，如页面在 `a.example.com` 时可用 `domain: '.example.com'`）或 `@connect` 允许的主机；必须提供 `url` 或 `domain`，不支持无范围读取全部 Cookie。                                                                    |
+| `GM_xmlhttpRequest`      | 仅支持 `http(s)`；跨域必须声明 `@connect`；默认携带 Cookie（`anonymous: true` 不携带）；默认超时 60 秒；文本响应 5 MB / 二进制响应 20 MB 上限。                                                                                              |
+| `GM_download`            | 仅支持 `http(s)` / `data:` 与页面 `blob:`（≤ 48 MB）；不受 `@connect` 限制；自定义请求头被 Chrome 拒绝时自动重试一次（不带请求头）。                                                                                                         |
+| `GM_webRequest`          | 每次注册最多 32 条规则；`selector` 需能转换为 RE2 兼容正则（不支持 lookbehind 等）；规则绑定发起标签页并随 Service Worker 重启保留；回调只报告该标签页内的命中请求；`skip` 优先于其他动作。                                                  |
+| `GM_openInTab`           | 仅支持 `http(s)`；`setParent` 接受但忽略（Firefox 专有）；`incognito` 尽力创建无痕窗口，失败回退普通标签。                                                                                                                                   |
+| 安装页抓取               | 不携带 Cookie（`credentials: 'omit'`）；需要登录的 `.user.js` 链接请先在普通标签页下载到本地，再通过侧边栏导入。                                                                                                                             |
+| 多 frame 与手动运行      | 自动与手动运行都遵循 `@noframes` / `allFrames`；停用脚本不能运行（含 MCP `action: "run"`）；调试器回退后端的自动运行只由顶层 frame 导航触发，后续子 frame 单独导航不会重新触发，DevTools 占用调试器时自动触发可能失败。                      |
+| 沙箱                     | 无隔离沙箱：脚本以页面 MAIN world 权限运行；`@connect` 只约束扩展代发的 `GM_xmlhttpRequest` / `GM_cookie`，不限制页面 `fetch` / `XMLHttpRequest` 或 DOM 访问。                                                                               |
+| `window.onurlchange`     | 页面级单例属性，多个脚本会互相覆盖；由 `pushState` / `replaceState` / `popstate` / `hashchange` 触发。                                                                                                                                       |
+| 上传进度                 | 浏览器拒绝流式请求体时退化为请求完成后补发一次 100% 进度。                                                                                                                                                                                   |
+| `@run-at`                | `document-body` 及其他非标准值归入 `document-idle`。                                                                                                                                                                                         |
+| `GM_info`                | `scriptHandler` 固定为 `Tampermonkey`、`scriptWillUpdate: false`，不反映真实管理器更新能力。                                                                                                                                                 |
 
 ---
 

@@ -44,7 +44,7 @@
 - **截图与媒体**：页面/元素截图（14 个设备预设）、`chrome_computer` 交互循环、GIF 录制与 PDF 打印。
 - **网络、代理与隐私**：HAR 1.2 捕获/导出/导入、WebSocket 帧、GraphQL 操作、精简 `initiator` 请求发起调用栈、可选 WebSocket payload 模式/JSON 字段分析（`analyze_ws`）、网络 Mock、持久化请求头/重定向规则、代理服务器/代理链/代理池/分流规则、WebRTC IP 泄露防护。
 - **模拟、存储与数据**：视口/UA/地理位置/时区/媒体/网络/CPU 覆盖，localStorage/sessionStorage/IndexedDB、Cookie、历史记录与书签管理。
-- **工具集与用户脚本**：技术栈识别、持久化 User-Agent 覆盖、用户脚本管理、页面加载前 init 脚本（`MAIN`/`ISOLATED` world、`runImmediately`）、页面内可视化编辑器。
+- **工具集与用户脚本**：技术栈识别、持久化 User-Agent 覆盖、兼容篡改猴（Tampermonkey / 油猴）的 `.user.js` 用户脚本管理、页面加载前 init 脚本（`MAIN`/`ISOLATED` world、`runImmediately`）、页面内可视化编辑器。
 - **等待、对话框与标注**：等待选择器/文本/URL/加载、alert/confirm/prompt 处理、下载等待、元素选择器与已保存元素标注。
 - **性能**：启动/停止/分析性能 trace 与洞察。
 - **工具分档**：`minimal` / `core` / `full` 控制 `tools/list` 体积；标注只读/破坏性工具，裁剪只读/禁用工具，并用紧凑 JSON 结果预算（`CHROME_MCP_MAX_RESULT_BYTES`，默认 512 KiB）及各工具分页参数控制响应大小。完整列表见 [工具参考](docs/TOOLS_zh.md)。
@@ -63,7 +63,7 @@
 
 ### 用户脚本与 GM 兼容层
 
-按顺序执行的 JS 片段，支持 URL 触发、手动运行、拖拽排序与静默开关。支持导入/导出 Tampermonkey 兼容的 `.user.js` 文件，访问 `.user.js` 链接会打开内置安装页，并提供完整 GM 兼容层：存储与值监听、`@require`/`@resource`、二进制/上传进度 `GM_xmlhttpRequest`、`GM_download`、`GM_cookie`、标签页存储、系统通知、`GM_openInTab`、`GM_webRequest` 与 Promise 风格的 `GM.*` 命名空间等。详见 [用户脚本编写手册](docs/USERSCRIPT_GUIDE.md)。
+按顺序执行的 JS 片段，支持 URL 触发、手动运行、拖拽排序与静默开关。**支持兼容篡改猴（Tampermonkey，中文常称油猴）/ Greasemonkey 的用户脚本**：可在侧边栏「用户脚本」直接导入 `.user.js` 文件（或粘贴源码），访问/下载 `.user.js` 链接会打开内置安装确认页，确认导入并启用后即可使用（导入默认停用）；也可将脚本导出为同格式 `.user.js`。GM 兼容层覆盖存储与值监听、`@require`/`@resource`、二进制/上传进度 `GM_xmlhttpRequest`、`GM_download`、`GM_cookie`（受同源 / `@connect` 限制）、标签页存储、系统通知、`GM_openInTab`、`GM_webRequest` 与 Promise 风格的 `GM.*` 命名空间。不支持的篡改猴能力（自动更新、云同步、后台脚本、安全沙箱）与 API 差异见[用户脚本编写手册](docs/USERSCRIPT_GUIDE.md)的 [Tampermonkey 兼容性与差异](docs/USERSCRIPT_GUIDE.md#9-tampermonkey-兼容性与差异) 一节。
 
 ### 录制回放、可视化编辑器与元素标注
 
@@ -99,18 +99,57 @@
 
 ### 精简与提速
 
-v1.0.1 发布包为 **2.86 MB** 扩展 zip（80 个文件，解压 10.52 MB）与 **1.16 MB** 零依赖单文件转发器。布局引擎由 ELK 换为 dagre；`read_page` 读取 2 万行页面从 25.3s 降至 62ms（单次遍历最多 4,000 行、20,000 访问节点预算、属性截断 160 字符、响应上限 256 KiB）；截图约 43–70ms，burst 超时 0。
+v1.0.1 发布包为 **2.86 MB** 扩展 zip（80 个文件，解压 10.53 MB）与 **1.16 MB** 零依赖单文件转发器。布局引擎由 ELK 换为 dagre；`read_page` 读取 2 万行页面从 25.3s 降至 62ms（单次遍历最多 4,000 行、20,000 访问节点预算、属性截断 160 字符、响应上限 256 KiB）；截图约 43–70ms，burst 超时 0。
 
 ### 与同类方案对比
 
-| 维度       | 基于 Playwright 的 MCP 服务器                    | 霁桥 ChromaBridge（Chrome 扩展） |
-| ---------- | ------------------------------------------------ | -------------------------------- |
-| 资源占用   | 需启动独立浏览器，安装 Playwright 与浏览器二进制 | 直接驱动已打开的 Chrome          |
-| 会话复用   | 需要重新登录                                     | 直接复用现有登录态与 Cookie      |
-| 浏览器环境 | 干净环境缺少用户设置与扩展                       | 完整保留浏览器环境               |
-| API 能力   | 受限于 Playwright API                            | 可调用 Chrome 原生扩展 API       |
-| 启动速度   | 需启动浏览器进程                                 | 只需激活扩展                     |
-| 通信方式   | 50–200ms 进程间通信                              | 扩展↔本地转发器直连              |
+霁桥（ChromaBridge）是一个本地优先的新项目。下表基于各项目公开仓库、README 与源码，截至 **2026-12** 与 6 个代表性浏览器 MCP 产品对比（功能会随版本演进，请以各项目最新版本为准）。✅ 表示支持，⚠️ 表示部分支持或有限制，❌ 表示未提供或未见文档。
+
+**产品概览**
+
+| 产品                                                                         | 架构与连接                                          | 工具数                                                        | 传输                          | 许可证 / 社区规模（2026-12）                    |
+| ---------------------------------------------------------------------------- | --------------------------------------------------- | ------------------------------------------------------------- | ----------------------------- | ----------------------------------------------- |
+| **[霁桥 ChromaBridge](https://github.com/YZBRH/ChromaBridge)**（本项目）     | MV3 扩展 + 零依赖单文件本地转发器                   | 57（`minimal` 9 / `core` 27 / `full` 57）+ 最多 20 个动态流程 | stdio / Streamable HTTP / SSE | MIT · 新项目（暂无公开 Star 数据）              |
+| [Qiksy Bridge](https://github.com/qiksy-app/qiksy-mcp)                       | 闭源 Chrome 扩展 + MIT Node 转发器（本地 WS :7333） | ~87 个 `qa_*` QA 工具                                         | stdio + 本地 WS               | 转发器 MIT、扩展闭源 · 约 115 扩展用户、1★      |
+| [chrome-devtools-mcp](https://github.com/ChromeDevTools/chrome-devtools-mcp) | 官方 Chrome DevTools TypeScript 服务 + Puppeteer    | 约 68（默认约 38；`--slim` 3）                                | stdio                         | BSD-3-Clause · 约 64.2k★                        |
+| [mcp-chrome](https://github.com/hangwin/mcp-chrome)                          | MV3 扩展 + Node native 服务（HTTP :12306）          | 27 个静态 + 20+ 动态流程                                      | stdio / HTTP / SSE            | MIT · 约 12.6k★（最后公开推送 2026-01-06）      |
+| [stealth-browser-mcp](https://github.com/vibheksoni/stealth-browser-mcp)     | Python MCP 服务 + nodriver/CDP                      | 101（11 个可选分区）                                          | stdio                         | MIT · 约 3.45k★                                 |
+| [Yolo Chrome MCP](https://github.com/rikutoe/yolo-chrome-mcp)                | MV3 扩展 + 本地 WS :8765 + stdio MCP 服务           | 17 个精简工具（classic 模式另含单步工具）                     | stdio + 本地 WS               | README 声明 MIT；核查时仓库无 LICENSE 文件 · 3★ |
+| [huashu-chrome](https://github.com/alchaincyf/huashu-chrome)                 | Chrome 扩展 + 本地 WS :8899 + MCP 服务              | 22                                                            | stdio + 本地 WS               | MIT · 约 830★                                   |
+
+**核心能力矩阵**
+
+| 能力                           | **霁桥 ChromaBridge**                                       | Qiksy Bridge              | chrome-devtools-mcp     | mcp-chrome             | stealth-browser-mcp     | Yolo Chrome MCP     | huashu-chrome        |
+| ------------------------------ | ----------------------------------------------------------- | ------------------------- | ----------------------- | ---------------------- | ----------------------- | ------------------- | -------------------- |
+| 真实 Chrome 登录态复用         | ✅ 真实配置 + 1–8 隔离                                      | ✅ 真实 Chrome + 多登录   | ✅ 连接 / 持久 profile  | ✅ 日常 Chrome         | ❌ 独立 nodriver        | ✅ 已登录标签页     | ✅ 已登录 Chrome     |
+| 多实例隔离 / 并行              | ✅ 1–8 + `chrome_batch`                                     | ⚠️ 多标签 / 多登录        | ❌ 单浏览器             | ❌ 单一 Chrome         | ✅ 多实例 + 每实例代理  | ❌ 单连接           | ⚠️ 标签组会话        |
+| 综合工具广度                   | ✅ 57 个工具                                                | ✅ ~87 个 QA 工具         | ✅ 约 68（默认约 38）   | ✅ 27 + 动态流程       | ✅ 101 个工具           | ⚠️ 17 个精简工具    | ⚠️ 22 个工具         |
+| 反检测与可信输入               | ✅ 可选 stealth + 可信点击                                  | ⚠️ 真实 OS 键鼠；无反检测 | ❌                      | ❌                     | ✅ nodriver + CDP Hook  | ❌                  | ❌                   |
+| JS 断点 / 逆向调试             | ✅ 断点、暂停、单步、调用栈/作用域、帧内求值、脚本搜索/保存 | ❌                        | ⚠️ logpoint / trace     | ❌                     | ⚠️ 任意 CDP 调用        | ⚠️ 仅 `evalJs`      | ❌                   |
+| 网络拦截 / Mock / 代理         | ✅ HAR、WS、GraphQL、Mock、代理池、WebRTC                   | ⚠️ 请求 Mock              | ⚠️ 观测 / 限速          | ⚠️ 抓包 + 请求 API     | ✅ Hook、改写、代理     | ⚠️ 只读网络         | ⚠️ 仅观测网络        |
+| 篡改猴兼容用户脚本             | ✅ `.user.js` 导入导出 + GM 兼容层                          | ❌                        | ❌                      | ❌                     | ❌                      | ❌                  | ❌                   |
+| 页面语义 / 无障碍 / 设备模拟   | ✅ 无障碍树、axe、14 个设备预设                             | ✅ axe、样式、快照        | ✅ AX、Lighthouse、设备 | ⚠️ 语义搜索            | ⚠️ DOM/像素克隆         | ⚠️ AX 可交互元素    | ✅ AX ref + 效果断言 |
+| 录制回放 / 可视化编辑          | ✅ 录制工作流 + Web Editor v2 + 标注                        | ✅ 录制 + HTML 报告       | ⚠️ DevTools UI / 录屏   | ✅ 录制、流程、编辑器  | ❌                      | ❌                  | ❌                   |
+| 安全策略与本地优先             | ✅ 配对码、只读、URL/SSRF/Origin 策略、无遥测               | ⚠️ 本地桥；扩展闭源       | ⚠️ 统计/CrUX（可关）    | ⚠️ 本地/CORS；无配对码 | ⚠️ 本地；未见策略层文档 | ✅ 页内安全确认浮层 | ✅ 支付确认闸 + 审计 |
+| 传输协议（stdio / HTTP / SSE） | ✅ stdio / Streamable HTTP / SSE                            | ⚠️ stdio + 本地 WS        | ⚠️ 仅 stdio             | ✅ stdio / HTTP / SSE  | ⚠️ 仅 stdio             | ⚠️ stdio + 本地 WS  | ⚠️ stdio + 本地 WS   |
+
+**霁桥的优势（克制、如实、可核验）**
+
+- **同一套栈，双浏览器通道**：可驱动已登录的真实 Chrome 配置，也能启动 1–8 个隔离后台 Chromium 实例并用 `chrome_batch` 并发；57 个工具覆盖页面读取、交互、CDP 断点/单步、`initiator` 调用栈、WebSocket payload 分析、Mock/代理/WebRTC、HAR 与篡改猴兼容用户脚本（`.user.js` 导入导出 + GM 层）。
+- **默认克制**：反检测加固显式开启、默认关闭；扩展不含 LLM 或 API Key，无账号系统、云同步或遥测；工具结果原样返回、不做静默脱敏；转发器仅监听回环地址且要求配对码。
+- **可核验**：MIT 源码、零依赖单文件转发器、明确策略（只读、URL 允许/拦截、SSRF 防护、精确 Origin CORS）与可重复检查 —— 扩展 164 个测试文件 / 1,752 通过 + 1 跳过，转发器 18 套件 / 409 通过，真实 Chrome E2E：browser-smoke 35/35、ui-scenarios 7/7、stealth 27/27。
+- **如实说明取舍**：与多数同类不同，安装方式是解压加载 Chrome 扩展 + 本地转发器文件 + 配对，不提供 `npx`/`pip` 一键安装；需要 Chrome/Chromium 116+；且霁桥是新项目，暂无公开 Star 历史。
+
+**其他项目更强的地方**（矩阵是能力地图，不是排名）：
+
+- **chrome-devtools-mcp**：Chrome DevTools 官方项目，生态最大，性能/Lighthouse/CrUX 分析与 DevTools UI 协作最深。
+- **Qiksy Bridge**：QA 闭环最完整（样式、存储、axe、表单/日期/级联、带 HTML 报告的录制）并支持多登录隔离。
+- **mcp-chrome**：开创了扩展 + native 服务架构（霁桥源自它），提供语义标签搜索、录制、流程与编辑器；最后公开推送为 2026 年 1 月。
+- **stealth-browser-mcp**：反检测/CDP Hook 与像素级 UI 克隆走得最远，支持每实例代理/时区/请求头。
+- **Yolo Chrome MCP**：对 Claude 最精简，工具省 token、一键接入，并有页内安全确认浮层。
+- **huashu-chrome**：自带站点经验库、DOM 变化效果断言、支付二次确认闸与本地审计日志，适合人机协作流程。
+
+<sub>注：信息核查于 2026-12-24，来源为各项目公开仓库、README 与源码；Star 数为 GitHub API 取整，会随时间变化。霁桥是源自 MIT 协议 `mcp-chrome` 的独立项目。Qiksy 的扩展闭源、`qiksy-mcp` 为 MIT；Yolo Chrome MCP 的 README 声明 MIT，但核查时仓库没有 LICENSE 文件。此前 Playwright 对比仍成立：基于 Playwright 的服务会启动独立的干净浏览器并需重新登录，而霁桥通过扩展↔本地转发器直连驱动你现有的 Chrome 配置与扩展 API。</sub>
 
 ---
 
@@ -176,7 +215,7 @@ v1.0.1 发布包为 **2.86 MB** 扩展 zip（80 个文件，解压 10.52 MB）�
 
 ### 后台浏览器与扩展路径
 
-默认情况下转发器还会托管一个静默后台 Chromium 实例，避免工具调用打扰日常浏览器（省略 `instanceId` 即路由到该实例；传 `instanceId: "user"` 指定已配对的浏览器）。不在仓库目录运行转发器时，请通过 `CHROME_MCP_BROWSER_PATH`（或 `--browser-path`）指定 Chromium 可执行文件，通过 `CHROME_MCP_EXTENSION_PATH`（或 `--extension-path`）指定解压扩展目录。托管浏览器使用 `--remote-debugging-pipe`（不开放 TCP DevTools 端口），临时 profile 在停止/空闲/崩溃/转发器退出时删除，除非设置 `profile`/`retainProfile`。若启用后台浏览却无法启动，调用会失败并返回可操作错误，不会静默使用主浏览器；用 `--no-background`（`CHROME_MCP_BACKGROUND=0`）可改变默认路由。运行 `node chromabridge-bridge.mjs doctor` 可列出检测到的 Chrome/Chromium/Edge 与版本及路径建议（品牌版 Chrome 可能忽略 `--load-extension`，优先 Chromium 或 Chrome for Testing 并设置 `CHROME_MCP_BROWSER_PATH`）。WSL2（Linux 转发器 + Windows Chrome）配置见 [`docs/TROUBLESHOOTING_zh.md`](docs/TROUBLESHOOTING_zh.md) 与发布版使用说明。反检测加固为显式开启：`chrome_background_browser` 的 `action: "start"` 传 `stealth: true`（或启动转发器时加 `--stealth` / `CHROME_MCP_STEALTH=1`，并可配 `timezone`/`locale`/`userAgent` 或 `CHROME_MCP_STEALTH_TIMEZONE`/`CHROME_MCP_STEALTH_LOCALE`/`CHROME_MCP_STEALTH_USER_AGENT`；非法 IANA/BCP 47/User-Agent 值会被拒绝），会去除 `HeadlessChrome` User-Agent、随机化桌面窗口尺寸并让无头 screen 与其一致、去掉 `--disable-gpu` 并加入 `--disable-blink-features=AutomationControlled`；默认行为保持不变。`chrome_click_element` 也支持 `trusted: true`，通过 CDP 派发鼠标事件（`isTrusted=true`，仅顶层 frame；可信点击按 window 串行化、失败时也恢复原活动标签页，并在 debugger 附加后解析坐标）。高风控站点建议优先用 `instanceId: "user"` 驱动真实已登录浏览器（需扩展在线，不能 headless）。
+默认情况下转发器还会托管一个静默后台 Chromium 实例，避免工具调用打扰日常浏览器（省略 `instanceId` 即路由到该实例；传 `instanceId: "user"` 指定已配对的浏览器）。不在仓库目录运行转发器时，请通过 `CHROME_MCP_BROWSER_PATH`（或 `--browser-path`）指定 Chromium 可执行文件，通过 `CHROME_MCP_EXTENSION_PATH`（或 `--extension-path`）指定解压扩展目录。托管浏览器使用 `--remote-debugging-pipe`（不开放 TCP DevTools 端口），临时 profile 在停止/空闲/崩溃/转发器退出时删除，除非设置 `profile`/`retainProfile`。若启用后台浏览却无法启动，调用会失败并返回可操作错误，不会静默使用主浏览器；用 `--no-background`（`CHROME_MCP_BACKGROUND=0`）可改变默认路由。运行 `node chromabridge-bridge.mjs doctor` 可列出检测到的 Chrome/Chromium/Edge 与版本及路径建议（品牌版 Chrome 可能忽略 `--load-extension`，优先 Chromium 或 Chrome for Testing 并设置 `CHROME_MCP_BROWSER_PATH`）；设置 `CHROME_MCP_BRIDGE_TOKEN` 后还会探测运行中的 hub 以检查扩展是否在线。WSL2（Linux 转发器 + Windows Chrome）配置见 [`docs/TROUBLESHOOTING_zh.md`](docs/TROUBLESHOOTING_zh.md) 与发布版使用说明。反检测加固为显式开启：`chrome_background_browser` 的 `action: "start"` 传 `stealth: true`（或启动转发器时加 `--stealth` / `CHROME_MCP_STEALTH=1`，并可配 `timezone`/`locale`/`userAgent` 或 `CHROME_MCP_STEALTH_TIMEZONE`/`CHROME_MCP_STEALTH_LOCALE`/`CHROME_MCP_STEALTH_USER_AGENT`；非法 IANA/BCP 47/User-Agent 值会被拒绝），会去除 `HeadlessChrome` User-Agent、随机化桌面窗口尺寸并让无头 screen 与其一致、去掉 `--disable-gpu` 并加入 `--disable-blink-features=AutomationControlled`；默认行为保持不变。`chrome_click_element` 也支持 `trusted: true`，通过 CDP 派发鼠标事件（`isTrusted=true`，仅顶层 frame；可信点击按 window 串行化、失败时也恢复原活动标签页，并在 debugger 附加后解析坐标）。高风控站点建议优先用 `instanceId: "user"` 驱动真实已登录浏览器（需扩展在线，不能 headless）。
 
 ### Agent 上手
 
@@ -276,7 +315,7 @@ pnpm check:version
 pnpm sync:release      # 构建并 zip 后同步到 gitignored 的 releases/vX.Y.Z
 ```
 
-v1.0.1 测试结果：扩展 **161 个测试文件 / 1,738 通过 + 1 跳过**，转发器 **18 套件 / 402 通过**，agent-guide **12/12**，版本检查 **8/8**，sync-release **7/7**。项目结构、测试约定、提交钩子与发布步骤见 [`docs/CONTRIBUTING_zh.md`](docs/CONTRIBUTING_zh.md)。欢迎提交 Issue 与 PR。
+v1.0.1 测试结果：扩展 **164 个测试文件 / 1,752 通过 + 1 跳过**，转发器 **18 套件 / 409 通过**，agent-guide **12/12**，版本检查 **8/8**，sync-release **7/7**。项目结构、测试约定、提交钩子与发布步骤见 [`docs/CONTRIBUTING_zh.md`](docs/CONTRIBUTING_zh.md)。欢迎提交 Issue 与 PR。
 
 ---
 

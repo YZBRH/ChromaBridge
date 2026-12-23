@@ -422,16 +422,16 @@ CHROME_MCP_BRIDGE_TOKEN=<你的配对码> node ~/tools/chromabridge-bridge.mjs -
 
 ---
 
-## 8.1 用户脚本文件格式（.user.js）与油猴脚本导入
+## 8.1 用户脚本文件格式（.user.js）与篡改猴（Tampermonkey / 油猴）脚本导入
 
 内置脚本（CSDN 去广告与免登录、网页复制限制解除）也以同样的 `.user.js` 格式维护，导出后可直接在油猴/暴力猴中使用，也可作为编写示例。
 
-除了在管理器里手写脚本，霁桥（ChromaBridge）还支持 Tampermonkey / Greasemonkey 风格的单个 `.user.js` 文件：一个 `// ==UserScript==` 元数据块，加上普通 JavaScript。导入和导出都不会执行代码；解析出的元数据与请求的权限会先展示给你确认。
+除了在管理器里手写脚本，霁桥（ChromaBridge）还支持**导入并运行篡改猴（Tampermonkey，中文常称油猴）/ Greasemonkey / Violentmonkey 格式的 `.user.js` 脚本**：一个 `// ==UserScript==` 元数据块，加上普通 JavaScript。导入和导出都不会执行代码；解析出的元数据与请求的权限会先展示给你确认。完整兼容范围与差异见 [`插件编写手册.md`](https://github.com/YZBRH/ChromaBridge/blob/main/docs/USERSCRIPT_GUIDE.md) 第 9 节。
 
 ### 导入
 
 - 入口：侧边栏「用户脚本」→「导入」。可以一次选择多个 `.user.js` 文件（单文件 2 MB、一次最多 20 个），也可以把文件内容直接粘贴到文本框。
-- **从链接安装**：访问以 `.user.js` 结尾的 http(s) 链接或下载这类文件时，会打开扩展内置的安装确认页，展示名称、版本、匹配规则、依赖、权限、警告与源码预览，可选择安装后立即启用。
+- **从链接安装**：访问以 `.user.js` 结尾的 http(s) 链接或下载这类文件时，会打开扩展内置的安装确认页，展示名称、版本、匹配规则、依赖、权限、警告与源码预览，可选择安装后立即启用。安装页抓取脚本 URL 时不携带 Cookie；需要登录才能下载的脚本请先在普通标签页下载到本地再导入。
 - **导入的脚本默认停用**：需要在列表中手动开启后才会自动匹配执行；导入时按文件顺序追加到列表末尾。
 - 导入前会展示解析结果：`@name`、`@namespace`、`@version`、`@description`、`@author`、`@homepageURL`、`@icon`、`@match` / `@include` / `@exclude` / `@exclude-match`、`@run-at`、`@grant`、`@connect`、`@require` / `@resource`、`@noframes`。无法识别或不支持的条目会作为警告列出。
 - 没有 `// ==UserScript==` 元数据块时，整段文本会作为代码导入，并默认标记为「仅手动」。
@@ -458,7 +458,7 @@ CHROME_MCP_BRIDGE_TOKEN=<你的配对码> node ~/tools/chromabridge-bridge.mjs -
 - 存储与监听：`GM_getValue` / `GM_setValue` / `GM_deleteValue` / `GM_listValues`、批量 `GM_getValues` / `GM_setValues` / `GM_deleteValues`、`GM_addValueChangeListener` / `GM_removeValueChangeListener`（区分本页与其他页/帧）；
 - 依赖与资源：`@require` 按顺序先执行，`GM_getResourceText` / `GM_getResourceURL`（依赖缓存 7 天、单个上限 10 MB）；
 - 网络：`GM_xmlhttpRequest`（文本/JSON/ArrayBuffer/Blob/Document、上传与下载进度、超时与中止、`@connect` 白名单）、`GM_download`（系统下载、路径清理、进度与中止）、`GM_webRequest`（cancel / skip / redirect / modify）；
-- 浏览器集成：`GM_cookie`、`GM_getTab` / `GM_saveTab` / `GM_getTabs`、系统 `GM_notification`（按钮、超时、进度）、`GM_openInTab`（含关闭回调）、`GM_addStyle` / `GM_addElement`、`GM_setClipboard`（文本/HTML）、`GM_registerMenuCommand` / `GM_unregisterMenuCommand`；
+- 浏览器集成：`GM_cookie`（仅同源主机/其父域或 `@connect` 允许的主机，必须带 `url` 或 `domain`，不支持无范围读取全部 Cookie）、`GM_getTab` / `GM_saveTab` / `GM_getTabs`、系统 `GM_notification`（标题/正文/图标/超时/进度；`buttons` 当前未透传）、`GM_openInTab`（含关闭回调）、`GM_addStyle` / `GM_addElement`、`GM_setClipboard`（文本/HTML）、`GM_registerMenuCommand` / `GM_unregisterMenuCommand`；
 - 其他：`GM_info`（含 `scriptMetaStr` 等）、`GM_log`、`unsafeWindow`、`window.onurlchange`，以及 Promise 化的 `GM.*` 命名空间。
 
 ### 不支持的元数据与 API
@@ -474,7 +474,7 @@ CHROME_MCP_BRIDGE_TOKEN=<你的配对码> node ~/tools/chromabridge-bridge.mjs -
 
 - 脚本在页面 **MAIN world** 执行，可以直接访问 `document`、`location` 和页面全局变量。
 - 使用 GM_* API 的脚本需要 GM 转发器 content script：只有存在已启用且带 `@grant` 的自动脚本时才会注册；手动运行 GM 脚本前会临时注入。没有 GM 脚本的页面不承担这部分开销。
-- 导入脚本默认在所有 frame 运行（与 Tampermonkey 一致），除非元数据中带有 `@noframes`；手动运行只在顶层 frame 执行。原生 `chrome.userScripts` 与调试器兼容模式都支持多 frame。
+- 导入脚本默认在所有 frame 运行（与 Tampermonkey 一致），除非元数据中带有 `@noframes`；手动运行同样遵循 `@noframes` / allFrames 设置。原生 `chrome.userScripts` 与调试器兼容模式都支持多 frame；但调试器回退后端的自动运行只由顶层 frame 导航触发，后续子 frame 单独导航不会重新触发。
 - 手动运行会跳过 URL 匹配（`@match` / `@include` / `@exclude` 不生效），并按当前列表排序执行；手动运行同样保留脚本声明的 `@grant` 与 allFrames 设置。
 - GM 桥接只接受来自本扩展内容脚本的消息，并校验脚本鉴权、来源与 `@grant`；未声明对应 grant 的 GM 调用会被拒绝。通过 `chrome_user_scripts` 保存的匹配规则、`@connect`、`@require` / `@resource` URL 会经过来源策略校验。
 
@@ -482,7 +482,8 @@ CHROME_MCP_BRIDGE_TOKEN=<你的配对码> node ~/tools/chromabridge-bridge.mjs -
 
 - GM 桥接是**兼容层，不是页面无法绕过的沙箱**：脚本本身就在页面 MAIN world 运行，拥有与页面同等的权限；页面脚本也能观察到桥接消息。
 - 导入第三方脚本前，请先阅读代码和请求的权限，确认无误后再启用。
-- `@connect` 只限制 `GM_xmlhttpRequest` 的跨域目标，不限制脚本直接使用页面的 `fetch` / `XMLHttpRequest`。
+- `@connect` 只限制 `GM_xmlhttpRequest` 的跨域目标与 `GM_cookie` 的访问范围，不限制脚本直接使用页面的 `fetch` / `XMLHttpRequest`，也不限制 `GM_download`。
+- `@grant none` 时不注入 GM 兼容层，`GM_*` / `GM_info` / `unsafeWindow` 均不可用。
 
 ---
 

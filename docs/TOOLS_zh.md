@@ -1006,7 +1006,7 @@ _标记: 幂等, 开放网络_
 
 ## `chrome_user_scripts`
 
-Manage user scripts (用户脚本). Destructive; match URLs are subject to the origin policy.
+Manage user scripts (用户脚本); import/export Tampermonkey-compatible .user.js. Destructive; match URLs are subject to the origin policy.
 
 _标记: 破坏性, 开放网络_
 

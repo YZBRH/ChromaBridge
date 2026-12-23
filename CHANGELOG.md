@@ -12,9 +12,11 @@
 
 ### Changed
 
-- **测试与 E2E**：扩展 161 文件 / 1,738 passed + 1 skipped（覆盖率 branches 68.12%，阈值 66）；转发器 18 套件 / 402 passed（+1 snapshot）；真实 Chrome E2E：browser-smoke 35/35、ui-scenarios 7/7、stealth 27/27；agent-guide 12/12，`check-manifest-version` 8/8，sync-release 7/7。
+- **测试与 E2E**：扩展 164 文件 / 1,752 passed + 1 skipped（覆盖率 branches 68.12%，阈值 66）；转发器 18 套件 / 409 passed（+1 snapshot）；真实 Chrome E2E：browser-smoke 35/35、ui-scenarios 7/7、stealth 27/27；agent-guide 12/12，`check-manifest-version` 8/8，sync-release 7/7。
 - **稳定测试**：`scheduler-integration` 心跳租约测试改用轮询等待替代固定 50ms / 200ms sleep，避免覆盖率或高负载下偶发失败。
 - **清理与文档**：移除 web-editor / web-editor-v2、record-replay、toolkit 与 browser tools 中未使用的 `_` 前缀死代码；包描述与文档工具数统一为 57，README / CHANGELOG / 使用说明测试与产物体积数字同步刷新；`.github/workflows/ci.yml` 与 `release.yml` 纳入 sync-release 测试。
+- **用户脚本文档**：在 README / README_zh / `docs/USERSCRIPT_GUIDE.md` / `docs/INSTALL_zh.md` 明确说明用户脚本功能兼容篡改猴（Tampermonkey / 油猴）`.user.js` 的导入与运行，新增「Tampermonkey 兼容性与差异」章节并列出资质核验后的元数据、GM API 与限制；按实现修正 `GM_notification` 按钮未透传、`GM_cookie` 同源/`@connect` 限制、手动运行沿用 allFrames 等描述；`chrome_user_scripts` 工具描述补充 `.user.js` 导入/导出说明并重新生成 `docs/TOOLS*.md`。
+- **同类方案对比**：README / README_zh 的对比章节更新为 6 个同类产品（Qiksy Bridge、chrome-devtools-mcp、mcp-chrome、stealth-browser-mcp、Yolo Chrome MCP、huashu-chrome）的产品概览与核心能力矩阵（覆盖真实登录态、多实例、调试逆向、网络/代理、用户脚本、无障碍/设备、录制/编辑器、安全策略与传输协议），并如实标注各项目强项、数据核查日期（2026-12）与霁桥自身的安装/新项目取舍；README / CHANGELOG 统计数字同步为最新测试结果（扩展 164 文件 / 1,752 + 1 skipped，转发器 18 套件 / 409）。
 
 ## [1.0.1] - 2026-12-21
 
@@ -36,8 +38,8 @@
 
 ### Verification
 
-- 扩展 **161 files / 1,738 passed / 1 skipped**；转发器 **18 suites / 402 passed**（+1 snapshot）；agent-guide 12/12；`check-manifest-version` 8/8；sync-release 7/7；`pnpm typecheck`、ESLint、Prettier 与 `pnpm check:version` 通过。
-- 发布产物：`releases/v1.0.1/` 提供扩展包 `chromabridge-extension-v1.0.1.zip`（**2,859,883 B**，97 个 zip 条目；解包 **10,523,947 B** / **80** 个文件）、单文件转发器 `chromabridge-bridge-v1.0.1.mjs`（**1,161,952 B**）、完整文档、许可文本与 `SHA256SUMS.txt`。运行要求：**Node.js 22+**，Chrome / Chromium **116+**。
+- 扩展 **164 files / 1,752 passed / 1 skipped**；转发器 **18 suites / 409 passed**（+1 snapshot）；agent-guide 12/12；`check-manifest-version` 8/8；sync-release 7/7；`pnpm typecheck`、ESLint、Prettier 与 `pnpm check:version` 通过。
+- 发布产物：`releases/v1.0.1/` 提供扩展包 `chromabridge-extension-v1.0.1.zip`（**2,861,650 B**，97 个 zip 条目；解包 **10,529,300 B** / **80** 个文件）、单文件转发器 `chromabridge-bridge-v1.0.1.mjs`（**1,164,365 B**）、完整文档、许可文本与 `SHA256SUMS.txt`。运行要求：**Node.js 22+**，Chrome / Chromium **116+**。
 
 ## [1.0.0] - 2026-12-21
 

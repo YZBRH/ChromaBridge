@@ -3258,7 +3258,7 @@ export const TOOL_SCHEMAS: Tool[] = [
   {
     name: 'chrome_user_scripts',
     description:
-      'Manage user scripts (用户脚本). Destructive; match URLs are subject to the origin policy.',
+      'Manage user scripts (用户脚本); import/export Tampermonkey-compatible .user.js. Destructive; match URLs are subject to the origin policy.',
     annotations: {
       readOnlyHint: false,
       destructiveHint: true,
