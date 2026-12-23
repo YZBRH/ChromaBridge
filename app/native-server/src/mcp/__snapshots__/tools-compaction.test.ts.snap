@@ -33,6 +33,9 @@ exports[`tool schema structural snapshot every exposed tool keeps its names, ske
         "id": {
           "type": "string",
         },
+        "locale": {
+          "type": "string",
+        },
         "mode": {
           "enum": [
             "private",
@@ -46,6 +49,15 @@ exports[`tool schema structural snapshot every exposed tool keeps its names, ske
         "retainProfile": {
           "default": false,
           "type": "boolean",
+        },
+        "stealth": {
+          "type": "boolean",
+        },
+        "timezone": {
+          "type": "string",
+        },
+        "userAgent": {
+          "type": "string",
         },
       },
       "type": "object",
@@ -287,6 +299,10 @@ exports[`tool schema structural snapshot every exposed tool keeps its names, ske
         },
         "timeout": {
           "type": "number",
+        },
+        "trusted": {
+          "default": false,
+          "type": "boolean",
         },
         "waitForNavigation": {
           "type": "boolean",
@@ -670,6 +686,347 @@ exports[`tool schema structural snapshot every exposed tool keeps its names, ske
       "type": "object",
     },
     "name": "chrome_cookies",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+    },
+    "inputSchema": {
+      "properties": {
+        "action": {
+          "enum": [
+            "add",
+            "remove",
+            "list",
+          ],
+          "type": "string",
+        },
+        "all": {
+          "type": "boolean",
+        },
+        "breakpointId": {
+          "type": "string",
+        },
+        "columnNumber": {
+          "type": "number",
+        },
+        "condition": {
+          "type": "string",
+        },
+        "eventName": {
+          "type": "string",
+        },
+        "expression": {
+          "type": "string",
+        },
+        "instanceId": {
+          "type": "string",
+        },
+        "lineNumber": {
+          "type": "number",
+        },
+        "mutationType": {
+          "enum": [
+            "subtree-modified",
+            "attribute-modified",
+            "node-removed",
+          ],
+          "type": "string",
+        },
+        "nodeId": {
+          "type": "number",
+        },
+        "scriptId": {
+          "type": "string",
+        },
+        "selector": {
+          "type": "string",
+        },
+        "state": {
+          "enum": [
+            "uncaught",
+            "all",
+            "none",
+          ],
+          "type": "string",
+        },
+        "tabId": {
+          "type": "number",
+        },
+        "targetName": {
+          "type": "string",
+        },
+        "text": {
+          "type": "string",
+        },
+        "type": {
+          "enum": [
+            "url",
+            "script",
+            "xhr",
+            "dom",
+            "event",
+            "exception",
+            "function",
+          ],
+          "type": "string",
+        },
+        "url": {
+          "type": "string",
+        },
+        "urlRegex": {
+          "type": "string",
+        },
+      },
+      "required": [
+        "action",
+      ],
+      "type": "object",
+    },
+    "name": "chrome_debugger_breakpoint",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+    },
+    "inputSchema": {
+      "properties": {
+        "action": {
+          "enum": [
+            "status",
+            "wait",
+            "pause",
+            "resume",
+            "step_over",
+            "step_into",
+            "step_out",
+            "stop",
+          ],
+          "type": "string",
+        },
+        "instanceId": {
+          "type": "string",
+        },
+        "tabId": {
+          "type": "number",
+        },
+        "timeoutMs": {
+          "default": 30000,
+          "type": "number",
+        },
+      },
+      "required": [
+        "action",
+      ],
+      "type": "object",
+    },
+    "name": "chrome_debugger_control",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+    },
+    "inputSchema": {
+      "properties": {
+        "action": {
+          "enum": [
+            "frames",
+            "scopes",
+            "scope_props",
+            "evaluate",
+          ],
+          "type": "string",
+        },
+        "awaitPromise": {
+          "default": false,
+          "type": "boolean",
+        },
+        "callFrameId": {
+          "type": "string",
+        },
+        "expression": {
+          "type": "string",
+        },
+        "frameIndex": {
+          "default": 0,
+          "type": "number",
+        },
+        "generatePreview": {
+          "default": true,
+          "type": "boolean",
+        },
+        "includeCommandLineAPI": {
+          "default": false,
+          "type": "boolean",
+        },
+        "instanceId": {
+          "type": "string",
+        },
+        "limit": {
+          "default": 50,
+          "type": "number",
+        },
+        "objectGroup": {
+          "type": "string",
+        },
+        "objectId": {
+          "type": "string",
+        },
+        "offset": {
+          "default": 0,
+          "type": "number",
+        },
+        "ownProperties": {
+          "default": true,
+          "type": "boolean",
+        },
+        "returnByValue": {
+          "default": false,
+          "type": "boolean",
+        },
+        "scopeIndex": {
+          "default": 0,
+          "type": "number",
+        },
+        "silent": {
+          "default": false,
+          "type": "boolean",
+        },
+        "tabId": {
+          "type": "number",
+        },
+        "throwOnSideEffect": {
+          "default": false,
+          "type": "boolean",
+        },
+      },
+      "required": [
+        "action",
+      ],
+      "type": "object",
+    },
+    "name": "chrome_debugger_inspect",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+    },
+    "inputSchema": {
+      "properties": {
+        "fileName": {
+          "type": "string",
+        },
+        "format": {
+          "default": false,
+          "type": "boolean",
+        },
+        "indentSize": {
+          "default": 2,
+          "type": "number",
+        },
+        "instanceId": {
+          "type": "string",
+        },
+        "scriptId": {
+          "type": "string",
+        },
+        "tabId": {
+          "type": "number",
+        },
+        "url": {
+          "type": "string",
+        },
+      },
+      "type": "object",
+    },
+    "name": "chrome_debugger_save_script",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+    },
+    "inputSchema": {
+      "properties": {
+        "action": {
+          "enum": [
+            "list",
+            "search",
+            "get",
+          ],
+          "type": "string",
+        },
+        "ignoreCase": {
+          "default": false,
+          "type": "boolean",
+        },
+        "instanceId": {
+          "type": "string",
+        },
+        "limit": {
+          "default": 50,
+          "type": "number",
+        },
+        "literal": {
+          "default": false,
+          "type": "boolean",
+        },
+        "maxBytes": {
+          "default": 204800,
+          "type": "number",
+        },
+        "maxMatches": {
+          "default": 2000,
+          "type": "number",
+        },
+        "offset": {
+          "default": 0,
+          "type": "number",
+        },
+        "query": {
+          "type": "string",
+        },
+        "regex": {
+          "default": false,
+          "type": "boolean",
+        },
+        "scriptId": {
+          "type": "string",
+        },
+        "tabId": {
+          "type": "number",
+        },
+        "url": {
+          "type": "string",
+        },
+        "urlContains": {
+          "type": "string",
+        },
+        "urlRegex": {
+          "default": false,
+          "type": "boolean",
+        },
+      },
+      "required": [
+        "action",
+      ],
+      "type": "object",
+    },
+    "name": "chrome_debugger_script",
   },
   {
     "annotations": {
@@ -1727,11 +2084,23 @@ exports[`tool schema structural snapshot every exposed tool keeps its names, ske
         "instanceId": {
           "type": "string",
         },
+        "runImmediately": {
+          "default": false,
+          "type": "boolean",
+        },
         "script": {
           "type": "string",
         },
         "tabId": {
           "type": "number",
+        },
+        "world": {
+          "default": "MAIN",
+          "enum": [
+            "MAIN",
+            "ISOLATED",
+          ],
+          "type": "string",
         },
       },
       "required": [
@@ -1896,6 +2265,10 @@ exports[`tool schema structural snapshot every exposed tool keeps its names, ske
           ],
           "type": "string",
         },
+        "analyze_ws": {
+          "default": false,
+          "type": "boolean",
+        },
         "filePath": {
           "type": "string",
         },
@@ -1966,6 +2339,13 @@ exports[`tool schema structural snapshot every exposed tool keeps its names, ske
         },
         "url": {
           "type": "string",
+        },
+        "ws_analysis_filter": {
+          "type": "string",
+        },
+        "ws_analysis_limit": {
+          "default": 20,
+          "type": "number",
         },
       },
       "required": [

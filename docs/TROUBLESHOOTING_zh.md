@@ -1,15 +1,18 @@
 # 故障排除
 
 霁桥（ChromaBridge）使用 **单文件转发器 + 配对码**，不再使用旧版的全局
-`mcp-chrome-bridge` 安装、原生消息宿主、`doctor` 或 `report` 命令；这些旧命令与日志
-目录均不存在。转发器将日志输出到 stderr（常驻模式下显示在终端，`--stdio` 模式下由
-MCP 客户端捕获）。
+`mcp-chrome-bridge` 安装、原生消息宿主或 `report` 命令；这些旧命令与日志目录均不存在。
+唯一的诊断命令是 `doctor`，用于检测本机浏览器并给出配置建议。转发器将日志输出到
+stderr（常驻模式下显示在终端，`--stdio` 模式下由 MCP 客户端捕获）。
 
 ## 快速检查
 
 ```bash
 # 查看转发器参数与默认值
 node chromabridge-bridge.mjs --help
+
+# 检测本机 Chrome/Chromium/Edge、版本与建议
+node chromabridge-bridge.mjs doctor
 
 # Node.js 版本（转发器运行时门槛为 Node.js 22+）
 node -v
@@ -76,7 +79,10 @@ CHROME_MCP_BRIDGE_TOKEN=<配对码> node chromabridge-bridge.mjs --stdio
 ### `No Chrome/Chromium executable found`
 
 设置 `CHROME_MCP_BROWSER_PATH`（或 `--browser-path`）为 Chrome/Chromium 可执行文件。
-优先使用 Chromium 或 Chrome for Testing。
+优先使用 Chromium 或 Chrome for Testing。运行 `node chromabridge-bridge.mjs doctor`
+可列出检测到的浏览器与版本；如果只找到品牌版 Chrome/Edge，可安装 Chrome for Testing
+（`npx -y @puppeteer/browsers install chrome@stable --path ./chrome-for-testing`）并把
+`CHROME_MCP_BROWSER_PATH` 指向下载的可执行文件。
 
 ### `The background browser did not load the ChromaBridge extension` / 品牌版 Chrome
 
@@ -103,6 +109,46 @@ Linux 上没有 `DISPLAY`/`WAYLAND_DISPLAY` 时，请使用默认的 `private` �
 
 确认扩展目录与转发器构建匹配、该浏览器确实加载了扩展、配对码一致。查看转发器 stderr 中
 的 `[BackgroundBrowser]` 日志和末尾的浏览器 stderr 信息。
+
+## 反检测 / stealth 模式
+
+反检测是**显式开启**的（默认关闭）。可在单次启动时传
+`chrome_background_browser {"action":"start","stealth":true}`，或用
+`--stealth` / `CHROME_MCP_STEALTH=1` 设为转发器默认值；可选配置
+`timezone` / `locale` / `userAgent`（或 `CHROME_MCP_STEALTH_TIMEZONE` /
+`CHROME_MCP_STEALTH_LOCALE` / `CHROME_MCP_STEALTH_USER_AGENT`、CLI
+`--stealth-timezone` / `--stealth-locale` / `--stealth-user-agent`）。
+`--no-stealth` 或 `stealth:false` 可显式关闭。
+
+时区、locale 与 User-Agent 会做校验，避免被 Chrome 静默降级：`timezone` 必须是
+合法 IANA 名称（如 `America/New_York`），`locale` 必须是 BCP 47 标签（如 `en-US`），
+`userAgent` 必须是可打印 ASCII 且不超过 512 字符；以 `-` 开头的值会被拒绝，
+避免 `--stealth-locale --no-stealth` 吞掉后续参数。CLI/环境变量非法时启动即报明确错误；
+MCP `start` 参数非法时返回错误。
+
+开启后的变化：
+
+- 去掉 `--disable-gpu`，加入 `--disable-blink-features=AutomationControlled`；
+- 将无头 `HeadlessChrome` User-Agent 替换为与平台一致的 Chrome UA（主版本从相邻的
+  版本化安装目录或浏览器 `--version` 探测；Windows 上尝试安装目录版本子目录或
+  PowerShell 读取文件版本；结果按路径缓存，无法获取版本信息时回退 `131`；可用
+  `userAgent` / `CHROME_MCP_STEALTH_USER_AGENT` / `--stealth-user-agent` 覆盖）；
+- 在常见桌面尺寸中随机化默认窗口大小，并在无头模式传入对应的 `--screen-info`，
+  使 `screen.width/height`（含 `avail*`）与所选预设一致，不再停留在 `800x600`；
+- 通过 `--lang` / `--accept-lang` 应用 locale，通过子进程 env `TZ` 应用时区
+  （POSIX 有效；Windows Chrome 忽略 `TZ`）。
+
+限制：托管实例仍是独立临时 profile，不含日常浏览器登录态/Cookie；无头 WebGL/GPU、
+TLS 与行为特征不会被伪装；无头模式下未激活（隐藏）标签页的 `outerWidth/outerHeight`
+可能为 0，激活后才会稳定。品牌版 Chrome 的 `--load-extension` 限制仍存在。
+`chrome_click_element` 的 `trusted:true` 通过 CDP `Input.dispatchMouseEvent` 产生
+`isTrusted=true` 点击（仅顶层 frame；若标签页被 DevTools/其他调试器占用会返回明确错误）；
+该路径不再注入 `click-helper.js`，`coordinates` 不执行页面脚本直接派发；
+selector/ref 坐标在 debugger 会话附加之后才解析（有头模式下调试 infobar 会压缩视口）。
+无头 Chrome 只对活动标签页响应 CDP 鼠标输入，因此工具会临时激活目标标签页、按 window
+串行化可信点击、在 `finally` 中恢复原活动标签页（派发失败也会恢复），激活失败会明确报错。
+若有头模式下 infobar 引起布局变化，待布局稳定后重试。高风控站点优先使用
+`instanceId: "user"` 驱动真实已登录浏览器：零托管自动化痕迹，但需扩展在线且不能无头运行。
 
 ## WSL2 / Windows Chrome
 

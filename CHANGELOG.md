@@ -1,5 +1,21 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- **CDP 调试器工具集（新增 5 个工具，工具总数 52 → 57，`minimal` 9 / `core` 27 / `full` 57）**：`chrome_debugger_breakpoint`（`url` / `script` / `xhr` / `dom` / `event` / `exception` / `function` 断点）、`chrome_debugger_control`（`status` / `wait` / 暂停恢复 / 单步与启用配置）、`chrome_debugger_inspect`（暂停帧 `frames`、作用域 `scopes` / `scope_props` 与 `evaluateOnCallFrame`）、`chrome_debugger_script`（脚本列表 / 正则搜索 / 读取）与 `chrome_debugger_save_script`。共享 `utils/cdp-session-manager.ts` 按标签页复用调试器会话、暂停期间阻止超时分离（5 分钟 TTL 自动恢复 + keepalive）、空闲自动关闭；页面暂停时渲染进程相关工具快速失败。跨域 OOPIF/iframe 断点与 service worker 重启不持久化。
+- **反检测（stealth）与可信点击**：`chrome_background_browser` `action: "start"` 支持 `stealth: true`（或转发器 `--stealth` / `CHROME_MCP_STEALTH=1`）以及可选 `timezone` / `locale` / `userAgent`（对应 `--stealth-timezone` / `--stealth-locale` / `--stealth-user-agent` 与 `CHROME_MCP_STEALTH_*`；非法 IANA / BCP 47 / User-Agent 启动即报错，`--no-stealth` / `stealth:false` 可显式关闭）：去除 `HeadlessChrome` User-Agent、随机化桌面窗口并让 headless screen 与其一致、去掉 `--disable-gpu` 并加入 `--disable-blink-features=AutomationControlled`（默认关闭）。`chrome_click_element` 新增 `trusted: true`，通过 CDP `Input.dispatchMouseEvent` 派发 `isTrusted=true` 鼠标事件（仅顶层 frame；按窗口串行化，失败时恢复原活动标签页，debugger 附加后解析坐标）。
+- **网络捕获增强**：捕获 `initiator` 调用栈，新增可选 WebSocket 载荷分析（`analyze_ws`、`ws_analysis_filter`、`ws_analysis_limit`；相关选项自动选择调试器后端）。
+- **预加载脚本选项**：注入脚本支持 `world`（默认 `MAIN`，可选 `ISOLATED`）与 `runImmediately`。
+- **本地诊断与发布校验**：`chromabridge-bridge doctor` 列出检测到的 Chrome / Chromium / Edge、版本与路径建议，对 env / known 候选检查可执行性并告警，并对合并挂载（`/bin` → `/usr/bin`）指向同一文件的候选去重；`scripts/sync-release.mjs` 的 `--check` 新增固定 12 个产物与 `SHA256SUMS.txt` 条目/格式/文件名集合校验、缺失 README 报错、严格版本号校验与新版本 README 插入顺序修正，并新增 `scripts/sync-release.test.mjs`（node:test，7 项）。
+
+### Changed
+
+- **测试与 E2E**：扩展 161 文件 / 1,738 passed + 1 skipped（覆盖率 branches 68.12%，阈值 66）；转发器 18 套件 / 402 passed（+1 snapshot）；真实 Chrome E2E：browser-smoke 35/35、ui-scenarios 7/7、stealth 27/27；agent-guide 12/12，`check-manifest-version` 8/8，sync-release 7/7。
+- **稳定测试**：`scheduler-integration` 心跳租约测试改用轮询等待替代固定 50ms / 200ms sleep，避免覆盖率或高负载下偶发失败。
+- **清理与文档**：移除 web-editor / web-editor-v2、record-replay、toolkit 与 browser tools 中未使用的 `_` 前缀死代码；包描述与文档工具数统一为 57，README / CHANGELOG / 使用说明测试与产物体积数字同步刷新；`.github/workflows/ci.yml` 与 `release.yml` 纳入 sync-release 测试。
+
 ## [1.0.1] - 2026-12-21
 
 界面本地化与布局修复版本，集中修复中文 / English 实时切换（`uiLocale`）时的布局、混合语言文案与实时更新问题，并纳入透明背景「Prism Bridge · 棱镜霁桥」Logo（v4）与应用内弹窗 / 提示替换原生 `alert` / `confirm` / `prompt`；功能集合、扩展 ID、默认端口、配对方式与设置兼容性不变；manifest、转发器 `PRODUCT_VERSION` 与所有包版本统一为 `1.0.1`。
@@ -20,8 +36,8 @@
 
 ### Verification
 
-- 扩展 **155 files / 1,656 passed / 1 skipped**；转发器 **15 suites / 362 passed**（+1 snapshot）；agent-guide 12/12；`check-manifest-version` 5/5；`pnpm typecheck`、ESLint、Prettier 与 `pnpm check:version` 通过。
-- 发布产物：`releases/v1.0.1/` 提供扩展包 `chromabridge-extension-v1.0.1.zip`（**2,824,780 B**，97 个 zip 条目；解包 **10,397,468 B** / **80** 个文件）、单文件转发器 `chromabridge-bridge-v1.0.1.mjs`（**1,138,751 B**）、完整文档、许可文本与 `SHA256SUMS.txt`。运行要求：**Node.js 22+**，Chrome / Chromium **116+**。
+- 扩展 **161 files / 1,738 passed / 1 skipped**；转发器 **18 suites / 402 passed**（+1 snapshot）；agent-guide 12/12；`check-manifest-version` 8/8；sync-release 7/7；`pnpm typecheck`、ESLint、Prettier 与 `pnpm check:version` 通过。
+- 发布产物：`releases/v1.0.1/` 提供扩展包 `chromabridge-extension-v1.0.1.zip`（**2,859,883 B**，97 个 zip 条目；解包 **10,523,947 B** / **80** 个文件）、单文件转发器 `chromabridge-bridge-v1.0.1.mjs`（**1,161,952 B**）、完整文档、许可文本与 `SHA256SUMS.txt`。运行要求：**Node.js 22+**，Chrome / Chromium **116+**。
 
 ## [1.0.0] - 2026-12-21
 

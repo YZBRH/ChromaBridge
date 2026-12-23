@@ -16,8 +16,6 @@ ChromaBridge exposes browser actions to an MCP client through:
   enforces policy, and optionally launches managed Chromium instances.
 - **`packages/shared/`** — tool schemas, tool profiles, browser-instance types, constants,
   GM bridge cryptography and record/replay definitions shared by extension and bridge.
-- **`packages/wasm-simd/`** — an experimental, unmaintained Rust/WASM package excluded from
-  the default build; nothing imports it.
 
 ## 🏗️ System Architecture
 
@@ -141,6 +139,7 @@ graph TB
   scripts, and applies the focus policy (`focus-policy.ts`): operations are silent by
   default; per-call `takeover:true` allows focus changes; `background:true` forbids focus;
   `chrome_switch_tab` requires `takeover:true`.
+- **Debugger toolset** (`tools/browser/debugger/`): CDP Debugger domain tools for breakpoints, pause/step control, paused-frame inspection (`Debugger.evaluateOnCallFrame`), script list/search/get and script saving. Shared `utils/cdp-session-manager.ts` provides per-call timeouts, a pause registry (blocks timeout detach while paused, TTL auto-resume, keepalive), unified cleanup on detach/tab close/stop and idle auto-disable; `tools/index.ts` fast-fails renderer-dependent tools while the target tab is paused.
 - **UI entrypoints**: `popup/` (pairing token/port, bridge download, client config
   snippets), `sidepanel/`, `builder/` (workflow builder), `welcome/`, `install/` (`.user.js`
   install page), `response-viewer/`, `web-editor-v2/`.
@@ -157,11 +156,9 @@ graph TB
 ### 3. Shared packages (`packages/`)
 
 - **`packages/shared/`**: `tools.ts` (all MCP tool schemas), `tool-profiles.ts`
-  (`minimal` 9 / `core` 24 / `full` all tools starting from 52 static tools plus dynamic
+  (`minimal` 9 / `core` 27 / `full` all tools starting from 57 static tools plus dynamic
   `flow.*`), browser-instance types, device presets, GM bridge crypto, record/replay graph
   and step types. Built with `tsup` and imported by both the extension and bridge.
-- **`packages/wasm-simd/`**: experimental Rust/WASM math helpers, not imported by any app
-  and excluded from the default build/typecheck.
 
 ## 🔄 Data Flow
 

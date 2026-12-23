@@ -35,15 +35,16 @@ Unlike Playwright-based browser MCP servers, ChromaBridge drives the Chrome you 
 
 ## Features
 
-### 52 browser tools
+### 57 browser tools
 
 - **Browser & instances**: tabs/windows, switch/close, cross-tab context, 1–8 isolated background browsers (temporary profiles removed on stop; retained profiles optional), and `chrome_batch` to run one tool across up to 8 instances in parallel.
 - **Page reading & scripting**: accessibility-tree page reading with actionable refs, page text/HTML, CSS rules and computed styles, axe-core accessibility audits / DOM snapshots & diffs, console capture, and JavaScript execution.
+- **JS reverse engineering & debugging**: CDP breakpoints (`url` / `script` / `xhr` / `dom` / `event` / `exception` / `function`), pause/wait/resume/step control with compact pause snapshots, paused-frame scope & property inspection and `evaluateOnCallFrame`, script list/regex search/get/save with optional beautification. Debugger sessions are shared per tab, protect paused pages from timeout detach (5-minute TTL auto-resume + keepalive), and auto-disable when idle. Cross-origin OOPIF/iframe breakpoints and service-worker restarts are not persisted.
 - **Interaction**: label/selector/ref/coordinate clicks, form filling (`chrome_fill_form` with probe/dry-run), keyboard, hover, scroll, file upload, and human-in-the-loop element selection. Clicks and fills wait for visible, stable, enabled and hit-testable targets, returning structured reasons on failure.
 - **Media**: page/element screenshots with 14 device presets, `chrome_computer` interaction loop, animated GIF recording, and PDF printing.
-- **Network, proxy & privacy**: HAR 1.2 capture/export/import, WebSocket frames, GraphQL operations, network mocking, persistent header/redirect rules, proxy servers/chains/pools/routing rules, and WebRTC IP-leak protection.
+- **Network, proxy & privacy**: HAR 1.2 capture/export/import, WebSocket frames, GraphQL operations, compact `initiator` call stacks, optional WebSocket payload pattern/JSON-field analysis (`analyze_ws`), network mocking, persistent header/redirect rules, proxy servers/chains/pools/routing rules, and WebRTC IP-leak protection.
 - **Emulation, storage & data**: viewport/UA/geolocation/timezone/media/network/CPU overrides, localStorage/sessionStorage/IndexedDB, cookies, history, bookmarks.
-- **Toolkit & user scripts**: technology detection, persistent user-agent overrides, user-script management, pre-load init scripts, and the in-page web editor.
+- **Toolkit & user scripts**: technology detection, persistent user-agent overrides, user-script management, pre-load init scripts (`MAIN`/`ISOLATED` world, `runImmediately`), and the in-page web editor.
 - **Waits, dialogs & annotations**: wait-for selector/text/URL/load, alert/confirm/prompt handling, download waiting, element picker and saved element markers.
 - **Performance**: start/stop/analyze performance traces and insights.
 - **Tool profiles**: `minimal` / `core` / `full` keep `tools/list` small; read-only/destructive annotations, read-only/disabled pruning, compact-JSON result budgets (`CHROME_MCP_MAX_RESULT_BYTES`, default 512 KiB) and per-tool pagination keep responses compact. See the complete [tool reference](docs/TOOLS.md).
@@ -54,7 +55,7 @@ ChromaBridge attaches to your daily Chrome profile instead of launching a clean,
 
 ### Zero-install single-file bridge
 
-One file, `chromabridge-bridge.mjs` (~1.14 MB, zero npm dependencies), exposes the extension over stdio or Streamable HTTP:
+One file, `chromabridge-bridge.mjs` (~1.16 MB, zero npm dependencies), exposes the extension over stdio or Streamable HTTP:
 
 - `--stdio` for MCP clients that spawn a subprocess, and `http://127.0.0.1:12307/mcp` (+ `/sse`, `/messages`) for Streamable HTTP clients.
 - A single pairing token protects both the extension↔bridge WebSocket and HTTP MCP endpoints. Pass it via `CHROME_MCP_BRIDGE_TOKEN` or `Authorization: Bearer`, never in the URL.
@@ -98,7 +99,7 @@ Full details: [`SECURITY.md`](SECURITY.md).
 
 ### Lean and fast
 
-Release v1.0.1 ships a **2.82 MB** extension zip (79 files, 10.38 MB unpacked) and a **1.14 MB** single-file bridge. Layout uses dagre (ELK removed); `read_page` on a 20k-line page dropped from 25.3s to 62ms (max 4,000 rows per traversal, 20k visited-node budget, 160-char attributes, 256 KiB response cap); screenshots take ~43–70ms with zero burst timeouts.
+Release v1.0.1 ships a **2.86 MB** extension zip (80 files, 10.52 MB unpacked) and a **1.16 MB** single-file bridge. Layout uses dagre (ELK removed); `read_page` on a 20k-line page dropped from 25.3s to 62ms (max 4,000 rows per traversal, 20k visited-node budget, 160-char attributes, 256 KiB response cap); screenshots take ~43–70ms with zero burst timeouts.
 
 ### How it compares
 
@@ -175,7 +176,7 @@ The same token protects the extension↔bridge WebSocket and local HTTP MCP endp
 
 ### Background browser & extension path
 
-By default the bridge also manages a silent background Chromium instance so tool calls do not disturb your daily browser (`instanceId` omitted targets it; pass `instanceId: "user"` to target your paired browser). Set `CHROME_MCP_BROWSER_PATH` (or `--browser-path`) for the Chromium binary and `CHROME_MCP_EXTENSION_PATH` (or `--extension-path`) for the unpacked extension directory when the bridge does not run from this repository. The managed browser uses `--remote-debugging-pipe` (no TCP DevTools port) and a temporary profile removed on stop/idle/crash/shutdown unless `profile`/`retainProfile` is set. If background browsing is enabled but cannot start, calls fail closed with an actionable error instead of silently using your main browser; use `--no-background` (`CHROME_MCP_BACKGROUND=0`) to change default routing. For WSL2 (Linux bridge + Windows Chrome), see [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md) and the release guide.
+By default the bridge also manages a silent background Chromium instance so tool calls do not disturb your daily browser (`instanceId` omitted targets it; pass `instanceId: "user"` to target your paired browser). Set `CHROME_MCP_BROWSER_PATH` (or `--browser-path`) for the Chromium binary and `CHROME_MCP_EXTENSION_PATH` (or `--extension-path`) for the unpacked extension directory when the bridge does not run from this repository. The managed browser uses `--remote-debugging-pipe` (no TCP DevTools port) and a temporary profile removed on stop/idle/crash/shutdown unless `profile`/`retainProfile` is set. If background browsing is enabled but cannot start, calls fail closed with an actionable error instead of silently using your main browser; use `--no-background` (`CHROME_MCP_BACKGROUND=0`) to change default routing. Run `node chromabridge-bridge.mjs doctor` to list detected Chrome/Chromium/Edge builds, versions and path guidance (branded Chrome may ignore `--load-extension`; prefer Chromium or Chrome for Testing and set `CHROME_MCP_BROWSER_PATH`). For WSL2 (Linux bridge + Windows Chrome), see [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md) and the release guide. Anti-detection hardening is opt-in: pass `stealth: true` to `chrome_background_browser` `action: "start"` (or start the bridge with `--stealth` / `CHROME_MCP_STEALTH=1`, plus optional `timezone`/`locale`/`userAgent` or `CHROME_MCP_STEALTH_TIMEZONE`/`CHROME_MCP_STEALTH_LOCALE`/`CHROME_MCP_STEALTH_USER_AGENT`; invalid IANA/BCP 47/User-Agent values are rejected) to drop the `HeadlessChrome` User-Agent, randomize the desktop window size and align the headless screen with it, remove `--disable-gpu` and add `--disable-blink-features=AutomationControlled`; the default remains unchanged. `chrome_click_element` also accepts `trusted: true` to dispatch a CDP mouse event (`isTrusted=true`, top-level frame only; trusted clicks are serialized per window, restore the previous active tab on errors, and resolve coordinates after debugger attach). For high-risk sites where any automated profile is suspect, prefer `instanceId: "user"` to drive your real signed-in browser (requires the extension to be online and cannot be headless).
 
 ### Agent onboarding
 
@@ -242,7 +243,7 @@ Rotate the pairing token by restarting the bridge with a new value and entering 
 | Document                                                                            | Content                                                    |
 | ----------------------------------------------------------------------------------- | ---------------------------------------------------------- |
 | [Architecture](docs/ARCHITECTURE.md) · [架构设计](docs/ARCHITECTURE_zh.md)          | System design, data flow, routing, security, build outputs |
-| [Tools](docs/TOOLS.md) · [工具列表](docs/TOOLS_zh.md)                               | Generated reference for all 52 MCP tools                   |
+| [Tools](docs/TOOLS.md) · [工具列表](docs/TOOLS_zh.md)                               | Generated reference for all 57 MCP tools                   |
 | [Agent guide](docs/AGENT_GUIDE.md)                                                  | How agents should route and use ChromaBridge               |
 | [User script guide](docs/USERSCRIPT_GUIDE.md)                                       | `.user.js` metadata, GM APIs, built-in installer           |
 | [Web Toolkit](docs/WEB_TOOLKIT.md)                                                  | Network debugging, tech scan, proxy pools, WebRTC privacy  |
@@ -272,9 +273,10 @@ pnpm test               # extension + bridge unit tests
 pnpm typecheck
 pnpm lint
 pnpm check:version
+pnpm sync:release      # mirror build outputs into gitignored releases/vX.Y.Z (after build + zip)
 ```
 
-Test results for v1.0.1: **152 extension test files / 1,646 passed + 1 skipped**, **15 bridge suites / 362 passed**, agent-guide **12/12**, version check **5/5**. See [`docs/CONTRIBUTING.md`](docs/CONTRIBUTING.md) for project structure, test conventions, commit hooks and release steps. Bug reports and pull requests are welcome.
+Test results for v1.0.1: **161 extension test files / 1,738 passed + 1 skipped**, **18 bridge suites / 402 passed**, agent-guide **12/12**, version check **8/8**, sync-release **7/7**. See [`docs/CONTRIBUTING.md`](docs/CONTRIBUTING.md) for project structure, test conventions, commit hooks and release steps. Bug reports and pull requests are welcome.
 
 ---
 

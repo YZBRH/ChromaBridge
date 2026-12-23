@@ -24,10 +24,7 @@ import {
   networkCaptureStartTool,
   networkCaptureStopTool,
 } from '../../entrypoints/background/tools/browser/network-capture-web-request';
-import {
-  networkDebuggerStartTool,
-  networkDebuggerStopTool,
-} from '../../entrypoints/background/tools/browser/network-capture-debugger';
+import { networkDebuggerStartTool } from '../../entrypoints/background/tools/browser/network-capture-debugger';
 
 const captureOptions = {
   maxCaptureTime: 0,
@@ -231,5 +228,80 @@ describe('network capture start/stop serialization', () => {
     expect(stopSpy).toHaveBeenCalledTimes(1);
     expect((stopResult as any).isError).toBeFalsy();
     expect(networkCaptureStartTool.captureData.size).toBe(0);
+  });
+});
+
+describe('network capture backend selection for WebSocket options', () => {
+  it('routes analyze_ws/fullFrames/ws options to the debugger backend', async () => {
+    const variants = [
+      { includeWebSockets: true },
+      { analyze_ws: true },
+      { fullFrames: true },
+      { ws_analysis_filter: 'x' },
+      { ws_analysis_limit: 10 },
+      { maxFrameBytes: 1024 },
+      { maxTotalFrameBytes: 4096 },
+    ];
+    for (const extra of variants) {
+      const webExec = vi.spyOn(networkCaptureStartTool, 'execute').mockResolvedValue({
+        content: [{ type: 'text', text: JSON.stringify({ success: true }) }],
+        isError: false,
+      });
+      const debugExec = vi.spyOn(networkDebuggerStartTool, 'execute').mockResolvedValue({
+        content: [{ type: 'text', text: JSON.stringify({ success: true, tabId: 401 }) }],
+        isError: false,
+      });
+      const res = await networkCaptureTool.execute({ action: 'start', tabId: 401, ...extra });
+      expect(webExec).not.toHaveBeenCalled();
+      expect(debugExec).toHaveBeenCalledTimes(1);
+      const payload = JSON.parse(toolText(res));
+      expect(payload.success).toBe(true);
+      expect(payload.backend).toBe('debugger');
+      webExec.mockRestore();
+      debugExec.mockRestore();
+    }
+  });
+
+  it('keeps the webRequest backend when only needResponseBody is omitted', async () => {
+    const webExec = vi.spyOn(networkCaptureStartTool, 'execute').mockResolvedValue({
+      content: [{ type: 'text', text: JSON.stringify({ success: true }) }],
+      isError: false,
+    });
+    const debugExec = vi.spyOn(networkDebuggerStartTool, 'execute');
+    const res = await networkCaptureTool.execute({ action: 'start', tabId: 402 });
+    expect(webExec).toHaveBeenCalledTimes(1);
+    expect(debugExec).not.toHaveBeenCalled();
+    expect(JSON.parse(toolText(res)).backend).toBe('webRequest');
+    webExec.mockRestore();
+    debugExec.mockRestore();
+  });
+
+  it('warns when stop requests WebSocket options on a webRequest capture', async () => {
+    networkCaptureStartTool.captureData.set(410, {
+      tabId: 410,
+      tabUrl: 'https://example.com/',
+      tabTitle: 'Example',
+      startTime: Date.now(),
+      requests: {},
+      maxCaptureTime: 0,
+      inactivityTimeout: 0,
+      includeStatic: false,
+    } as any);
+    const stopSpy = vi.spyOn(networkCaptureStopTool, 'execute').mockResolvedValue({
+      content: [
+        { type: 'text', text: JSON.stringify({ success: true, tabId: 410, requestCount: 0 }) },
+      ],
+      isError: false,
+    });
+    const res = await networkCaptureTool.execute({
+      action: 'stop',
+      tabId: 410,
+      analyze_ws: true,
+    });
+    expect(stopSpy).toHaveBeenCalledTimes(1);
+    const payload = JSON.parse(toolText(res));
+    expect(payload.backend).toBe('webRequest');
+    expect(payload.warnings?.[0]).toMatch(/debugger backend/);
+    stopSpy.mockRestore();
   });
 });

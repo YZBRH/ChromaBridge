@@ -491,6 +491,17 @@ const ISO_PAGE = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>E2E Isolation Fixture</title></head>
 <body><h1>Isolation fixture</h1><button id="iso-btn">Iso button</button></body></html>`;
 
+const DEBUG_PAGE = `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>E2E Debug Fixture</title></head>
+<body><h1>Debug fixture</h1><button id="debug-btn">Trigger</button>
+<script src="/debug-target.js"></script></body></html>`;
+
+const DEBUG_SCRIPT = `window.__debugTarget = function debugTarget(n) {
+  const doubled = n * 2;
+  return doubled + 1;
+};
+`;
+
 function startFixtureServer() {
   const server = createHttpServer((req, res) => {
     const pathname = new URL(req.url || '/', 'http://127.0.0.1').pathname;
@@ -499,11 +510,20 @@ function startFixtureServer() {
       res.end(TINY_PNG);
       return;
     }
+    if (pathname === '/debug-target.js') {
+      res.writeHead(200, {
+        'content-type': 'application/javascript; charset=utf-8',
+        'cache-control': 'no-store',
+      });
+      res.end(DEBUG_SCRIPT);
+      return;
+    }
     const pages = {
       '/audit': AUDIT_PAGE,
       '/audit-frame': FRAME_PAGE,
       '/annotate': ANNOTATE_PAGE,
       '/iso': ISO_PAGE,
+      '/debug': DEBUG_PAGE,
     };
     const body = pages[pathname];
     if (!body) {
@@ -787,6 +807,206 @@ try {
     {
       beforeLength: typeof domBefore === 'string' ? domBefore.length : null,
       afterLength: typeof domAfter === 'string' ? domAfter.length : null,
+    },
+  );
+
+  // -------------------------------------------------------------------------
+  // Phase 2.5: JS debugger breakpoint / pause / inspect / resume
+  // -------------------------------------------------------------------------
+  const navDebug = await mainBridge.client.callTool('chrome_navigate', {
+    url: `${fixture.url}/debug`,
+    tabId: auditTabId,
+    background: true,
+  });
+  await mainBridge.client.callTool('chrome_wait_for', {
+    tabId: auditTabId,
+    selector: '#debug-btn',
+    timeoutMs: 10_000,
+  });
+  const addBp = await mainBridge.client.callTool('chrome_debugger_breakpoint', {
+    action: 'add',
+    tabId: auditTabId,
+    type: 'script',
+    text: 'debug-target.js',
+    lineNumber: 1,
+  });
+  check(
+    'debugger breakpoint add resolves a script breakpoint',
+    navDebug.isError !== true &&
+      addBp.isError !== true &&
+      addBp.json?.success === true &&
+      Array.isArray(addBp.json?.breakpointIds) &&
+      addBp.json.breakpointIds.length === 1 &&
+      typeof addBp.json?.breakpointId === 'string',
+    { breakpointId: addBp.json?.breakpointId ?? null, text: addBp.text.slice(0, 240) },
+  );
+
+  const listedBp = await mainBridge.client.callTool('chrome_debugger_breakpoint', {
+    action: 'list',
+    tabId: auditTabId,
+  });
+  check(
+    'debugger breakpoint list reports the registered breakpoint',
+    listedBp.isError !== true &&
+      listedBp.json?.count === 1 &&
+      listedBp.json?.breakpoints?.[0]?.type === 'script',
+    { count: listedBp.json?.count ?? null },
+  );
+
+  const armed = await mainBridge.client.callTool('chrome_javascript', {
+    tabId: auditTabId,
+    code: "setTimeout(() => { window.__debugResult = window.__debugTarget(41); }, 150); return 'armed';",
+  });
+  check('debugger trigger script armed', armed.isError !== true, {
+    text: armed.text.slice(0, 160),
+  });
+
+  const waitPaused = await mainBridge.client.callTool('chrome_debugger_control', {
+    action: 'wait',
+    tabId: auditTabId,
+    timeoutMs: 10_000,
+  });
+  const pausedTop = waitPaused.json?.topFrame;
+  check(
+    'debugger wait returns a compact pause snapshot on the breakpoint',
+    waitPaused.isError !== true &&
+      waitPaused.json?.paused === true &&
+      Array.isArray(waitPaused.json?.callFrames) &&
+      waitPaused.json.callFrames.length >= 1 &&
+      String(pausedTop?.url ?? '').includes('/debug-target.js') &&
+      (waitPaused.json?.hitBreakpoints?.length ?? 0) >= 1,
+    {
+      paused: waitPaused.json?.paused ?? null,
+      reason: waitPaused.json?.reason ?? null,
+      topFrame: pausedTop
+        ? {
+            functionName: pausedTop.functionName,
+            url: pausedTop.url,
+            location: pausedTop.location,
+          }
+        : null,
+      hitBreakpoints: waitPaused.json?.hitBreakpoints?.length ?? 0,
+      text: waitPaused.text.slice(0, 260),
+    },
+  );
+
+  const framesDetail = await mainBridge.client.callTool('chrome_debugger_inspect', {
+    action: 'frames',
+    tabId: auditTabId,
+  });
+  check(
+    'debugger inspect frames returns detailed call frames',
+    framesDetail.isError !== true &&
+      framesDetail.json?.frameCount >= 1 &&
+      Array.isArray(framesDetail.json?.frames) &&
+      String(framesDetail.json.frames[0]?.url ?? '').includes('/debug-target.js') &&
+      framesDetail.json.frames[0]?.location?.line >= 1,
+    {
+      frameCount: framesDetail.json?.frameCount ?? null,
+      url: framesDetail.json?.frames?.[0]?.url ?? null,
+      text: framesDetail.text.slice(0, 160),
+    },
+  );
+
+  const evalN = await mainBridge.client.callTool('chrome_debugger_inspect', {
+    action: 'evaluate',
+    tabId: auditTabId,
+    expression: 'n',
+    returnByValue: true,
+  });
+  check(
+    'debugger evaluate runs on the paused call frame',
+    evalN.isError !== true && evalN.json?.result?.value === 41,
+    { result: evalN.json?.result ?? null, text: evalN.text.slice(0, 200) },
+  );
+
+  const evalPromise = await mainBridge.client.callTool('chrome_debugger_inspect', {
+    action: 'evaluate',
+    tabId: auditTabId,
+    expression: 'Promise.resolve(41 + 1)',
+    awaitPromise: true,
+    returnByValue: true,
+  });
+  check(
+    'debugger evaluate awaits a promise on the paused call frame',
+    evalPromise.isError !== true && evalPromise.json?.result?.value === 42,
+    { result: evalPromise.json?.result ?? null, text: evalPromise.text.slice(0, 200) },
+  );
+
+  const scopesDetail = await mainBridge.client.callTool('chrome_debugger_inspect', {
+    action: 'scopes',
+    tabId: auditTabId,
+  });
+  const propsDetail = await mainBridge.client.callTool('chrome_debugger_inspect', {
+    action: 'scope_props',
+    tabId: auditTabId,
+    scopeIndex: 0,
+    limit: 20,
+  });
+  check(
+    'debugger scopes and scope_props read paused-frame variables',
+    scopesDetail.isError !== true &&
+      Array.isArray(scopesDetail.json?.scopes) &&
+      scopesDetail.json.scopes.some((scope) => scope?.type === 'local') &&
+      propsDetail.isError !== true &&
+      Array.isArray(propsDetail.json?.properties) &&
+      propsDetail.json.properties.some((prop) => prop?.name === 'n' && prop?.value?.value === 41),
+    {
+      scopeTypes: (scopesDetail.json?.scopes ?? []).map((scope) => scope?.type),
+      props: (propsDetail.json?.properties ?? []).map((prop) => prop?.name),
+    },
+  );
+
+  const gateStartedAt = Date.now();
+  const blockedTool = await mainBridge.client.callTool('chrome_javascript', {
+    tabId: auditTabId,
+    code: 'return 1;',
+  });
+  check(
+    'renderer tools fast-fail with a resume hint while paused',
+    blockedTool.isError === true &&
+      /paused/i.test(blockedTool.text) &&
+      blockedTool.text.includes('页面已暂停，请先 resume') &&
+      Date.now() - gateStartedAt < 15_000,
+    {
+      elapsedMs: Date.now() - gateStartedAt,
+      text: blockedTool.text.slice(0, 260),
+    },
+  );
+
+  const resumeDebug = await mainBridge.client.callTool('chrome_debugger_control', {
+    action: 'resume',
+    tabId: auditTabId,
+  });
+  await sleep(300);
+  const debugResult = await mainBridge.client.callTool('chrome_javascript', {
+    tabId: auditTabId,
+    code: 'return String(window.__debugResult);',
+  });
+  check(
+    'debugger resume lets the paused script finish',
+    resumeDebug.isError !== true &&
+      debugResult.isError !== true &&
+      String(debugResult.json?.result) === '83',
+    {
+      result: debugResult.json?.result ?? null,
+      text: debugResult.text.slice(0, 200),
+    },
+  );
+
+  const stopDebug = await mainBridge.client.callTool('chrome_debugger_control', {
+    action: 'stop',
+    tabId: auditTabId,
+  });
+  check(
+    'debugger stop clears breakpoints and detaches',
+    stopDebug.isError !== true &&
+      stopDebug.json?.success === true &&
+      stopDebug.json?.clearedBreakpoints >= 1 &&
+      stopDebug.json?.detached === true,
+    {
+      clearedBreakpoints: stopDebug.json?.clearedBreakpoints ?? null,
+      detached: stopDebug.json?.detached ?? null,
     },
   );
 

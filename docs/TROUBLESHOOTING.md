@@ -1,8 +1,9 @@
 # Troubleshooting
 
 ChromaBridge uses a **standalone single-file bridge + pairing token**, not the old
-global `mcp-chrome-bridge` install, native-messaging host, `doctor` or `report`
-commands. Those legacy commands/log directories no longer exist. The bridge logs to
+global `mcp-chrome-bridge` install, native-messaging host or `report` commands.
+Those legacy commands/log directories no longer exist. The only diagnostic command
+is `doctor`, which inspects local browsers and prints setup guidance. The bridge logs to
 stderr (visible in hub mode, or captured by your MCP client in `--stdio` mode).
 
 ## Quick checks
@@ -13,6 +14,9 @@ node chromabridge-bridge.mjs --help
 
 # Node.js version (bridge runtime gate is Node.js 22+)
 node -v
+
+# Detected Chrome/Chromium/Edge paths, versions and guidance
+node chromabridge-bridge.mjs doctor
 ```
 
 - Pairing token must be at least 32 hex characters (`CHROME_MCP_BRIDGE_TOKEN`
@@ -90,7 +94,11 @@ repository.
 ### `No Chrome/Chromium executable found`
 
 Set `CHROME_MCP_BROWSER_PATH` (or `--browser-path`) to a Chrome/Chromium
-executable. Prefer Chromium or Chrome for Testing.
+executable. Prefer Chromium or Chrome for Testing. Run
+`node chromabridge-bridge.mjs doctor` to list detected browsers and versions; if it
+only finds branded Chrome/Edge, install Chrome for Testing
+(`npx -y @puppeteer/browsers install chrome@stable --path ./chrome-for-testing`) and
+point `CHROME_MCP_BROWSER_PATH` at the downloaded binary.
 
 ### `The background browser did not load the ChromaBridge extension` / branded Chrome
 
@@ -121,6 +129,58 @@ display.
 Make sure the extension folder matches the bridge build, the extension is
 loaded in that browser, and the pairing token is the same. Check the bridge
 stderr for `[BackgroundBrowser]` lines and the last browser stderr tail.
+
+## Anti-detection / stealth mode
+
+Stealth is **opt-in** and off by default. Enable it per start with
+`chrome_background_browser {"action":"start","stealth":true}` or as a bridge
+default with `--stealth` / `CHROME_MCP_STEALTH=1`; optionally set
+`timezone` / `locale` / `userAgent` (or `CHROME_MCP_STEALTH_TIMEZONE` /
+`CHROME_MCP_STEALTH_LOCALE` / `CHROME_MCP_STEALTH_USER_AGENT`, CLI
+`--stealth-timezone` / `--stealth-locale` / `--stealth-user-agent`).
+`--no-stealth` or `stealth:false` explicitly opts out.
+
+Timezone, locale and User-Agent values are validated instead of silently
+downgraded: `timezone` must be a valid IANA name (e.g. `America/New_York`),
+`locale` a BCP 47 tag (e.g. `en-US`), and `userAgent` printable ASCII of at most
+512 characters. Values starting with `-` are rejected so
+`--stealth-locale --no-stealth` cannot swallow the next flag. Invalid
+CLI/environment values fail startup with an actionable error; invalid MCP
+`start` arguments return an error.
+
+What it changes (only when enabled):
+
+- drops `--disable-gpu` and adds `--disable-blink-features=AutomationControlled`;
+- replaces the headless `HeadlessChrome` User-Agent with a platform-matching
+  Chrome UA (major version detected from adjacent versioned install dirs or the
+  browser's `--version` output; on Windows, install-dir version folders or a
+  PowerShell file-version lookup are tried; results are cached per path, and the
+  fallback is `131` when no version metadata is available; override with
+  `userAgent` / `CHROME_MCP_STEALTH_USER_AGENT` / `--stealth-user-agent`);
+- randomizes the default window size among common desktop presets and, in
+  headless mode, passes matching `--screen-info` so `screen.width/height` (and
+  `avail*`) match the chosen preset instead of staying at `800x600`;
+- applies `--lang` / `--accept-lang` for the locale and `TZ` in the child env
+  for the timezone (POSIX; Windows Chrome ignores `TZ`).
+
+Limits: the managed browser is still a separate temporary profile, so logins
+and cookies from your daily browser are absent; headless WebGL/GPU, TLS and
+behavioural fingerprints are not spoofed. Hidden (inactive) tabs in headless
+mode may report `outerWidth/outerHeight = 0`; activate the tab for settled outer
+geometry. `--load-extension` limitations of branded Chrome still apply.
+`chrome_click_element` with `trusted:true` sends CDP `Input.dispatchMouseEvent`
+(`isTrusted=true`, top-level frame only; fails clearly if another
+debugger/DevTools holds the tab). It skips injecting `click-helper.js`, accepts
+`coordinates` without executing page scripts, and resolves selector/ref
+coordinates only after the debugger session is attached (in headed mode the
+debugger infobar can shrink the viewport). Headless Chrome only resolves CDP
+mouse input for the active tab, so the tool briefly activates the target tab,
+serializes trusted clicks per window, restores the previously active tab in a
+`finally` block even when dispatch fails, and reports activation failures
+explicitly. If headed mode shows a layout-changing infobar, retry the click
+after the layout settles. For high-risk sites, prefer `instanceId: "user"` to
+drive your real signed-in browser: it carries zero managed-automation traces,
+but requires the extension to be online and cannot run headless.
 
 ## WSL2 / Windows Chrome
 

@@ -10,12 +10,12 @@
 
 | 文件                                | 说明                                                                                |
 | ----------------------------------- | ----------------------------------------------------------------------------------- |
-| `chromabridge-extension-v1.0.1.zip` | 扩展安装包（2,818,879 B，约 2.82 MB；解压后 10,376,910 B，约 10.38 MB / 79 个文件） |
-| `chromabridge-bridge-v1.0.1.mjs`    | 单文件转发器（1,138,747 B，约 1.14 MB，含全部依赖）                                 |
+| `chromabridge-extension-v1.0.1.zip` | 扩展安装包（2,859,883 B，约 2.86 MB；解压后 10,523,947 B，约 10.52 MB / 80 个文件） |
+| `chromabridge-bridge-v1.0.1.mjs`    | 单文件转发器（1,161,952 B，约 1.16 MB，含全部依赖）                                 |
 | `插件编写手册.md`                   | 用户脚本（插件）元数据、GM API 与示例手册                                           |
 | `使用说明.md`                       | 本文件：安装、配置与使用说明                                                        |
 | `mcp-config.example.json`           | 通用 MCP 客户端配置示例（含 `CHROME_MCP_BRIDGE_TOKEN`）                             |
-| `TOOLS.md`                          | 完整工具参考（52 个工具）                                                           |
+| `TOOLS.md`                          | 完整工具参考（57 个工具）                                                           |
 | `SECURITY.md`                       | 安全模型与权限说明                                                                  |
 | `LICENSE`                           | 项目 MIT 许可证                                                                     |
 | `LICENSES/GPL-3.0.txt`              | GPL-3.0 完整许可文本（Wappalyzer 技术指纹数据集）                                   |
@@ -24,7 +24,7 @@
 | `SHA256SUMS.txt`                    | 文件校验和（覆盖除自身外的 12 个发布文件，含 `LICENSES/` 与说明文档）               |
 | `RELEASE_NOTES.md`                  | 本版变更                                                                            |
 
-> **v1.0.1 发布说明**：在 v1.0.0 基础上修复中文 / English 实时切换时的布局与混合语言文案问题，覆盖 popup、builder、welcome、安装页、侧边栏、工具集、用户脚本、工作流、response viewer 与注入浮层（元素标注、录制器、代理提示、元素选择器、无障碍助手）。主要修复：LanguageToggle 固定宽度；popup 头部 / 记录行 / 工具磁贴；builder 顶栏 / 触发器面板 / 重命名标题；工具集分栏 / 网格 / 分段控件 / 行换行与下拉宽度、混合语言消息本地化、警告与徽标实时更新、省略名称的 title；安装图标回退与解析警告；缓存提示实时重译；以及浮层元素标注挂载与响应式、录制器溢出与实时步骤、代理提示换行、元素选择器令牌 / 底栏与无障碍助手修复。功能与 v1.0.0 一致：52 个 MCP 工具与 `minimal` / `core` / `full` 分档、零安装单文件转发器、用户脚本与完整 GM 兼容层、录放 / 工作流、Web 工具集、WebRTC 隐私与代理池；工具结果与捕获数据原样返回（不做防御性脱敏 / 遮蔽），策略、`confirm` 门禁、SSRF / 路径白名单、配对码 / HMAC 与只读规则继续生效；`chrome_screenshot` 的 `savePng` 默认 `false` 并附 Agent 截图指引。manifest、转发器 `PRODUCT_VERSION` 与所有包版本统一为 `1.0.1`。随包 13 个文件中的 12 个由 `SHA256SUMS.txt` 校验（含 `LICENSES/` 与本文档）。
+> **v1.0.1 发布说明**：在 v1.0.0 基础上修复中文 / English 实时切换时的布局与混合语言文案问题，覆盖 popup、builder、welcome、安装页、侧边栏、工具集、用户脚本、工作流、response viewer 与注入浮层（元素标注、录制器、代理提示、元素选择器、无障碍助手）。主要修复：LanguageToggle 固定宽度；popup 头部 / 记录行 / 工具磁贴；builder 顶栏 / 触发器面板 / 重命名标题；工具集分栏 / 网格 / 分段控件 / 行换行与下拉宽度、混合语言消息本地化、警告与徽标实时更新、省略名称的 title；安装图标回退与解析警告；缓存提示实时重译；以及浮层元素标注挂载与响应式、录制器溢出与实时步骤、代理提示换行、元素选择器令牌 / 底栏与无障碍助手修复。当前提供 **57 个 MCP 工具**（含 CDP 调试器工具集：断点、暂停/单步控制、暂停帧检查与脚本读取/保存）与 `minimal` / `core` / `full` 分档、可选反检测 stealth（默认关闭）与可信点击、零安装单文件转发器、用户脚本与完整 GM 兼容层、录放 / 工作流、Web 工具集、WebRTC 隐私与代理池；工具结果与捕获数据原样返回（不做防御性脱敏 / 遮蔽），策略、`confirm` 门禁、SSRF / 路径白名单、配对码 / HMAC 与只读规则继续生效；`chrome_screenshot` 的 `savePng` 默认 `false` 并附 Agent 截图指引。manifest、转发器 `PRODUCT_VERSION` 与所有包版本统一为 `1.0.1`。随包 13 个文件中的 12 个由 `SHA256SUMS.txt` 校验（含 `LICENSES/` 与本文档）。
 
 ---
 
@@ -115,7 +115,7 @@ CHROME_MCP_BRIDGE_TOKEN=<你的配对码> node ~/tools/chromabridge-bridge.mjs -
 ## 5. 验证连接
 
 1. popup 显示「已连接」。
-2. MCP 客户端工具列表应看到 **52 个工具**（另有已发布工作流的动态工具）。
+2. MCP 客户端工具列表应看到 **57 个工具**（另有已发布工作流的动态工具）。
 3. 试一条只读调用：`get_windows_and_tabs`。
 
 ---
@@ -167,14 +167,16 @@ CHROME_MCP_BRIDGE_TOKEN=<你的配对码> node ~/tools/chromabridge-bridge.mjs -
   - 常规模式需要图形会话（Linux 下需 `DISPLAY` 或 `WAYLAND_DISPLAY`）；无图形环境请加 `headless: true`。
 - 配置方式（转发器启动参数或环境变量）：
   - `--no-background` / `CHROME_MCP_BACKGROUND=0`：关闭后台浏览器；
-  - `--browser-path <path>` / `CHROME_MCP_BROWSER_PATH`：指定 Chromium/Chrome；
+  - `--browser-path <path>` / `CHROME_MCP_BROWSER_PATH`：指定 Chromium/Chrome；不确定本机有哪些浏览器时可运行 `node chromabridge-bridge.mjs doctor` 查看检测结果、版本与 Chrome for Testing 配置建议；
   - `--extension-path <dir>` / `CHROME_MCP_EXTENSION_PATH`：指定解压后的扩展目录；
   - `--background-mode <private|regular>` / `CHROME_MCP_BACKGROUND_MODE`：默认启动模式；
   - `--background-profile <dir>` / `CHROME_MCP_BACKGROUND_PROFILE`：单实例启动时使用该显式 profile 目录并保留（legacy）；`count>1` 时忽略并各自分配临时 profile。
   - `--background-regular-profile <dir>` / `CHROME_MCP_BACKGROUND_REGULAR_PROFILE`：单实例 regular 启动时使用该显式目录并保留（legacy）；`count>1` 时忽略。
   - `--background-headed`：让 private 模式也显示窗口（调试）；
   - `--background-idle-minutes <n>` / `CHROME_MCP_BACKGROUND_IDLE_MS`：空闲关闭时间（0 = 不自动关；缺省：private 10 分钟，regular 不自动关）。
+  - `--stealth` / `CHROME_MCP_STEALTH=1`（或单次 `start` 传 `stealth:true`）：显式开启反检测加固（去除 HeadlessChrome UA、随机窗口尺寸并让无头 screen 与之一致、去掉 `--disable-gpu`、加入 `--disable-blink-features=AutomationControlled`）；可配 `--stealth-timezone` / `CHROME_MCP_STEALTH_TIMEZONE`、`--stealth-locale` / `CHROME_MCP_STEALTH_LOCALE` 与 `--stealth-user-agent` / `CHROME_MCP_STEALTH_USER_AGENT`（或 `start` 的 `timezone`/`locale`/`userAgent`；时区按 IANA、locale 按 BCP 47、UA 限可打印 ASCII ≤512 字符校验，非法即报错）；`--no-stealth` / `stealth:false` 可显式关闭；默认不变。
 - 两种模式都使用独立 profile，与用户浏览器完全隔离；配对码会保存在该 profile 的扩展存储中。
+- **高风控站点**：优先使用 `instanceId: "user"` 驱动真实浏览器（真实登录态、零托管自动化痕迹），但要求扩展在线且不能 headless；托管实例即使开启 stealth 仍是独立临时 profile，且不伪装 WebGL/TLS/行为特征。
 - 启动后台浏览器时会剥离所有 `CHROME_MCP_*` 环境变量（含配对码），避免 token 泄露到浏览器进程树；Linux 下以 root 运行且未显式设置 `CHROME_MCP_BACKGROUND_NO_SANDBOX=1` 时会拒绝启动，不再静默关闭 Chrome 沙箱。
 - **默认路由失败即报错（fail-closed）**：后台浏览启用（默认）时，如果省略 `instanceId` 的调用无法启动或连接后台浏览器（扩展路径缺失、品牌版 Chrome 忽略 `--load-extension`、Linux root 未设置 `CHROME_MCP_BACKGROUND_NO_SANDBOX=1` 等），会返回可操作错误，**不会静默改用用户浏览器**。需要操作用户浏览器时显式传 `instanceId:"user"`，或用 `--no-background` / `CHROME_MCP_BACKGROUND=0` 启动转发器。显式调用 `chrome_background_browser {action:"start"}` 在扩展目录缺失时同样快速失败。
 
@@ -197,7 +199,7 @@ CHROME_MCP_BRIDGE_TOKEN=<你的配对码> node ~/tools/chromabridge-bridge.mjs -
 ```
 
 - `allowedOrigins` / `blockedOrigins`：限制 `chrome_navigate`、`chrome_get_web_content`、`chrome_network_request`、`chrome_window` 的 URL 参数；拦截规则优先。规则支持完整 origin、`*.example.com`、`https://example.com/docs/*`、`*://example.com/*`。配置了任意规则后，非 http/https URL 一律拒绝；规则生效期间 `chrome_http_rules` 与 `chrome_proxy` 的变更 action 也会被拒绝。
-- `readOnly`：默认只允许纯读取工具（`get_windows_and_tabs`、`chrome_list_instances`、`chrome_read_page`、`chrome_screenshot`（强制 `savePng:false`，显式 `savePng:true` 拒绝）、`chrome_get_web_content`、`chrome_console`、`chrome_get_css_styles`、`chrome_wait_for`、`chrome_history`、`chrome_bookmark_search`）和混合工具的枚举安全 action（`chrome_page_audit` 的 `a11y`/`report`/`snapshot`/`diff`/`frames`/`collect`，**不含 `focus`**；`chrome_storage` 仅 `list`/`get`/`export`；`chrome_cookies` 仅 `get`；`chrome_http_rules` 仅 `list`；`chrome_user_agent` 的 `get`/`list_presets`；`chrome_detect_tech` 的 `get`/`detect`/`settings_get`；`chrome_proxy`/`chrome_webrtc`/`chrome_web_editor`/`chrome_element_marker` 的 `status`；`chrome_element_markers` 的 `list`/`get`；`chrome_user_scripts` 的 `status`/`list`/`get`/`export`；`chrome_background_browser` 仅 `status`）。**`chrome_print_pdf`、`chrome_javascript`、`chrome_network_capture`（含 `export_har`）、`performance_*`、页面重载与写操作默认拒绝**，需要时通过 `allowedTools` 显式放行。
+- `readOnly`：默认只允许纯读取工具（`get_windows_and_tabs`、`chrome_list_instances`、`chrome_read_page`、`chrome_screenshot`（强制 `savePng:false`，显式 `savePng:true` 拒绝）、`chrome_get_web_content`、`chrome_console`、`chrome_get_css_styles`、`chrome_wait_for`、`chrome_history`、`chrome_bookmark_search`）和混合工具的枚举安全 action（`chrome_page_audit` 的 `a11y`/`report`/`snapshot`/`diff`/`frames`/`collect`，**不含 `focus`**；`chrome_storage` 仅 `list`/`get`/`export`；`chrome_cookies` 仅 `get`；`chrome_http_rules` 仅 `list`；`chrome_user_agent` 的 `get`/`list_presets`；`chrome_detect_tech` 的 `get`/`detect`/`settings_get`；`chrome_proxy`/`chrome_webrtc`/`chrome_web_editor`/`chrome_element_marker` 的 `status`；`chrome_element_markers` 的 `list`/`get`；`chrome_user_scripts` 的 `status`/`list`/`get`/`export`；`chrome_background_browser` 仅 `status`；`chrome_debugger_*` 默认拒绝，显式放行后仅 `breakpoint list`、`control status`、`inspect frames/scopes/scope_props`、`script list/search/get` 可用）。**`chrome_print_pdf`、`chrome_javascript`、`chrome_network_capture`（含 `export_har`）、`performance_*`、页面重载与写操作默认拒绝**，需要时通过 `allowedTools` 显式放行。
 - **只读强制参数**：只读模式下分发前强制 `chrome_screenshot` 的 `savePng:false`（显式 `savePng:true` 在预检阶段拒绝）；只读模式仍限制工具/动作与 `confirm` 门禁，但不对结果做脱敏或遮蔽。
 - `disabledTools`：精确名称或尾部 `*` 通配（如 `chrome_network_*`），工具会从列表隐藏并在调用时拒绝；同样作用于 `chrome_background_browser` 与 `chrome_batch` 的子调用预检。未在注册表中的遗留工具名在分发前直接拒绝。
 - 命令行/环境变量优先于文件：`--allow-url`、`--block-url`、`--read-only`、`--allow-tool`、`--disable-tool`、`--config`，以及 `CHROME_MCP_ALLOWED_ORIGINS` / `CHROME_MCP_BLOCKED_ORIGINS` / `CHROME_MCP_READ_ONLY=1` / `CHROME_MCP_ALLOWED_TOOLS` / `CHROME_MCP_DISABLED_TOOLS` / `CHROME_MCP_CONFIG`。
@@ -215,8 +217,8 @@ CHROME_MCP_BRIDGE_TOKEN=<你的配对码> node ~/tools/chromabridge-bridge.mjs -
 
 - `--tool-profile minimal|core|full`（或 `CHROME_MCP_TOOL_PROFILE`）：
   - `minimal`：9 个核心工具；
-  - `core`：24 个常用工具；
-  - `full`（默认）：全部 52 个工具 + 最多 20 个已发布流程动态工具。
+  - `core`：27 个常用工具；
+  - `full`（默认）：全部 57 个工具 + 最多 20 个已发布流程动态工具。
 - 分档同时影响 `tools/list` 和调用：超出分档的工具会被拒绝并提示如何放宽。
 - 只读模式默认无法调用的工具、未在注册表中的遗留工具名、以及 `disabledTools` 命中的工具（含 `chrome_batch`/`chrome_background_browser` 子调用）会从 `tools/list` 裁剪并在分发前拒绝；混合工具只广告其安全 action，调用时仍会再次校验。动态流程工具只在 `full` 下请求并最多暴露 20 个。
 - `tools/list` 按名称排序，客户端缓存更稳定；所有工具带 MCP 注解（只读/破坏性/幂等/开放世界），帮助客户端选择。
@@ -224,9 +226,9 @@ CHROME_MCP_BRIDGE_TOKEN=<你的配对码> node ~/tools/chromabridge-bridge.mjs -
 
 ## 5.5 MCP 上下文优化与结果预算
 
-本版对 MCP 会话的上下文占用做了系统优化，工具总数最终为 52（`chrome_storage`、`chrome_batch`、`chrome_page_audit` 等）：
+本版对 MCP 会话的上下文占用做了系统优化，工具总数最终为 57（`chrome_storage`、`chrome_batch`、`chrome_page_audit` 等）：
 
-- **`tools/list` 精简**：静态列表实测 minimal 9 工具 / **11,422 B**、core 24 工具 / **33,686 B**、full 52 工具 / **67,836 B**（预算上限分别为 14,336 / 34,816 / 71,680 B）；初始化 instructions 为 2,449 字符。工具描述经压缩但工具名、参数名、类型、枚举、默认值与必填项保持不变。
+- **`tools/list` 精简**：静态列表实测 minimal 9 工具、core 27 工具、full 57 工具（预算上限分别为 14,336 / 38,912 / 79,872 B）；初始化 instructions 保持精简。工具描述经压缩但工具名、参数名、类型、枚举、默认值与必填项保持不变。
 - **进程内快路径与缓存**：`--stdio` 转发器自己持有 hub 时，`tools/list` 在进程内生成，首次约 **2–5 ms**、重复约 1–2 ms；复用外部 hub 仍走 HTTP（约 51 ms）。已发布流程的动态工具探测上限 1.2 s，失败/超时后 10 s 冷却，期间直接返回旧缓存。
 - **结果预算**：单个文本结果默认上限 `CHROME_MCP_MAX_RESULT_BYTES=524288` 字节（设为 `0` 关闭）；超限时返回合法紧凑 JSON `{"truncated":true,"totalBytes":N,"preview":"..."}`，预览长度自适应预算。需要完整内容时使用各工具新增的 `full` / `limit` / `max*` 参数。
 - **图片预算**：默认图片总预算 4 MiB（`CHROME_MCP_MAX_IMAGE_TOTAL_BYTES` / `CHROME_MCP_MAX_IMAGE_BYTES`），超预算图片替换为元数据占位块（不切片 base64）；`chrome_batch` 的结果把各目标图片作为 `content` image blocks 聚合返回。
@@ -259,7 +261,7 @@ CHROME_MCP_BRIDGE_TOKEN=<你的配对码> node ~/tools/chromabridge-bridge.mjs -
 
 ---
 
-## 7. 工具清单（52）
+## 7. 工具清单（57）
 
 **实例 / 标签页 / 窗口**
 `chrome_list_instances`、`chrome_background_browser`、`get_windows_and_tabs`、`chrome_navigate`、`chrome_switch_tab`、`chrome_close_tabs`、`chrome_window`
@@ -324,7 +326,7 @@ CHROME_MCP_BRIDGE_TOKEN=<你的配对码> node ~/tools/chromabridge-bridge.mjs -
 
 ## 7.4 性能、体积与稳定性
 
-- **体积**：v1.0.1 发布 zip **2,818,879 B**（约 2.82 MB；96 个 zip 条目），解包 **10,376,910 B**（约 10.38 MB，**79** 个文件）；`background.js` **1,439,789 B**，桥接 **1,138,747 B**（约 1.14 MB）；`inject-scripts` **276,213 B**（16 个文件，269.7 KiB，低于 272 KiB 预算）；内容脚本技术指纹库 881,041 B，完整库保留在后台。
+- **体积**：v1.0.1 发布 zip **2,859,883 B**（约 2.86 MB；97 个 zip 条目），解包 **10,523,947 B**（约 10.52 MB，**80** 个文件）；`background.js` **1,520,675 B**，桥接 **1,161,952 B**（约 1.16 MB）；`inject-scripts` **278,487 B**（16 个文件，271.96 KiB，低于 272 KiB 预算）；内容脚本技术指纹库 881,041 B，完整库保留在后台。
 - **性能**：`chrome_read_page` 1k 行 43 ms、20k 行 62 ms（单次最多返回 4,000 行、访问节点预算 20,000）；截图 burst 超时 0/25，viewport 约 43–70 ms、fullPage 约 80–186 ms、savePng 约 100 ms；技术栈扫描 109 ms（普通页面）/133 ms（复杂页面）；`tools/list` 进程内首次约 2–5 ms、重复约 1–2 ms（复用外部 hub 时约 51 ms）；桥接启动约 247–283 ms。
 - **安全**：GM 桥接改为 encrypt-then-MAC over 每次执行独立的 `MessagePort`（独立密钥 + 严格双向序列号，页面只能看到密文，无法伪造/解密；`GM_*` 不再挂到 `window`）；`window.postMessage` 不承载 token/payload；页面请求缓存显式 opt-in、按标签页隔离，头与包体原样保存（受大小上限约束）；WebSocket URL/帧 URL 与帧正文原样保留、cap 0 钳制、嵌套 HAR/集合与页面缓存正文原样保存、HAR 文件读取前限制 maxBytes、集合加载错误不覆盖现有数据、CDP 命令 5s 超时/重试、GIF 自动捕获 2s 停止上限、调试器 stop 先快照再 detach、录放检查点本地回退；上传根目录拒绝符号链接；后台浏览器改用 `--remote-debugging-pipe`（不暴露 TCP CDP）；IPv6 过渡地址 SSRF 拦截；移除失效的 Google content script；工具结果与捕获数据不做脱敏/遮蔽。
 - **正确性**：截图省略 `fullPage` 时默认 viewport（显式 `true` 才整页，`selector` 优先）；技术栈 normalized-JS 缓存 11.5s → 28ms（5,642 个全局变量）；`chrome_storage` IndexedDB 精确 `get` + 版本化 export/import；HAR timing 求和与 base64 保真；稳定快照 TTL 边界测试在高负载下的时序抖动。
@@ -342,7 +344,7 @@ CHROME_MCP_BRIDGE_TOKEN=<你的配对码> node ~/tools/chromabridge-bridge.mjs -
 - **`chrome_fill_form`**：`fields:[{label|name|selector|ref,value,action}]`、`fillJson:{"标签":"值"}`（`"Label#2"` 选重复标签，`"click"` 点击）、`probe:true`、`dryRun:true`、`advance:{label|selector|ref}`。支持原生控件、contenteditable、ARIA combobox/listbox、Radix/MUI/Ant/react-select、滑块与日期类输入；标签解析覆盖 label[for]、包裹 label、aria-label/labelledby、placeholder 与 name，歧义时返回候选。
 - **字段投影**：`chrome_read_page`、`chrome_get_web_content`、`chrome_console`、`chrome_network_capture`、`chrome_network_request`、`chrome_page_audit`、`chrome_detect_tech`、`chrome_storage` 支持 `select:["items[].name"]` / `omit`；未命中的选择路径在 `[projection]` 文本块中回报可用字段名。
 - **`chrome_page_audit`**：新增 `action:"frames"`（iframe 同源/跨域可达性）与 `action:"collect"`（按 selector/role/nameContains 提取 text/value/name/role/tag/selector/href/state/geometry/attr/style，字段值含密码在内均原样返回，不做脱敏）；`engine:"axe"`（默认）使用 axe-core 4.14.1 的 WCAG 2.1 A/AA 规则，失败回退内置 lite。
-- **`chrome_click_element`**：新增 `label`/`role`/`nth`/`caseInsensitive` 按可访问名称一次查找并点击；`strategy:"events"|"native"|"events+native"` 处理 Polymer/lit 等“事件点击只选中、不 dirty 表单”的页面。
+- **`chrome_click_element`**：新增 `label`/`role`/`nth`/`caseInsensitive` 按可访问名称一次查找并点击；`strategy:"events"|"native"|"events+native"` 处理 Polymer/lit 等“事件点击只选中、不 dirty 表单”的页面；`trusted:true` 走 CDP `Input.dispatchMouseEvent` 产生 `isTrusted=true` 点击（仅顶层 frame，DevTools/调试器占用时返回明确错误；需要时会临时激活目标标签页并在点击后恢复）。
 - **`chrome_read_page`**：交互节点行尾仅真值输出 checked/selected/expanded/pressed/required/readonly/focused。
 - **`chrome_screenshot`**：新增 `format:"png"|"jpeg"` 与 `quality:1-100`。
 - **Agent 上手**：`pnpm agent:init -- --dir <项目>` 写入 `.claude/chromabridge.md`，并可向 `CLAUDE.md`/`AGENTS.md` 追加标记块（`<!-- chromabridge:begin -->` / `<!-- chromabridge:end -->`）；旧版 `.claude/chrome-mcp-plus.md` 与旧标记会自动迁移；不修改全局 Claude 配置。

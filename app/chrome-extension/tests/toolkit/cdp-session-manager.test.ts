@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cdpSessionManager } from '@/utils/cdp-session-manager';
 
 interface DebuggerMock {
@@ -16,6 +16,21 @@ function debuggerMock(): DebuggerMock {
   dbg.sendCommand = vi.fn().mockResolvedValue({});
   return dbg;
 }
+
+afterEach(() => {
+  // Remove global listeners registered during a test so manager instances
+  // created with vi.resetModules() do not accumulate on the shared chrome mock.
+  const detachAdd = chrome.debugger.onDetach.addListener as unknown as ReturnType<typeof vi.fn>;
+  const detachRemove = chrome.debugger.onDetach.removeListener as unknown as ReturnType<
+    typeof vi.fn
+  >;
+  for (const [listener] of detachAdd.mock.calls) detachRemove(listener);
+  detachAdd.mockClear();
+  const tabAdd = chrome.tabs.onRemoved.addListener as unknown as ReturnType<typeof vi.fn>;
+  const tabRemove = chrome.tabs.onRemoved.removeListener as unknown as ReturnType<typeof vi.fn>;
+  for (const [listener] of tabAdd.mock.calls) tabRemove(listener);
+  tabAdd.mockClear();
+});
 
 describe('cdp session manager refcounting', () => {
   it('does not increment for a repeated attach from the same owner', async () => {
@@ -219,5 +234,237 @@ describe('cdp session manager command deadlines', () => {
     );
     expect(dbg.sendCommand).toHaveBeenCalledTimes(2);
     expect(dbg.attach).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('cdp session manager pause protection and per-call timeouts', () => {
+  it('honours a per-call timeout override over the manager default', async () => {
+    vi.resetModules();
+    const { CDPSessionManager } = await import('@/utils/cdp-session-manager');
+    const dbg = debuggerMock();
+    const manager = new CDPSessionManager({ commandTimeoutMs: 500 });
+    await manager.attach(9501, 'owner-a');
+    dbg.sendCommand.mockImplementation(() => new Promise(() => undefined));
+
+    const started = Date.now();
+    await expect(
+      manager.sendCommand(9501, 'Runtime.evaluate', {}, { timeoutMs: 15 }),
+    ).rejects.toMatchObject({ name: 'CDPCommandTimeoutError', timeoutMs: 15 });
+    expect(Date.now() - started).toBeLessThan(300);
+    // Not paused: a generic timeout still detaches to avoid a wedged command.
+    expect(dbg.detach).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a paused session attached across generic command timeouts and exposes pause state', async () => {
+    vi.resetModules();
+    const { CDPSessionManager, CDPPagePausedError } = await import('@/utils/cdp-session-manager');
+    const dbg = debuggerMock();
+    const release = vi.fn();
+    const acquire = vi.fn(() => release);
+    const manager = new CDPSessionManager({
+      commandTimeoutMs: 20,
+      pauseTtlMs: 5000,
+      acquireKeepalive: acquire,
+    });
+    await manager.attach(9502, 'owner-a');
+    manager.markPaused(9502, { reason: 'breakpoint', snapshot: { reason: 'breakpoint' } });
+
+    expect(manager.isPaused(9502)).toBe(true);
+    expect(manager.getPausedTabIds()).toEqual([9502]);
+    expect(manager.getPauseInfo(9502)).toMatchObject({
+      tabId: 9502,
+      reason: 'breakpoint',
+      snapshot: { reason: 'breakpoint' },
+    });
+    expect(acquire).toHaveBeenCalledWith('debugger-pause:9502');
+    expect(() => manager.assertNotPaused(9502, 'chrome_javascript')).toThrow(CDPPagePausedError);
+    expect(() => manager.assertNotPaused(9502, 'chrome_javascript')).toThrow(
+      /页面已暂停，请先 resume/,
+    );
+
+    dbg.sendCommand.mockImplementationOnce(() => new Promise(() => undefined));
+    await expect(
+      manager.sendCommand(9502, 'Runtime.evaluate', {}, { timeoutMs: 15 }),
+    ).rejects.toMatchObject({ name: 'CDPCommandTimeoutError' });
+    // Paused: no detach, no state drop.
+    expect(dbg.detach).not.toHaveBeenCalled();
+    expect(manager.hasOwner(9502, 'owner-a')).toBe(true);
+
+    dbg.sendCommand.mockResolvedValueOnce({ ok: true });
+    await expect(manager.sendCommand(9502, 'Debugger.evaluateOnCallFrame', {})).resolves.toEqual({
+      ok: true,
+    });
+    expect(dbg.attach).toHaveBeenCalledTimes(1);
+
+    manager.markResumed(9502);
+    expect(manager.isPaused(9502)).toBe(false);
+    expect(release).toHaveBeenCalledTimes(1);
+  });
+
+  it('auto-resumes on pause TTL without detaching the session', async () => {
+    vi.resetModules();
+    const { CDPSessionManager } = await import('@/utils/cdp-session-manager');
+    const dbg = debuggerMock();
+    const release = vi.fn();
+    const manager = new CDPSessionManager({
+      commandTimeoutMs: 2000,
+      pauseTtlMs: 15,
+      acquireKeepalive: () => release,
+    });
+    await manager.attach(9503, 'owner-a');
+    manager.markPaused(9503, { reason: 'other' });
+    dbg.sendCommand.mockResolvedValue({});
+
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(dbg.sendCommand).toHaveBeenCalledWith({ tabId: 9503 }, 'Debugger.resume', undefined);
+    expect(manager.isPaused(9503)).toBe(false);
+    expect(release).toHaveBeenCalled();
+    expect(dbg.detach).not.toHaveBeenCalled();
+    expect(manager.hasOwner(9503, 'owner-a')).toBe(true);
+  });
+
+  it('clears pause state and notifies listeners on external detach and tab close', async () => {
+    vi.resetModules();
+    const { CDPSessionManager } = await import('@/utils/cdp-session-manager');
+    const dbg = debuggerMock();
+    const acquire = vi.fn(() => vi.fn());
+    const manager = new CDPSessionManager({ acquireKeepalive: acquire });
+    const cleared: Array<[number, string]> = [];
+    manager.onSessionCleared((tabId, reason) => cleared.push([tabId, reason]));
+
+    const detachAdd = chrome.debugger.onDetach.addListener as unknown as ReturnType<typeof vi.fn>;
+    const detachListener = detachAdd.mock.calls.at(-1)?.[0] as (source: { tabId: number }) => void;
+    await manager.attach(9504, 'owner-a');
+    manager.markPaused(9504);
+    detachListener({ tabId: 9504 });
+    expect(manager.isPaused(9504)).toBe(false);
+    expect(cleared).toContainEqual([9504, 'detach']);
+
+    const tabAdd = chrome.tabs.onRemoved.addListener as unknown as ReturnType<typeof vi.fn>;
+    const tabListener = tabAdd.mock.calls.at(-1)?.[0] as (tabId: number) => void;
+    dbg.detach.mockClear();
+    await manager.attach(9505, 'owner-a');
+    manager.markPaused(9505);
+    tabListener(9505);
+    expect(manager.isPaused(9505)).toBe(false);
+    expect(manager.hasOwner(9505, 'owner-a')).toBe(false);
+    expect(cleared).toContainEqual([9505, 'tab_closed']);
+    expect(dbg.detach).not.toHaveBeenCalled();
+  });
+});
+
+describe('cdp session manager ownership safety', () => {
+  it('ignores non-owner and repeated detaches without releasing other owners', async () => {
+    vi.resetModules();
+    const { CDPSessionManager } = await import('@/utils/cdp-session-manager');
+    const dbg = debuggerMock();
+    const manager = new CDPSessionManager();
+
+    await manager.attach(9601, 'owner-a');
+    await manager.attach(9601, 'owner-b');
+    await manager.detach(9601, 'owner-x');
+    await manager.detach(9601, 'owner-x');
+    expect(dbg.detach).not.toHaveBeenCalled();
+    expect(manager.hasOwner(9601, 'owner-a')).toBe(true);
+    expect(manager.hasOwner(9601, 'owner-b')).toBe(true);
+
+    await manager.detach(9601, 'owner-a');
+    await manager.detach(9601, 'owner-a');
+    expect(dbg.detach).not.toHaveBeenCalled();
+    expect(manager.hasOwner(9601, 'owner-b')).toBe(true);
+
+    await manager.detach(9601, 'owner-b');
+    expect(dbg.detach).toHaveBeenCalledTimes(1);
+    await manager.detach(9601, 'owner-b');
+    expect(dbg.detach).toHaveBeenCalledTimes(1);
+    manager.dispose();
+  });
+});
+
+describe('cdp session manager pause TTL races and cleanup', () => {
+  it('refreshes pause identity and does not clear a newer pause after TTL resume resolves', async () => {
+    vi.resetModules();
+    const { CDPSessionManager } = await import('@/utils/cdp-session-manager');
+    const dbg = debuggerMock();
+    const release = vi.fn();
+    const manager = new CDPSessionManager({
+      pauseTtlMs: 20,
+      acquireKeepalive: () => release,
+    });
+    const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(1000);
+    await manager.attach(9602, 'owner-a');
+    manager.markPaused(9602, { reason: 'first', snapshot: { v: 1 } });
+    expect(manager.getPauseInfo(9602)).toMatchObject({ pausedAt: 1000, ttlMs: 20 });
+
+    let resolveResume!: (value: unknown) => void;
+    dbg.sendCommand.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveResume = resolve;
+        }),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    expect(dbg.sendCommand).toHaveBeenCalledWith({ tabId: 9602 }, 'Debugger.resume', undefined);
+
+    const ended = vi.fn();
+    manager.onPauseEnded(ended);
+    manager.setPauseTtlMs(5000);
+    nowSpy.mockReturnValue(2000);
+    manager.markPaused(9602, { reason: 'second', snapshot: { v: 2 } });
+    expect(manager.getPauseInfo(9602)).toMatchObject({
+      pausedAt: 2000,
+      ttlMs: 5000,
+      reason: 'second',
+      snapshot: { v: 2 },
+    });
+
+    resolveResume({});
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(manager.isPaused(9602)).toBe(true);
+    expect(manager.getPauseInfo(9602)?.snapshot).toEqual({ v: 2 });
+    expect(ended).not.toHaveBeenCalled();
+    expect(release).not.toHaveBeenCalled();
+
+    manager.dispose();
+    expect(release).toHaveBeenCalledTimes(1);
+    nowSpy.mockRestore();
+  });
+
+  it('resetForTests clears pause state, timers, keepalive and global listeners', async () => {
+    vi.resetModules();
+    const { CDPSessionManager } = await import('@/utils/cdp-session-manager');
+    debuggerMock();
+    const detachAdd = chrome.debugger.onDetach.addListener as unknown as ReturnType<typeof vi.fn>;
+    const detachRemove = chrome.debugger.onDetach.removeListener as unknown as ReturnType<
+      typeof vi.fn
+    >;
+    const tabAdd = chrome.tabs.onRemoved.addListener as unknown as ReturnType<typeof vi.fn>;
+    const tabRemove = chrome.tabs.onRemoved.removeListener as unknown as ReturnType<typeof vi.fn>;
+    // The module-level singleton registers its own listeners on import; the
+    // fresh instance used here adds exactly one more of each.
+    const detachBaseline = detachAdd.mock.calls.length;
+    const tabBaseline = tabAdd.mock.calls.length;
+    const release = vi.fn();
+    const manager = new CDPSessionManager({
+      pauseTtlMs: 5000,
+      acquireKeepalive: () => release,
+    });
+
+    await manager.attach(9603, 'owner-a');
+    manager.markPaused(9603, { reason: 'breakpoint' });
+    expect(detachAdd).toHaveBeenCalledTimes(detachBaseline + 1);
+    expect(tabAdd).toHaveBeenCalledTimes(tabBaseline + 1);
+
+    manager.resetForTests();
+    expect(manager.isPaused(9603)).toBe(false);
+    expect(manager.hasOwner(9603, 'owner-a')).toBe(false);
+    expect(release).toHaveBeenCalledTimes(1);
+    expect(detachRemove).toHaveBeenCalledTimes(1);
+    expect(tabRemove).toHaveBeenCalledTimes(1);
+
+    await manager.attach(9604, 'owner-a');
+    expect(detachAdd).toHaveBeenCalledTimes(detachBaseline + 2);
+    expect(tabAdd).toHaveBeenCalledTimes(tabBaseline + 2);
+    manager.dispose();
   });
 });

@@ -25,21 +25,11 @@ import {
   verifyHubProof,
 } from '../bridge-auth';
 import { startStdioProxy } from './stdio-proxy';
+import { createDoctorReport, formatDoctorReport } from './doctor';
 import { decideHubReuse } from './hub-reuse';
 import fileHandler from '../file-handler';
-import { normalizeBackgroundMode, type BackgroundBrowserMode } from '../background-browser';
+import { parseArgs, type CliOptions } from './cli-options';
 import { configureTools, getToolsRuntimeInfo, collectToolsForList } from '../mcp/register-tools';
-import type { SecurityPolicyConfig } from '../security-policy';
-
-function envList(name: string): string[] | undefined {
-  const raw = process.env[name];
-  if (!raw) return undefined;
-  const list = raw
-    .split(',')
-    .map((item) => item.trim())
-    .filter(Boolean);
-  return list.length > 0 ? list : undefined;
-}
 
 const HUB_BIND_RETRIES = 6;
 
@@ -59,283 +49,12 @@ interface PairingToken {
   source: 'cli' | 'env';
 }
 
-interface CliOptions {
-  port: number;
-  stdio: boolean;
-  /** Explicit opt-in to reuse an already-running hub in --stdio mode. */
-  reuseHub: boolean;
-  /** Policy/origin/background flags supplied by CLI or environment. */
-  policyFlags: string[];
-  allowedExtensionIds: string[];
-  allowAnyExtensionOrigin: boolean;
-  token?: string;
-  /** Hub mode: print the full pairing token instead of a fingerprint. */
-  showToken: boolean;
-  backgroundEnabled: boolean;
-  backgroundMode: BackgroundBrowserMode;
-  browserPath?: string;
-  extensionPath?: string;
-  backgroundProfile?: string;
-  backgroundRegularProfile?: string;
-  backgroundHeaded: boolean;
-  backgroundIdleMs?: number;
-  security: SecurityPolicyConfig;
-  securityConfigPath?: string;
-  toolProfile?: string;
-  help: boolean;
-  version: boolean;
-}
-
-function parseArgs(argv: string[]): CliOptions {
-  const options: CliOptions = {
-    port: NATIVE_SERVER_PORT,
-    stdio: false,
-    reuseHub: false,
-    policyFlags: [],
-    allowedExtensionIds: [],
-    allowAnyExtensionOrigin: false,
-    showToken: false,
-    backgroundEnabled: process.env.CHROME_MCP_BACKGROUND !== '0',
-    backgroundMode: normalizeBackgroundMode(process.env.CHROME_MCP_BACKGROUND_MODE),
-    backgroundHeaded: false,
-    backgroundIdleMs: (() => {
-      const raw = Number.parseInt(process.env.CHROME_MCP_BACKGROUND_IDLE_MS || '', 10);
-      // Omitted: 10 min for private, never for regular (resolved per mode).
-      return Number.isFinite(raw) && raw >= 0 ? raw : undefined;
-    })(),
-    security: {
-      allowedOrigins: envList('CHROME_MCP_ALLOWED_ORIGINS'),
-      blockedOrigins: envList('CHROME_MCP_BLOCKED_ORIGINS'),
-      readOnly: process.env.CHROME_MCP_READ_ONLY === '1' ? true : undefined,
-      allowedTools: envList('CHROME_MCP_ALLOWED_TOOLS'),
-      disabledTools: envList('CHROME_MCP_DISABLED_TOOLS'),
-    },
-    securityConfigPath: process.env.CHROME_MCP_CONFIG,
-    toolProfile: process.env.CHROME_MCP_TOOL_PROFILE,
-    help: false,
-    version: false,
-  };
-
-  // Environment-supplied policy has the same problem as CLI policy: a reused
-  // hub cannot adopt it. Record it so --reuse-hub is required explicitly.
-  const envPolicyFlags: Array<[string, string]> = [
-    ['CHROME_MCP_READ_ONLY', '--read-only (env)'],
-    ['CHROME_MCP_TOOL_PROFILE', '--tool-profile (env)'],
-    ['CHROME_MCP_DISABLED_TOOLS', '--disable-tool (env)'],
-    ['CHROME_MCP_ALLOWED_TOOLS', '--allow-tool (env)'],
-    ['CHROME_MCP_ALLOWED_ORIGINS', '--allow-url (env)'],
-    ['CHROME_MCP_BLOCKED_ORIGINS', '--block-url (env)'],
-    ['CHROME_MCP_CONFIG', '--config (env)'],
-    ['CHROME_MCP_BACKGROUND', '--no-background (env)'],
-    ['CHROME_MCP_BROWSER_PATH', '--browser-path (env)'],
-    ['CHROME_MCP_EXTENSION_PATH', '--extension-path (env)'],
-    ['CHROME_MCP_BACKGROUND_MODE', '--background-mode (env)'],
-    ['CHROME_MCP_BACKGROUND_PROFILE', '--background-profile (env)'],
-    ['CHROME_MCP_BACKGROUND_REGULAR_PROFILE', '--background-regular-profile (env)'],
-    ['CHROME_MCP_BACKGROUND_IDLE_MS', '--background-idle-ms (env)'],
-    ['CHROME_MCP_BACKGROUND_NO_SANDBOX', 'CHROME_MCP_BACKGROUND_NO_SANDBOX (env)'],
-    ['CHROME_MCP_START_CONCURRENCY', 'CHROME_MCP_START_CONCURRENCY (env)'],
-    ['CHROME_MCP_UPLOAD_DIRS', 'CHROME_MCP_UPLOAD_DIRS (env)'],
-    ['CHROME_MCP_MAX_RESULT_BYTES', 'CHROME_MCP_MAX_RESULT_BYTES (env)'],
-    ['CHROME_MCP_PRETTY_RESULTS', 'CHROME_MCP_PRETTY_RESULTS (env)'],
-    ['CHROME_MCP_MAX_IMAGE_BYTES', 'CHROME_MCP_MAX_IMAGE_BYTES (env)'],
-    ['CHROME_MCP_MAX_IMAGE_TOTAL_BYTES', 'CHROME_MCP_MAX_IMAGE_TOTAL_BYTES (env)'],
-    ['CHROME_MCP_CAP_IMAGE_BLOCKS', 'CHROME_MCP_CAP_IMAGE_BLOCKS (env)'],
-    ['CHROME_MCP_LEGACY_BASE64_TEXT', 'CHROME_MCP_LEGACY_BASE64_TEXT (env)'],
-  ];
-  for (const [envName, label] of envPolicyFlags) {
-    const value = process.env[envName];
-    if (!value) continue;
-    if (envName === 'CHROME_MCP_BACKGROUND' && value !== '0') continue;
-    options.policyFlags.push(label);
-  }
-
-  for (let i = 0; i < argv.length; i++) {
-    const arg = argv[i];
-    switch (arg) {
-      case '--port':
-      case '-p': {
-        const raw = argv[++i];
-        const port = Number.parseInt(String(raw), 10);
-        if (!Number.isFinite(port) || port <= 0 || port > 65535) {
-          throw new Error(`Invalid port: ${raw}`);
-        }
-        options.port = port;
-        break;
-      }
-      case '--stdio':
-        options.stdio = true;
-        break;
-      case '--reuse-hub':
-        options.reuseHub = true;
-        break;
-      case '--allow-origin': {
-        const raw = argv[++i];
-        if (!raw) throw new Error('--allow-origin requires a value');
-        options.allowedExtensionIds.push(raw);
-        break;
-      }
-      case '--any-origin':
-        options.allowAnyExtensionOrigin = true;
-        break;
-      case '--token': {
-        const raw = argv[++i];
-        if (!raw) throw new Error('--token requires a value');
-        options.token = raw;
-        break;
-      }
-      case '--show-token':
-        options.showToken = true;
-        break;
-      case '--background':
-        options.backgroundEnabled = true;
-        break;
-      case '--no-background':
-        options.backgroundEnabled = false;
-        break;
-      case '--browser-path': {
-        const raw = argv[++i];
-        if (!raw) throw new Error('--browser-path requires a value');
-        options.browserPath = raw;
-        break;
-      }
-      case '--extension-path': {
-        const raw = argv[++i];
-        if (!raw) throw new Error('--extension-path requires a value');
-        options.extensionPath = raw;
-        break;
-      }
-      case '--background-profile': {
-        const raw = argv[++i];
-        if (!raw) throw new Error('--background-profile requires a value');
-        options.backgroundProfile = raw;
-        break;
-      }
-      case '--background-headed':
-        options.backgroundHeaded = true;
-        break;
-      case '--background-mode': {
-        const raw = argv[++i];
-        if (raw !== 'private' && raw !== 'regular') {
-          throw new Error("--background-mode must be 'private' or 'regular'");
-        }
-        options.backgroundMode = raw;
-        break;
-      }
-      case '--background-regular-profile': {
-        const raw = argv[++i];
-        if (!raw) throw new Error('--background-regular-profile requires a value');
-        options.backgroundRegularProfile = raw;
-        break;
-      }
-      case '--background-idle-ms': {
-        const raw = Number.parseInt(String(argv[++i] ?? ''), 10);
-        if (!Number.isFinite(raw) || raw < 0)
-          throw new Error('--background-idle-ms requires a non-negative number');
-        options.backgroundIdleMs = raw;
-        break;
-      }
-      case '--background-idle-minutes': {
-        const raw = Number.parseFloat(String(argv[++i] ?? ''));
-        if (!Number.isFinite(raw) || raw < 0) {
-          throw new Error('--background-idle-minutes requires a non-negative number');
-        }
-        options.backgroundIdleMs = Math.round(raw * 60_000);
-        break;
-      }
-      case '--config': {
-        const raw = argv[++i];
-        if (!raw) throw new Error('--config requires a path');
-        options.securityConfigPath = raw;
-        break;
-      }
-      case '--allow-url': {
-        const raw = argv[++i];
-        if (!raw) throw new Error('--allow-url requires a rule');
-        options.security.allowedOrigins = [...(options.security.allowedOrigins ?? []), raw];
-        break;
-      }
-      case '--block-url': {
-        const raw = argv[++i];
-        if (!raw) throw new Error('--block-url requires a rule');
-        options.security.blockedOrigins = [...(options.security.blockedOrigins ?? []), raw];
-        break;
-      }
-      case '--allow-tool': {
-        const raw = argv[++i];
-        if (!raw) throw new Error('--allow-tool requires a tool name');
-        options.security.allowedTools = [...(options.security.allowedTools ?? []), raw];
-        break;
-      }
-      case '--disable-tool': {
-        const raw = argv[++i];
-        if (!raw) throw new Error('--disable-tool requires a tool name');
-        options.security.disabledTools = [...(options.security.disabledTools ?? []), raw];
-        break;
-      }
-      case '--read-only':
-        options.security.readOnly = true;
-        break;
-      case '--tool-profile': {
-        const raw = String(argv[++i] ?? '').toLowerCase();
-        if (raw !== 'minimal' && raw !== 'core' && raw !== 'full') {
-          throw new Error('--tool-profile must be minimal, core or full');
-        }
-        options.toolProfile = raw;
-        break;
-      }
-      case '--version':
-      case '-v':
-        options.version = true;
-        break;
-      case '--help':
-      case '-h':
-        options.help = true;
-        break;
-      default:
-        if (arg.startsWith('-')) throw new Error(`Unknown option: ${arg}`);
-    }
-  }
-
-  const policyFlagNames = new Map<string, string>([
-    ['--allow-origin', '--allow-origin'],
-    ['--any-origin', '--any-origin'],
-    ['--background', '--background'],
-    ['--no-background', '--no-background'],
-    ['--browser-path', '--browser-path'],
-    ['--extension-path', '--extension-path'],
-    ['--background-profile', '--background-profile'],
-    ['--background-headed', '--background-headed'],
-    ['--background-mode', '--background-mode'],
-    ['--background-regular-profile', '--background-regular-profile'],
-    ['--background-idle-ms', '--background-idle-ms'],
-    ['--background-idle-minutes', '--background-idle-minutes'],
-    ['--config', '--config'],
-    ['--allow-url', '--allow-url'],
-    ['--block-url', '--block-url'],
-    ['--allow-tool', '--allow-tool'],
-    ['--disable-tool', '--disable-tool'],
-    ['--read-only', '--read-only'],
-    ['--tool-profile', '--tool-profile'],
-  ]);
-  for (const arg of argv) {
-    const name = arg.startsWith('--') && arg.includes('=') ? arg.slice(0, arg.indexOf('=')) : arg;
-    const label = policyFlagNames.get(name);
-    if (label) options.policyFlags.push(label);
-  }
-
-  if (options.reuseHub && !options.stdio) {
-    throw new Error('--reuse-hub requires --stdio (hub mode never reuses an existing hub)');
-  }
-
-  return options;
-}
-
 function printHelp(): void {
   process.stderr.write(`ChromaBridge (standalone)
 
 Usage:
   CHROME_MCP_BRIDGE_TOKEN=<token> node chromabridge-bridge.mjs [options]
+  node chromabridge-bridge.mjs doctor     Inspect local Chrome/Chromium/Edge + versions
 
 Pairing token (required):
   CHROME_MCP_BRIDGE_TOKEN=<token>   Recommended: set the environment variable so
@@ -363,6 +82,10 @@ Options:
                                  regular (persistent profile, visible window)
       --background-headed        Show the private instance's window (debug)
       --background-idle-minutes <n>  Stop after n idle minutes (0 = never; default 10 for private, never for regular)
+      --stealth                  Opt-in anti-detection launch hardening for background instances
+      --stealth-timezone <tz>    IANA timezone for stealth mode (default: system TZ)
+      --stealth-locale <tag>     Locale for stealth mode (default: system)
+      --stealth-user-agent <ua>  Explicit User-Agent for stealth mode
       --tool-profile <profile>   minimal | core | full (default full) - limits tools/list size
       --allow-url <rule>         Allow only URLs matching a rule (repeatable); e.g.
                                  https://example.com, *.example.com, https://example.com/docs/*
@@ -372,6 +95,8 @@ Options:
       --disable-tool <name>      Hide/deny a tool (repeatable; trailing * wildcard allowed)
       --config <path>            Security policy JSON (default ~/.config/chrome-mcp-plus/config.json)
   -v, --version                  Print the Node.js version and exit
+      --doctor                   Same as doctor (diagnose browser discovery and
+                                 recommend Chrome for Testing / CHROME_MCP_BROWSER_PATH)
   -h, --help                     Show this help
 
 Security policy file (~/.config/chrome-mcp-plus/config.json):
@@ -400,6 +125,10 @@ Background browser environment variables:
   CHROME_MCP_BACKGROUND_IDLE_MS=<ms>  Idle timeout (omitted: 10 min private, never regular)
   CHROME_MCP_BACKGROUND_NO_SANDBOX=1  Explicitly run Chrome without its sandbox
                                       (required when the bridge runs as root on Linux)
+  CHROME_MCP_STEALTH=1                Opt-in anti-detection launch hardening
+  CHROME_MCP_STEALTH_TIMEZONE=<tz>    Stealth IANA timezone (default: system)
+  CHROME_MCP_STEALTH_LOCALE=<tag>     Stealth locale (default: system)
+  CHROME_MCP_STEALTH_USER_AGENT=<ua>  Explicit stealth User-Agent
 
   The background browser communicates with the bridge over a DevTools pipe
   (--remote-debugging-pipe). It opens no DevTools TCP/HTTP port.
@@ -495,7 +224,7 @@ function resolvePairingToken(options: CliOptions): PairingToken {
 async function main(): Promise<void> {
   let options: CliOptions;
   try {
-    options = parseArgs(process.argv.slice(2));
+    options = parseArgs(process.argv.slice(2), process.env);
   } catch (error: any) {
     process.stderr.write(`[bridge] ${error?.message || String(error)}\n`);
     process.stderr.write('[bridge] Run with --help for usage.\n');
@@ -509,6 +238,10 @@ async function main(): Promise<void> {
   }
   if (options.help) {
     printHelp();
+    return;
+  }
+  if (options.doctor) {
+    process.stdout.write(`${formatDoctorReport(createDoctorReport())}\n`);
     return;
   }
 
@@ -644,6 +377,10 @@ async function main(): Promise<void> {
       // undefined lets the per-mode default decide (private=headless, regular=visible).
       headless: options.backgroundHeaded ? false : undefined,
       idleTimeoutMs: options.backgroundIdleMs,
+      stealth: options.stealth,
+      timezone: options.stealthTimezone,
+      locale: options.stealthLocale,
+      userAgent: options.stealthUserAgent,
     });
     const idleLabel =
       options.backgroundIdleMs === undefined
@@ -652,7 +389,7 @@ async function main(): Promise<void> {
           : '600s'
         : `${Math.round(options.backgroundIdleMs / 1000)}s`;
     process.stderr.write(
-      `[bridge] Browser instance: ${options.backgroundEnabled ? `enabled (${options.backgroundMode} mode, idle ${idleLabel})` : 'disabled'}\n`,
+      `[bridge] Browser instance: ${options.backgroundEnabled ? `enabled (${options.backgroundMode} mode${options.stealth ? ', stealth' : ''}, idle ${idleLabel})` : 'disabled'}\n`,
     );
     process.stderr.write(
       `[bridge] MCP endpoint: http://127.0.0.1:${options.port}/mcp\n` +

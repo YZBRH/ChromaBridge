@@ -128,8 +128,9 @@ describe('tools/list byte budgets', () => {
     const core = await collectToolsForList('core', async () => []);
     const full = await collectToolsForList('full', async () => []);
     expect(toolsBytes(minimal)).toBeLessThanOrEqual(14 * 1024);
-    expect(toolsBytes(core)).toBeLessThanOrEqual(34 * 1024);
-    expect(toolsBytes(full)).toBeLessThanOrEqual(70 * 1024);
+    // Core includes the 3 debugger flow tools; full exposes all 57 tools.
+    expect(toolsBytes(core)).toBeLessThanOrEqual(38 * 1024);
+    expect(toolsBytes(full)).toBeLessThanOrEqual(78 * 1024);
     // Sanity: profiles are nested subsets.
     expect(minimal.length).toBeLessThan(core.length);
     expect(core.length).toBeLessThan(full.length);

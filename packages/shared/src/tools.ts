@@ -77,6 +77,11 @@ export const TOOL_NAMES = {
     GET_CSS_STYLES: 'chrome_get_css_styles',
     NETWORK_MOCK: 'chrome_network_mock',
     INIT_SCRIPT: 'chrome_init_script',
+    DEBUGGER_BREAKPOINT: 'chrome_debugger_breakpoint',
+    DEBUGGER_CONTROL: 'chrome_debugger_control',
+    DEBUGGER_INSPECT: 'chrome_debugger_inspect',
+    DEBUGGER_SCRIPT: 'chrome_debugger_script',
+    DEBUGGER_SAVE_SCRIPT: 'chrome_debugger_save_script',
     HTTP_RULES: 'chrome_http_rules',
     USER_AGENT: 'chrome_user_agent',
     DETECT_TECH: 'chrome_detect_tech',
@@ -122,6 +127,25 @@ export const TOOL_SCHEMAS: Tool[] = [
         headless: {
           type: 'boolean',
           description: 'Override window visibility for this start.',
+        },
+        stealth: {
+          type: 'boolean',
+          description:
+            'Opt-in anti-detection launch hardening (real UA, randomized window, AutomationControlled disabled, locale/timezone). Default false.',
+        },
+        timezone: {
+          type: 'string',
+          description: 'Stealth IANA timezone (e.g. America/New_York); defaults to system.',
+        },
+        locale: {
+          type: 'string',
+          description: 'Stealth locale (e.g. en-US); defaults to system.',
+        },
+        userAgent: {
+          type: 'string',
+          maxLength: 512,
+          description:
+            'Explicit stealth User-Agent override (stealth mode only; printable ASCII, max 512 chars).',
         },
         profile: {
           type: 'string',
@@ -340,6 +364,12 @@ export const TOOL_SCHEMAS: Tool[] = [
           default: 'events',
           description:
             'Click dispatch: events = MouseEvent sequence; native = element.click(); events+native = both. Coordinates ignore this.',
+        },
+        trusted: {
+          type: 'boolean',
+          default: false,
+          description:
+            'Use CDP Input.dispatchMouseEvent so the page sees isTrusted=true (top-level frame only). Overrides strategy.',
         },
         coordinates: {
           type: 'object',
@@ -1746,6 +1776,324 @@ export const TOOL_SCHEMAS: Tool[] = [
     },
   },
   {
+    name: 'chrome_debugger_breakpoint',
+    description:
+      'Manage JS breakpoints via CDP: add/remove/list url, script, xhr, dom, event, exception or function breakpoints.',
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: {
+          type: 'string',
+          enum: ['add', 'remove', 'list'],
+        },
+        tabId: {
+          type: 'number',
+          description: 'Tab ID (active default; set if silent).',
+        },
+        type: {
+          type: 'string',
+          enum: ['url', 'script', 'xhr', 'dom', 'event', 'exception', 'function'],
+          description: 'Breakpoint type for add/remove.',
+        },
+        breakpointId: {
+          type: 'string',
+          description: 'Breakpoint id for remove.',
+        },
+        all: {
+          type: 'boolean',
+          description: 'Remove all breakpoints for the tab.',
+        },
+        url: {
+          type: 'string',
+          description: 'URL (url/xhr) or script URL substring.',
+        },
+        urlRegex: {
+          type: 'string',
+          description: 'URL regex (type=url).',
+        },
+        scriptId: {
+          type: 'string',
+          description: 'Script id (type=script or remove by id).',
+        },
+        text: {
+          type: 'string',
+          description: 'Script URL or source text to match (type=script).',
+        },
+        lineNumber: {
+          type: 'number',
+          description: '0-based line number.',
+        },
+        columnNumber: {
+          type: 'number',
+          description: '0-based column number.',
+        },
+        condition: {
+          type: 'string',
+          description: 'Breakpoint condition expression.',
+        },
+        nodeId: {
+          type: 'number',
+          description: 'DOM node id (type=dom).',
+        },
+        selector: {
+          type: 'string',
+          description: 'CSS selector resolved to nodeId (type=dom).',
+        },
+        mutationType: {
+          type: 'string',
+          enum: ['subtree-modified', 'attribute-modified', 'node-removed'],
+          description: 'DOM mutation type.',
+        },
+        eventName: {
+          type: 'string',
+          description: 'Event name (type=event).',
+        },
+        targetName: {
+          type: 'string',
+          description: 'Optional event target name.',
+        },
+        state: {
+          type: 'string',
+          enum: ['uncaught', 'all', 'none'],
+          description: 'Pause-on-exceptions state.',
+        },
+        expression: {
+          type: 'string',
+          description: 'Function expression (type=function).',
+        },
+      },
+      required: ['action'],
+    },
+  },
+  {
+    name: 'chrome_debugger_control',
+    description:
+      'Control paused JS execution via CDP: status, wait for pause, pause, resume, step, or stop (clears breakpoints + resumes).',
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: {
+          type: 'string',
+          enum: ['status', 'wait', 'pause', 'resume', 'step_over', 'step_into', 'step_out', 'stop'],
+        },
+        tabId: {
+          type: 'number',
+          description: 'Tab ID (active default; set if silent).',
+        },
+        timeoutMs: {
+          type: 'number',
+          default: 30000,
+          description: 'Wait timeout (ms, max 110000).',
+        },
+      },
+      required: ['action'],
+    },
+  },
+  {
+    name: 'chrome_debugger_inspect',
+    description:
+      'Inspect a debugger-paused JS frame: frames, scopes, scope_props, or evaluate in call frame.',
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: {
+          type: 'string',
+          enum: ['frames', 'scopes', 'scope_props', 'evaluate'],
+        },
+        tabId: {
+          type: 'number',
+          description: 'Tab ID (active default; set if silent).',
+        },
+        callFrameId: {
+          type: 'string',
+          description: 'Paused call frame id (default first frame).',
+        },
+        frameIndex: {
+          type: 'number',
+          default: 0,
+          description: 'Call frame index (default 0).',
+        },
+        scopeIndex: {
+          type: 'number',
+          default: 0,
+          description: 'Scope index for scope_props.',
+        },
+        objectId: {
+          type: 'string',
+          description: 'Remote objectId for scope_props.',
+        },
+        expression: {
+          type: 'string',
+          description: 'JS expression for evaluate.',
+        },
+        returnByValue: {
+          type: 'boolean',
+          default: false,
+        },
+        awaitPromise: {
+          type: 'boolean',
+          default: false,
+          description:
+            'Return a fulfilled promise result (pending awaits stay pending while paused).',
+        },
+        throwOnSideEffect: { type: 'boolean', default: false },
+        silent: { type: 'boolean', default: false },
+        generatePreview: { type: 'boolean', default: true },
+        includeCommandLineAPI: { type: 'boolean', default: false },
+        objectGroup: { type: 'string' },
+        ownProperties: { type: 'boolean', default: true },
+        offset: {
+          type: 'number',
+          default: 0,
+        },
+        limit: {
+          type: 'number',
+          default: 50,
+          description: 'Max properties/frames returned.',
+        },
+      },
+      required: ['action'],
+    },
+  },
+  {
+    name: 'chrome_debugger_script',
+    description:
+      'List, regex-search or read parsed JS sources by scriptId/url; search returns line/column matches. Attaches the CDP debugger.',
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: {
+          type: 'string',
+          enum: ['list', 'search', 'get'],
+        },
+        tabId: {
+          type: 'number',
+          description: 'Tab ID (active default; set if silent).',
+        },
+        urlContains: {
+          type: 'string',
+          description: 'Filter scripts by URL substring (or regex).',
+        },
+        regex: {
+          type: 'boolean',
+          default: false,
+          description: 'Treat urlContains as regex.',
+        },
+        scriptId: {
+          type: 'string',
+          description: 'Restrict to / read this scriptId.',
+        },
+        url: {
+          type: 'string',
+          description: 'Script URL (exact or substring) for get.',
+        },
+        query: {
+          type: 'string',
+          description: 'Regex (or literal) source search query.',
+        },
+        literal: {
+          type: 'boolean',
+          default: false,
+          description: 'Treat query as literal text.',
+        },
+        ignoreCase: {
+          type: 'boolean',
+          default: false,
+        },
+        urlRegex: {
+          type: 'boolean',
+          default: false,
+          description: 'Treat urlContains as regex in search.',
+        },
+        offset: {
+          type: 'number',
+          default: 0,
+        },
+        limit: {
+          type: 'number',
+          default: 50,
+          description: 'Max results (list/search).',
+        },
+        maxMatches: {
+          type: 'number',
+          default: 2000,
+          description: 'Max matches scanned per search.',
+        },
+        maxBytes: {
+          type: 'number',
+          default: 204800,
+          description: 'Max source bytes returned by get.',
+        },
+      },
+      required: ['action'],
+    },
+  },
+  {
+    name: 'chrome_debugger_save_script',
+    description:
+      'Save a script source (scriptId or url) to a file via bridge uploads or downloads; format=true beautifies.',
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
+    inputSchema: {
+      type: 'object',
+      properties: {
+        tabId: {
+          type: 'number',
+          description: 'Tab ID (active default; set if silent).',
+        },
+        scriptId: {
+          type: 'string',
+          description: 'Script id to save.',
+        },
+        url: {
+          type: 'string',
+          description: 'Script URL (exact or substring) to save.',
+        },
+        format: {
+          type: 'boolean',
+          default: false,
+          description: 'Beautify source before saving (lightweight formatter).',
+        },
+        indentSize: {
+          type: 'number',
+          default: 2,
+        },
+        fileName: {
+          type: 'string',
+          description: 'Basename for the saved file (optional).',
+        },
+      },
+    },
+  },
+  {
     name: 'chrome_init_script',
     description:
       'Add, remove or list scripts that run before page load in a tab. Applies on the next navigation.',
@@ -1773,6 +2121,17 @@ export const TOOL_SCHEMAS: Tool[] = [
         script: {
           type: 'string',
           description: 'Script source for action=add.',
+        },
+        world: {
+          type: 'string',
+          enum: ['MAIN', 'ISOLATED'],
+          default: 'MAIN',
+          description: 'Execution world (default MAIN).',
+        },
+        runImmediately: {
+          type: 'boolean',
+          default: false,
+          description: 'Also run in existing contexts immediately.',
         },
       },
       required: ['action'],
@@ -1929,7 +2288,7 @@ export const TOOL_SCHEMAS: Tool[] = [
   {
     name: 'chrome_network_capture',
     description:
-      'Start/stop network capture, or export_har/import_har (HAR 1.2). needResponseBody uses the Debugger API and may conflict with DevTools; it also captures WebSocket frames and detects GraphQL operations.',
+      'Start/stop network capture, or export_har/import_har (HAR 1.2). Default webRequest; needResponseBody or WS options (includeWebSockets:true, analyze_ws, fullFrames, ws_analysis_*) use the Debugger API (may conflict with DevTools). WS frames are debugger-only; captures initiators, GraphQL and WS analysis.',
     annotations: {
       readOnlyHint: false,
       destructiveHint: false,
@@ -1986,22 +2345,41 @@ export const TOOL_SCHEMAS: Tool[] = [
           type: 'boolean',
           default: true,
           description:
-            'Debugger backend: capture WebSocket sessions and frames. The webRequest backend cannot observe frames.',
+            'Capture WebSocket sessions and frames. Setting true auto-selects the debugger backend; webRequest cannot observe frames.',
         },
         maxFrameBytes: {
           type: 'number',
           default: 2048,
-          description: 'Per-frame retained text payload cap in bytes.',
+          description:
+            'Per-frame retained text payload cap in bytes. Auto-selects the debugger backend.',
         },
         maxTotalFrameBytes: {
           type: 'number',
           default: 262144,
-          description: 'Total retained WebSocket payload cap in bytes for the capture.',
+          description:
+            'Total retained WebSocket payload cap in bytes for the capture. Auto-selects the debugger backend.',
         },
         fullFrames: {
           type: 'boolean',
           default: false,
-          description: 'Keep full text/binary frames (still bounded by maxTotalFrameBytes).',
+          description:
+            'Keep full text/binary frames (bounded by maxTotalFrameBytes). Auto-selects the debugger backend.',
+        },
+        analyze_ws: {
+          type: 'boolean',
+          default: false,
+          description:
+            'Add WebSocket payload pattern/JSON-field analysis. Auto-selects the debugger backend.',
+        },
+        ws_analysis_filter: {
+          type: 'string',
+          description:
+            'Substring or /regex/ payload filter for WS analysis. Auto-selects the debugger backend.',
+        },
+        ws_analysis_limit: {
+          type: 'number',
+          default: 20,
+          description: 'Max WS analysis pattern groups. Auto-selects the debugger backend.',
         },
         har: {
           type: 'object',

@@ -46,3 +46,10 @@ export {
   elementMarkersTool,
   userScriptsTool,
 } from './more-tools';
+export {
+  debuggerBreakpointTool,
+  debuggerControlTool,
+  debuggerInspectTool,
+  debuggerScriptTool,
+  debuggerSaveScriptTool,
+} from './debugger';

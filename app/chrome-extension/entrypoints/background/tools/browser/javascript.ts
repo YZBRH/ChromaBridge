@@ -406,11 +406,13 @@ class JavaScriptTool extends BaseBrowserToolExecutor {
         return createErrorResponse('Parameter [code] is required');
       }
 
-      // Resolve target tab
-      const tab = await this.resolveTargetTab(args.tabId);
+      // Resolve target tab. An explicitly supplied tabId must be a valid
+      // number; invalid values are rejected instead of using the active tab.
+      const explicitTabId = this.parseOptionalTabId(args?.tabId);
+      const tab = await this.resolveTargetTab(explicitTabId);
       if (!tab) {
         return createErrorResponse(
-          typeof args.tabId === 'number' ? `Tab not found: ${args.tabId}` : 'No active tab found',
+          explicitTabId !== undefined ? `Tab not found: ${explicitTabId}` : 'No active tab found',
         );
       }
 

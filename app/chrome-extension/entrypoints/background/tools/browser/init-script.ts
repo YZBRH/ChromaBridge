@@ -4,6 +4,10 @@ import { TOOL_NAMES } from 'chromabridge-shared';
 import { cdpSessionManager } from '@/utils/cdp-session-manager';
 
 type InitScriptAction = 'add' | 'remove' | 'list';
+type InitScriptWorld = 'MAIN' | 'ISOLATED';
+
+/** Named isolated world used for world=ISOLATED (MAIN omits worldName). */
+export const INIT_SCRIPT_ISOLATED_WORLD = 'chromabridge-isolated';
 
 interface InitScriptParams {
   action: InitScriptAction;
@@ -11,6 +15,8 @@ interface InitScriptParams {
   windowId?: number;
   id?: string;
   script?: string;
+  world?: InitScriptWorld;
+  runImmediately?: boolean;
 }
 
 interface InitScriptRecord {
@@ -18,6 +24,8 @@ interface InitScriptRecord {
   identifier: string;
   source: string;
   createdAt: number;
+  world: InitScriptWorld;
+  runImmediately: boolean;
 }
 
 const scriptsByTab = new Map<number, InitScriptRecord[]>();
@@ -39,6 +47,8 @@ function publicScript(record: InitScriptRecord) {
     sourceLength: record.source.length,
     sourcePreview: record.source.slice(0, 200),
     createdAt: record.createdAt,
+    world: record.world,
+    runImmediately: record.runImmediately,
   };
 }
 
@@ -52,8 +62,9 @@ class InitScriptTool extends BaseBrowserToolExecutor {
     }
 
     try {
-      let tabId = args?.tabId;
-      if (typeof tabId !== 'number') {
+      const explicitTabId = this.parseOptionalTabId(args?.tabId);
+      let tabId = explicitTabId;
+      if (tabId === undefined) {
         const tab = await this.getActiveTabOrThrowInWindow(args?.windowId);
         if (!tab.id) return createErrorResponse('No active tab found');
         tabId = tab.id;
@@ -63,9 +74,10 @@ class InitScriptTool extends BaseBrowserToolExecutor {
       ensureCleanup();
 
       if (action === 'list') {
-        const list = args?.tabId
-          ? scriptsByTab.get(targetTabId) || []
-          : [...scriptsByTab.values()].flat();
+        const list =
+          explicitTabId !== undefined
+            ? scriptsByTab.get(targetTabId) || []
+            : [...scriptsByTab.values()].flat();
         return {
           content: [
             {
@@ -126,6 +138,15 @@ class InitScriptTool extends BaseBrowserToolExecutor {
       // action === 'add'
       const script = String(args?.script || '');
       if (!script.trim()) return createErrorResponse('script is required for action=add');
+      const worldRaw = args?.world ?? 'MAIN';
+      if (worldRaw !== 'MAIN' && worldRaw !== 'ISOLATED') {
+        return createErrorResponse('world must be one of: MAIN, ISOLATED');
+      }
+      const world: InitScriptWorld = worldRaw;
+      if (args?.runImmediately !== undefined && typeof args.runImmediately !== 'boolean') {
+        return createErrorResponse('runImmediately must be a boolean');
+      }
+      const runImmediately = args?.runImmediately === true;
 
       if (!attachedTabs.has(targetTabId)) {
         await cdpSessionManager.attach(targetTabId, 'init-script');
@@ -133,10 +154,16 @@ class InitScriptTool extends BaseBrowserToolExecutor {
         attachedTabs.add(targetTabId);
       }
 
+      const cdpParams: Record<string, unknown> = { source: script };
+      // MAIN is CDP's default world (no worldName). ISOLATED maps to a stable
+      // named isolated world so remove/list can identify it.
+      if (world === 'ISOLATED') cdpParams.worldName = INIT_SCRIPT_ISOLATED_WORLD;
+      if (runImmediately) cdpParams.runImmediately = true;
+
       const res = (await cdpSessionManager.sendCommand(
         targetTabId,
         'Page.addScriptToEvaluateOnNewDocument',
-        { source: script },
+        cdpParams,
       )) as { identifier?: string };
 
       if (!res?.identifier) throw new Error('CDP did not return a script identifier');
@@ -146,6 +173,8 @@ class InitScriptTool extends BaseBrowserToolExecutor {
         identifier: res.identifier,
         source: script,
         createdAt: Date.now(),
+        world,
+        runImmediately,
       };
       const list = scriptsByTab.get(targetTabId) || [];
       list.push(record);

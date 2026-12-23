@@ -157,3 +157,58 @@ describe('chrome_init_script lifecycle', () => {
     expect((res.content[0] as any).text).toMatch(/Init script failed: debugger busy/);
   });
 });
+
+describe('chrome_init_script world and runImmediately', () => {
+  it('maps ISOLATED to a named isolated world while MAIN omits worldName', async () => {
+    const isolated = body(
+      await initScriptTool.execute({
+        action: 'add',
+        tabId: 301,
+        script: 'window.__iso = 1;',
+        world: 'ISOLATED',
+      }),
+    );
+    expect(isolated.script.world).toBe('ISOLATED');
+    expect(isolated.script.runImmediately).toBe(false);
+    expect(callParams('Page.addScriptToEvaluateOnNewDocument', 301)).toEqual({
+      source: 'window.__iso = 1;',
+      worldName: 'chromabridge-isolated',
+    });
+
+    const main = body(
+      await initScriptTool.execute({
+        action: 'add',
+        tabId: 302,
+        script: 'window.__main = 1;',
+        world: 'MAIN',
+        runImmediately: true,
+      }),
+    );
+    expect(main.script.world).toBe('MAIN');
+    expect(main.script.runImmediately).toBe(true);
+    expect(callParams('Page.addScriptToEvaluateOnNewDocument', 302)).toEqual({
+      source: 'window.__main = 1;',
+      runImmediately: true,
+    });
+  });
+
+  it('rejects invalid world and runImmediately values', async () => {
+    const badWorld = await initScriptTool.execute({
+      action: 'add',
+      tabId: 303,
+      script: '1',
+      world: 'OTHER' as any,
+    });
+    expect(badWorld.isError).toBe(true);
+    expect((badWorld.content[0] as any).text).toMatch(/world must be one of/);
+
+    const badRun = await initScriptTool.execute({
+      action: 'add',
+      tabId: 303,
+      script: '1',
+      runImmediately: 'yes' as any,
+    });
+    expect(badRun.isError).toBe(true);
+    expect((badRun.content[0] as any).text).toMatch(/runImmediately must be a boolean/);
+  });
+});

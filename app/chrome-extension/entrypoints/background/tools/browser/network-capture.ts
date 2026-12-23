@@ -45,6 +45,12 @@ interface NetworkCaptureToolParams {
   maxTotalFrameBytes?: number;
   /** Keep full text/binary frames, still bounded by the total frame cap. */
   fullFrames?: boolean;
+  /** Debugger backend: add WebSocket payload pattern/JSON-field analysis. */
+  analyze_ws?: boolean;
+  /** Payload substring or /regex/ filter for WS analysis. */
+  ws_analysis_filter?: string;
+  /** Max WS analysis pattern groups (default 20). */
+  ws_analysis_limit?: number;
   /** import_har: inline HAR object (or JSON string). */
   har?: unknown;
   /** import_har: bridge-allowlisted path. */
@@ -171,7 +177,17 @@ class NetworkCaptureTool extends BaseBrowserToolExecutor {
   }
 
   private async handleStart(args: NetworkCaptureToolParams): Promise<ToolResult> {
-    const wantBody = args?.needResponseBody === true;
+    // WebSocket frames/analysis only exist on the debugger backend. Any
+    // WebSocket-specific option must not silently fall back to webRequest.
+    const wantsWebSocketFeatures =
+      args?.includeWebSockets === true ||
+      args?.analyze_ws === true ||
+      args?.fullFrames === true ||
+      args?.ws_analysis_filter !== undefined ||
+      args?.ws_analysis_limit !== undefined ||
+      args?.maxFrameBytes !== undefined ||
+      args?.maxTotalFrameBytes !== undefined;
+    const wantDebugger = args?.needResponseBody === true || wantsWebSocketFeatures;
     const debuggerActive = isDebuggerCaptureActive();
     const webActive = isWebRequestCaptureActive();
 
@@ -183,10 +199,10 @@ class NetworkCaptureTool extends BaseBrowserToolExecutor {
       );
     }
 
-    const delegate = wantBody ? networkDebuggerStartTool : networkCaptureStartTool;
-    const backend: NetworkCaptureBackend = wantBody ? 'debugger' : 'webRequest';
+    const delegate = wantDebugger ? networkDebuggerStartTool : networkCaptureStartTool;
+    const backend: NetworkCaptureBackend = wantDebugger ? 'debugger' : 'webRequest';
 
-    const result = await delegate.execute({
+    const delegateArgs: any = {
       url: args.url,
       tabId: args.tabId,
       maxCaptureTime: args.maxCaptureTime,
@@ -199,7 +215,11 @@ class NetworkCaptureTool extends BaseBrowserToolExecutor {
       maxFrameBytes: args.maxFrameBytes,
       maxTotalFrameBytes: args.maxTotalFrameBytes,
       fullFrames: args.fullFrames,
-    });
+      analyze_ws: args.analyze_ws,
+      ws_analysis_filter: args.ws_analysis_filter,
+      ws_analysis_limit: args.ws_analysis_limit,
+    };
+    const result = await delegate.execute(delegateArgs);
 
     // Re-check both maps after the await. Serialization above should make a
     // dual-active state impossible, but a direct backend call (or a future
@@ -221,7 +241,13 @@ class NetworkCaptureTool extends BaseBrowserToolExecutor {
       );
     }
 
-    return decorateJsonResult(result, { backend, needResponseBody: wantBody });
+    return decorateJsonResult(result, {
+      backend,
+      needResponseBody: wantDebugger,
+      ...(wantsWebSocketFeatures && !args?.needResponseBody
+        ? { websocketOptionsSelectedDebugger: true }
+        : {}),
+    });
   }
 
   private async handleStop(args: NetworkCaptureToolParams): Promise<ToolResult> {
@@ -275,15 +301,34 @@ class NetworkCaptureTool extends BaseBrowserToolExecutor {
       maxFrameBytes: args?.maxFrameBytes,
       maxTotalFrameBytes: args?.maxTotalFrameBytes,
       fullFrames: args?.fullFrames,
+      analyze_ws: args?.analyze_ws,
+      ws_analysis_filter: args?.ws_analysis_filter,
+      ws_analysis_limit: args?.ws_analysis_limit,
       tabId: args?.tabId,
     } as any);
 
     if (!result.isError) this.rememberCapture(result, backendToStop);
 
-    return decorateJsonResult(result, {
+    const wsOptionsRequested =
+      args?.includeWebSockets === true ||
+      args?.analyze_ws === true ||
+      args?.fullFrames === true ||
+      args?.ws_analysis_filter !== undefined ||
+      args?.ws_analysis_limit !== undefined ||
+      args?.maxFrameBytes !== undefined ||
+      args?.maxTotalFrameBytes !== undefined;
+    const extra: Record<string, unknown> = {
       backend: backendToStop,
       needResponseBody: backendToStop === 'debugger',
-    });
+    };
+    if (backendToStop === 'webRequest' && !result.isError && wsOptionsRequested) {
+      extra.warnings = [
+        'WebSocket frame options (analyze_ws/fullFrames/ws_analysis_*/maxFrame*) require the ' +
+          'debugger backend; this webRequest capture could not capture or analyze frames. ' +
+          'Pass needResponseBody:true or one of those options at action="start".',
+      ];
+    }
+    return decorateJsonResult(result, extra);
   }
 
   /** Remember the last stopped capture so export_har can run as a separate call. */

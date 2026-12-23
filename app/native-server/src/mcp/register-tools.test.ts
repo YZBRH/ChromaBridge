@@ -1349,6 +1349,70 @@ describe('chrome_background_browser multi-instance dispatch', () => {
     expect(payload.backgrounds).toHaveLength(1);
     expect(payload.backgrounds[0]).toMatchObject({ instanceId: 'inst-a', connected: true });
   });
+
+  test('start forwards stealth timezone/locale/userAgent parameters', async () => {
+    setPolicy({});
+    const startSpy = jest
+      .spyOn(bridgeHostInstance, 'startBackgroundBrowsers')
+      .mockResolvedValue([fakeStatus('inst-stealth')]);
+    jest.spyOn(bridgeHostInstance, 'listInstances').mockReturnValue([] as any);
+
+    const payload = payloadOf(
+      await handleToolCall('chrome_background_browser', {
+        action: 'start',
+        stealth: true,
+        timezone: 'America/New_York',
+        locale: 'zh-CN',
+        userAgent: 'Mozilla/5.0 (X11; Linux x86_64) Chrome/150.0.0.0',
+      }),
+    );
+    expect(startSpy).toHaveBeenCalledWith(
+      1,
+      expect.objectContaining({
+        stealth: true,
+        timezone: 'America/New_York',
+        locale: 'zh-CN',
+        userAgent: 'Mozilla/5.0 (X11; Linux x86_64) Chrome/150.0.0.0',
+      }),
+    );
+    expect(payload.action).toBe('start');
+  });
+
+  test('start rejects invalid or flag-looking stealth parameters before spawning', async () => {
+    setPolicy({});
+    const startSpy = jest
+      .spyOn(bridgeHostInstance, 'startBackgroundBrowsers')
+      .mockResolvedValue([] as any);
+    const invalidCases: Array<Record<string, unknown>> = [
+      { timezone: '--no-stealth' },
+      { timezone: 'Mars/Phobos' },
+      { locale: '--no-stealth' },
+      { locale: 'en_US' },
+      { userAgent: '--no-stealth' },
+      { userAgent: 'UA\nInjected: 1' },
+      { userAgent: 'U'.repeat(513) },
+      { userAgent: 42 },
+    ];
+    for (const extra of invalidCases) {
+      const result = await handleToolCall('chrome_background_browser', {
+        action: 'start',
+        ...extra,
+      });
+      expect(result.isError).toBe(true);
+      expect((result.content[0] as any).text).toMatch(
+        /valid IANA timezone|valid BCP 47|printable ASCII/,
+      );
+    }
+    expect(startSpy).not.toHaveBeenCalled();
+  });
+
+  test('chrome_background_browser schema documents userAgent', () => {
+    const schema = TOOL_SCHEMAS.find((tool) => tool.name === 'chrome_background_browser');
+    expect(schema?.inputSchema?.properties?.userAgent).toMatchObject({
+      type: 'string',
+      maxLength: 512,
+    });
+  });
 });
 
 describe('dynamic flow tools listing', () => {

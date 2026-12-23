@@ -1,6 +1,6 @@
 import { ToolExecutor } from '@/common/tool-handler';
 import type { ToolResult } from '@/common/tool-handler';
-import { TIMEOUTS, ERROR_MESSAGES } from '@/common/constants';
+import { ERROR_MESSAGES } from '@/common/constants';
 import { applyFocus } from '../focus-policy';
 
 const PING_TIMEOUT_MS = 300;
@@ -127,6 +127,20 @@ export abstract class BaseBrowserToolExecutor implements ToolExecutor {
     } catch {
       throw new Error(`${ERROR_MESSAGES.TAB_NOT_FOUND}: ${tabId}`);
     }
+  }
+
+  /**
+   * Validate an optional tabId argument. Omitted means "use the active tab";
+   * any provided value must be a concrete non-negative integer. Invalid values
+   * (null, strings, NaN, ...) are rejected rather than silently falling back
+   * to the active tab.
+   */
+  protected parseOptionalTabId(value: unknown): number | undefined {
+    if (value === undefined) return undefined;
+    if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) {
+      throw new Error('tabId must be a non-negative integer');
+    }
+    return value;
   }
 
   /**

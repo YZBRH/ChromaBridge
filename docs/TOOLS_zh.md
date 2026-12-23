@@ -3,7 +3,7 @@
 > 由 `node scripts/generate-tools-doc.mjs` 从 `packages/shared/src/tools.ts` 生成。
 > 请勿手工编辑。工具数量与描述来自当前构建，描述文本为注册表中的英文原文。
 
-工具总数：**52**
+工具总数：**57**
 
 每个浏览器工具还接受一个可选的 `instanceId`（下表未列出）：
 来自 `chrome_list_instances` 的 UUID、`'background'`（托管浏览器）或 `'user'`（最新的用户浏览器）。省略时使用托管浏览器。
@@ -11,7 +11,7 @@
 工具分档（`--tool-profile`）：
 
 - **minimal**：9 个工具
-- **core**：24 个工具
+- **core**：27 个工具
 
 ---
 
@@ -21,16 +21,20 @@ Manage isolated background browsers. Temporary profiles are removed on stop unle
 
 _标记: 幂等_
 
-| 参数            | 类型    | 必填 | 说明                                                                             |
-| --------------- | ------- | ---- | -------------------------------------------------------------------------------- |
-| `action`        | string  |      | status \| start \| stop (default: `"status"`)                                    |
-| `mode`          | string  |      | private (default, headless) or regular; persistence needs profile/retainProfile. |
-| `headless`      | boolean |      | Override window visibility for this start.                                       |
-| `profile`       | string  |      | Named persistent profile (retained).                                             |
-| `count`         | integer |      | Start count. (default: `1`)                                                      |
-| `retainProfile` | boolean |      | Keep each profile after stop. (default: `false`)                                 |
-| `id`            | string  |      | Stop one managed instance by instanceId.                                         |
-| `all`           | boolean |      | Stop all managed instances.                                                      |
+| 参数            | 类型    | 必填 | 说明                                                                                                                                |
+| --------------- | ------- | ---- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `action`        | string  |      | status \| start \| stop (default: `"status"`)                                                                                       |
+| `mode`          | string  |      | private (default, headless) or regular; persistence needs profile/retainProfile.                                                    |
+| `headless`      | boolean |      | Override window visibility for this start.                                                                                          |
+| `stealth`       | boolean |      | Opt-in anti-detection launch hardening (real UA, randomized window, AutomationControlled disabled, locale/timezone). Default false. |
+| `timezone`      | string  |      | Stealth IANA timezone (e.g. America/New_York); defaults to system.                                                                  |
+| `locale`        | string  |      | Stealth locale (e.g. en-US); defaults to system.                                                                                    |
+| `userAgent`     | string  |      | Explicit stealth User-Agent override (stealth mode only; printable ASCII, max 512 chars).                                           |
+| `profile`       | string  |      | Named persistent profile (retained).                                                                                                |
+| `count`         | integer |      | Start count. (default: `1`)                                                                                                         |
+| `retainProfile` | boolean |      | Keep each profile after stop. (default: `false`)                                                                                    |
+| `id`            | string  |      | Stop one managed instance by instanceId.                                                                                            |
+| `all`           | boolean |      | Stop all managed instances.                                                                                                         |
 
 ---
 
@@ -109,6 +113,7 @@ _标记: 开放网络_
 | `nth`               | number  |      | Match index for label lookup (0-based). (default: `0`)                                                                                       |
 | `caseInsensitive`   | boolean |      | Case-insensitive label matching. (default: `false`)                                                                                          |
 | `strategy`          | string  |      | Click dispatch: events = MouseEvent sequence; native = element.click(); events+native = both. Coordinates ignore this. (default: `"events"`) |
+| `trusted`           | boolean |      | Use CDP Input.dispatchMouseEvent so the page sees isTrusted=true (top-level frame only). Overrides strategy. (default: `false`)              |
 | `coordinates`       | object  |      | Viewport coordinates to click at.                                                                                                            |
 | `double`            | boolean |      | Perform double click.                                                                                                                        |
 | `button`            | string  |      | Mouse button (default left).                                                                                                                 |
@@ -221,6 +226,112 @@ _标记: 破坏性, 幂等_
 | `includeValues`  | boolean |      | Include cookie values in results. (default: `false`) |
 | `limit`          | number  |      | Max cookies to return. (default: `100`)              |
 | `offset`         | number  |      | Start offset for pagination. (default: `0`)          |
+
+---
+
+## `chrome_debugger_breakpoint`
+
+Manage JS breakpoints via CDP: add/remove/list url, script, xhr, dom, event, exception or function breakpoints.
+
+| 参数           | 类型    | 必填 | 说明                                              |
+| -------------- | ------- | ---- | ------------------------------------------------- |
+| `action`       | string  | yes  | add \| remove \| list                             |
+| `tabId`        | number  |      | Tab ID (active default; set if silent).           |
+| `type`         | string  |      | Breakpoint type for add/remove.                   |
+| `breakpointId` | string  |      | Breakpoint id for remove.                         |
+| `all`          | boolean |      | Remove all breakpoints for the tab.               |
+| `url`          | string  |      | URL (url/xhr) or script URL substring.            |
+| `urlRegex`     | string  |      | URL regex (type=url).                             |
+| `scriptId`     | string  |      | Script id (type=script or remove by id).          |
+| `text`         | string  |      | Script URL or source text to match (type=script). |
+| `lineNumber`   | number  |      | 0-based line number.                              |
+| `columnNumber` | number  |      | 0-based column number.                            |
+| `condition`    | string  |      | Breakpoint condition expression.                  |
+| `nodeId`       | number  |      | DOM node id (type=dom).                           |
+| `selector`     | string  |      | CSS selector resolved to nodeId (type=dom).       |
+| `mutationType` | string  |      | DOM mutation type.                                |
+| `eventName`    | string  |      | Event name (type=event).                          |
+| `targetName`   | string  |      | Optional event target name.                       |
+| `state`        | string  |      | Pause-on-exceptions state.                        |
+| `expression`   | string  |      | Function expression (type=function).              |
+
+---
+
+## `chrome_debugger_control`
+
+Control paused JS execution via CDP: status, wait for pause, pause, resume, step, or stop (clears breakpoints + resumes).
+
+| 参数        | 类型   | 必填 | 说明                                                                            |
+| ----------- | ------ | ---- | ------------------------------------------------------------------------------- |
+| `action`    | string | yes  | status \| wait \| pause \| resume \| step_over \| step_into \| step_out \| stop |
+| `tabId`     | number |      | Tab ID (active default; set if silent).                                         |
+| `timeoutMs` | number |      | Wait timeout (ms, max 110000). (default: `30000`)                               |
+
+---
+
+## `chrome_debugger_inspect`
+
+Inspect a debugger-paused JS frame: frames, scopes, scope_props, or evaluate in call frame.
+
+| 参数                    | 类型    | 必填 | 说明                                                                                             |
+| ----------------------- | ------- | ---- | ------------------------------------------------------------------------------------------------ |
+| `action`                | string  | yes  | frames \| scopes \| scope_props \| evaluate                                                      |
+| `tabId`                 | number  |      | Tab ID (active default; set if silent).                                                          |
+| `callFrameId`           | string  |      | Paused call frame id (default first frame).                                                      |
+| `frameIndex`            | number  |      | Call frame index (default 0). (default: `0`)                                                     |
+| `scopeIndex`            | number  |      | Scope index for scope_props. (default: `0`)                                                      |
+| `objectId`              | string  |      | Remote objectId for scope_props.                                                                 |
+| `expression`            | string  |      | JS expression for evaluate.                                                                      |
+| `returnByValue`         | boolean |      | (default: `false`)                                                                               |
+| `awaitPromise`          | boolean |      | Return a fulfilled promise result (pending awaits stay pending while paused). (default: `false`) |
+| `throwOnSideEffect`     | boolean |      | (default: `false`)                                                                               |
+| `silent`                | boolean |      | (default: `false`)                                                                               |
+| `generatePreview`       | boolean |      | (default: `true`)                                                                                |
+| `includeCommandLineAPI` | boolean |      | (default: `false`)                                                                               |
+| `objectGroup`           | string  |      |                                                                                                  |
+| `ownProperties`         | boolean |      | (default: `true`)                                                                                |
+| `offset`                | number  |      | (default: `0`)                                                                                   |
+| `limit`                 | number  |      | Max properties/frames returned. (default: `50`)                                                  |
+
+---
+
+## `chrome_debugger_save_script`
+
+Save a script source (scriptId or url) to a file via bridge uploads or downloads; format=true beautifies.
+
+| 参数         | 类型    | 必填 | 说明                                                                      |
+| ------------ | ------- | ---- | ------------------------------------------------------------------------- |
+| `tabId`      | number  |      | Tab ID (active default; set if silent).                                   |
+| `scriptId`   | string  |      | Script id to save.                                                        |
+| `url`        | string  |      | Script URL (exact or substring) to save.                                  |
+| `format`     | boolean |      | Beautify source before saving (lightweight formatter). (default: `false`) |
+| `indentSize` | number  |      | (default: `2`)                                                            |
+| `fileName`   | string  |      | Basename for the saved file (optional).                                   |
+
+---
+
+## `chrome_debugger_script`
+
+List, regex-search or read parsed JS sources by scriptId/url; search returns line/column matches. Attaches the CDP debugger.
+
+_标记: 幂等_
+
+| 参数          | 类型    | 必填 | 说明                                                     |
+| ------------- | ------- | ---- | -------------------------------------------------------- |
+| `action`      | string  | yes  | list \| search \| get                                    |
+| `tabId`       | number  |      | Tab ID (active default; set if silent).                  |
+| `urlContains` | string  |      | Filter scripts by URL substring (or regex).              |
+| `regex`       | boolean |      | Treat urlContains as regex. (default: `false`)           |
+| `scriptId`    | string  |      | Restrict to / read this scriptId.                        |
+| `url`         | string  |      | Script URL (exact or substring) for get.                 |
+| `query`       | string  |      | Regex (or literal) source search query.                  |
+| `literal`     | boolean |      | Treat query as literal text. (default: `false`)          |
+| `ignoreCase`  | boolean |      | (default: `false`)                                       |
+| `urlRegex`    | boolean |      | Treat urlContains as regex in search. (default: `false`) |
+| `offset`      | number  |      | (default: `0`)                                           |
+| `limit`       | number  |      | Max results (list/search). (default: `50`)               |
+| `maxMatches`  | number  |      | Max matches scanned per search. (default: `2000`)        |
+| `maxBytes`    | number  |      | Max source bytes returned by get. (default: `204800`)    |
 
 ---
 
@@ -508,12 +619,14 @@ Add, remove or list scripts that run before page load in a tab. Applies on the n
 
 _标记: 开放网络_
 
-| 参数     | 类型   | 必填 | 说明                                    |
-| -------- | ------ | ---- | --------------------------------------- |
-| `action` | string | yes  | add \| remove \| list                   |
-| `tabId`  | number |      | Tab ID (active default; set if silent). |
-| `id`     | string |      | Script id for action="remove".          |
-| `script` | string |      | Script source for action=add.           |
+| 参数             | 类型    | 必填 | 说明                                                          |
+| ---------------- | ------- | ---- | ------------------------------------------------------------- |
+| `action`         | string  | yes  | add \| remove \| list                                         |
+| `tabId`          | number  |      | Tab ID (active default; set if silent).                       |
+| `id`             | string  |      | Script id for action="remove".                                |
+| `script`         | string  |      | Script source for action=add.                                 |
+| `world`          | string  |      | Execution world (default MAIN). (default: `"MAIN"`)           |
+| `runImmediately` | boolean |      | Also run in existing contexts immediately. (default: `false`) |
 
 ---
 
@@ -583,31 +696,34 @@ _标记: 开放网络_
 
 ## `chrome_network_capture`
 
-Start/stop network capture, or export_har/import_har (HAR 1.2). needResponseBody uses the Debugger API and may conflict with DevTools; it also captures WebSocket frames and detects GraphQL operations.
+Start/stop network capture, or export_har/import_har (HAR 1.2). Default webRequest; needResponseBody or WS options (includeWebSockets:true, analyze_ws, fullFrames, ws_analysis_*) use the Debugger API (may conflict with DevTools). WS frames are debugger-only; captures initiators, GraphQL and WS analysis.
 
 _标记: 开放网络_
 
-| 参数                 | 类型          | 必填 | 说明                                                                                                                     |
-| -------------------- | ------------- | ---- | ------------------------------------------------------------------------------------------------------------------------ |
-| `action`             | string        | yes  | start \| stop \| export_har \| import_har                                                                                |
-| `needResponseBody`   | boolean       |      | Capture response bodies via the Debugger API.                                                                            |
-| `url`                | string        |      | URL to capture; defaults to the active tab.                                                                              |
-| `tabId`              | number        |      | Tab ID (active default; set if silent).                                                                                  |
-| `maxCaptureTime`     | number        |      | Maximum capture time in milliseconds (default: 180000)                                                                   |
-| `inactivityTimeout`  | number        |      | Stop after inactivity in milliseconds (default: 60000). Set 0 to disable.                                                |
-| `includeStatic`      | boolean       |      | Include static resources like images/scripts/styles (default: false)                                                     |
-| `maxBodyBytes`       | number        |      | Max bytes per captured body. (default: `8192`)                                                                           |
-| `maxTotalBytes`      | number        |      | Max total captured body bytes. (default: `262144`)                                                                       |
-| `fullBodies`         | boolean       |      | Return full bodies, overriding limits. (default: `false`)                                                                |
-| `includeWebSockets`  | boolean       |      | Debugger backend: capture WebSocket sessions and frames. The webRequest backend cannot observe frames. (default: `true`) |
-| `maxFrameBytes`      | number        |      | Per-frame retained text payload cap in bytes. (default: `2048`)                                                          |
-| `maxTotalFrameBytes` | number        |      | Total retained WebSocket payload cap in bytes for the capture. (default: `262144`)                                       |
-| `fullFrames`         | boolean       |      | Keep full text/binary frames (still bounded by maxTotalFrameBytes). (default: `false`)                                   |
-| `har`                | object        |      | import_har: inline HAR 1.2 object (max 5 MB).                                                                            |
-| `filePath`           | string        |      | import_har: bridge-allowlisted HAR path.                                                                                 |
-| `fileUrl`            | string        |      | import_har: HTTPS URL downloaded into bridge uploads first.                                                              |
-| `select`             | array<string> |      | Field paths to keep (dots; [] for lists).                                                                                |
-| `omit`               | array<string> |      |                                                                                                                          |
+| 参数                 | 类型          | 必填 | 说明                                                                                                                                       |
+| -------------------- | ------------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `action`             | string        | yes  | start \| stop \| export_har \| import_har                                                                                                  |
+| `needResponseBody`   | boolean       |      | Capture response bodies via the Debugger API.                                                                                              |
+| `url`                | string        |      | URL to capture; defaults to the active tab.                                                                                                |
+| `tabId`              | number        |      | Tab ID (active default; set if silent).                                                                                                    |
+| `maxCaptureTime`     | number        |      | Maximum capture time in milliseconds (default: 180000)                                                                                     |
+| `inactivityTimeout`  | number        |      | Stop after inactivity in milliseconds (default: 60000). Set 0 to disable.                                                                  |
+| `includeStatic`      | boolean       |      | Include static resources like images/scripts/styles (default: false)                                                                       |
+| `maxBodyBytes`       | number        |      | Max bytes per captured body. (default: `8192`)                                                                                             |
+| `maxTotalBytes`      | number        |      | Max total captured body bytes. (default: `262144`)                                                                                         |
+| `fullBodies`         | boolean       |      | Return full bodies, overriding limits. (default: `false`)                                                                                  |
+| `includeWebSockets`  | boolean       |      | Capture WebSocket sessions and frames. Setting true auto-selects the debugger backend; webRequest cannot observe frames. (default: `true`) |
+| `maxFrameBytes`      | number        |      | Per-frame retained text payload cap in bytes. Auto-selects the debugger backend. (default: `2048`)                                         |
+| `maxTotalFrameBytes` | number        |      | Total retained WebSocket payload cap in bytes for the capture. Auto-selects the debugger backend. (default: `262144`)                      |
+| `fullFrames`         | boolean       |      | Keep full text/binary frames (bounded by maxTotalFrameBytes). Auto-selects the debugger backend. (default: `false`)                        |
+| `analyze_ws`         | boolean       |      | Add WebSocket payload pattern/JSON-field analysis. Auto-selects the debugger backend. (default: `false`)                                   |
+| `ws_analysis_filter` | string        |      | Substring or /regex/ payload filter for WS analysis. Auto-selects the debugger backend.                                                    |
+| `ws_analysis_limit`  | number        |      | Max WS analysis pattern groups. Auto-selects the debugger backend. (default: `20`)                                                         |
+| `har`                | object        |      | import_har: inline HAR 1.2 object (max 5 MB).                                                                                              |
+| `filePath`           | string        |      | import_har: bridge-allowlisted HAR path.                                                                                                   |
+| `fileUrl`            | string        |      | import_har: HTTPS URL downloaded into bridge uploads first.                                                                                |
+| `select`             | array<string> |      | Field paths to keep (dots; [] for lists).                                                                                                  |
+| `omit`               | array<string> |      |                                                                                                                                            |
 
 ---
 

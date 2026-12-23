@@ -35,15 +35,16 @@
 
 ## 功能
 
-### 52 个浏览器工具
+### 57 个浏览器工具
 
 - **浏览器与实例管理**：标签页/窗口管理、切换与关闭、跨标签页上下文、最多 8 个独立隔离后台浏览器（默认临时 profile，停止即删除，可显式保留 profile），以及 `chrome_batch` 在最多 8 个实例上并行执行同一工具。
 - **页面读取与脚本**：以无障碍树读取页面并返回可操作 ref、读取页面文本/HTML、CSS 命中的规则与计算样式、axe-core 无障碍审计 / DOM 快照与 diff、控制台捕获、JavaScript 执行。
+- **JS 逆向与断点调试**：通过 CDP 设置 `url` / `script` / `xhr` / `dom` / `event` / `exception` / `function` 断点，暂停后 `wait` / `resume` / 单步控制并返回精简暂停快照，检查调用帧作用域/属性并在指定帧上 `evaluateOnCallFrame`；支持脚本列表、源码正则搜索、读取与保存（可选美化）。调试会话按标签页复用，暂停态免于通用超时 detach（5 分钟 TTL 自动恢复 + keepalive），空闲自动关闭；跨域 OOPIF/iframe 断点与 Service Worker 重启后的断点状态不保留。
 - **交互与输入**：按标签/选择器/ref/坐标点击，表单填充（`chrome_fill_form` 支持 probe 与 dryRun）、键盘、悬停、滚动、文件上传与人工接管元素选择。点击与填充会等待元素可见、稳定、可用且可命中，失败返回结构化原因。
 - **截图与媒体**：页面/元素截图（14 个设备预设）、`chrome_computer` 交互循环、GIF 录制与 PDF 打印。
-- **网络、代理与隐私**：HAR 1.2 捕获/导出/导入、WebSocket 帧、GraphQL 操作、网络 Mock、持久化请求头/重定向规则、代理服务器/代理链/代理池/分流规则、WebRTC IP 泄露防护。
+- **网络、代理与隐私**：HAR 1.2 捕获/导出/导入、WebSocket 帧、GraphQL 操作、精简 `initiator` 请求发起调用栈、可选 WebSocket payload 模式/JSON 字段分析（`analyze_ws`）、网络 Mock、持久化请求头/重定向规则、代理服务器/代理链/代理池/分流规则、WebRTC IP 泄露防护。
 - **模拟、存储与数据**：视口/UA/地理位置/时区/媒体/网络/CPU 覆盖，localStorage/sessionStorage/IndexedDB、Cookie、历史记录与书签管理。
-- **工具集与用户脚本**：技术栈识别、持久化 User-Agent 覆盖、用户脚本管理、页面加载前 init 脚本、页面内可视化编辑器。
+- **工具集与用户脚本**：技术栈识别、持久化 User-Agent 覆盖、用户脚本管理、页面加载前 init 脚本（`MAIN`/`ISOLATED` world、`runImmediately`）、页面内可视化编辑器。
 - **等待、对话框与标注**：等待选择器/文本/URL/加载、alert/confirm/prompt 处理、下载等待、元素选择器与已保存元素标注。
 - **性能**：启动/停止/分析性能 trace 与洞察。
 - **工具分档**：`minimal` / `core` / `full` 控制 `tools/list` 体积；标注只读/破坏性工具，裁剪只读/禁用工具，并用紧凑 JSON 结果预算（`CHROME_MCP_MAX_RESULT_BYTES`，默认 512 KiB）及各工具分页参数控制响应大小。完整列表见 [工具参考](docs/TOOLS_zh.md)。
@@ -54,7 +55,7 @@
 
 ### 零安装单文件转发器
 
-单个 `chromabridge-bridge.mjs`（约 1.14 MB，零 npm 依赖）即可通过 stdio 或 Streamable HTTP 暴露扩展能力：
+单个 `chromabridge-bridge.mjs`（约 1.16 MB，零 npm 依赖）即可通过 stdio 或 Streamable HTTP 暴露扩展能力：
 
 - `--stdio` 供拉起子进程的 MCP 客户端使用；`http://127.0.0.1:12307/mcp`（以及 `/sse`、`/messages`）供 Streamable HTTP 客户端使用。
 - 一个配对码同时保护扩展↔转发器 WebSocket 与本机 HTTP MCP 端点；通过 `CHROME_MCP_BRIDGE_TOKEN` 或 `Authorization: Bearer` 传递，绝不要放进 URL。
@@ -98,7 +99,7 @@
 
 ### 精简与提速
 
-v1.0.1 发布包为 **2.82 MB** 扩展 zip（79 个文件，解压 10.38 MB）与 **1.14 MB** 零依赖单文件转发器。布局引擎由 ELK 换为 dagre；`read_page` 读取 2 万行页面从 25.3s 降至 62ms（单次遍历最多 4,000 行、20,000 访问节点预算、属性截断 160 字符、响应上限 256 KiB）；截图约 43–70ms，burst 超时 0。
+v1.0.1 发布包为 **2.86 MB** 扩展 zip（80 个文件，解压 10.52 MB）与 **1.16 MB** 零依赖单文件转发器。布局引擎由 ELK 换为 dagre；`read_page` 读取 2 万行页面从 25.3s 降至 62ms（单次遍历最多 4,000 行、20,000 访问节点预算、属性截断 160 字符、响应上限 256 KiB）；截图约 43–70ms，burst 超时 0。
 
 ### 与同类方案对比
 
@@ -175,7 +176,7 @@ v1.0.1 发布包为 **2.82 MB** 扩展 zip（79 个文件，解压 10.38 MB）�
 
 ### 后台浏览器与扩展路径
 
-默认情况下转发器还会托管一个静默后台 Chromium 实例，避免工具调用打扰日常浏览器（省略 `instanceId` 即路由到该实例；传 `instanceId: "user"` 指定已配对的浏览器）。不在仓库目录运行转发器时，请通过 `CHROME_MCP_BROWSER_PATH`（或 `--browser-path`）指定 Chromium 可执行文件，通过 `CHROME_MCP_EXTENSION_PATH`（或 `--extension-path`）指定解压扩展目录。托管浏览器使用 `--remote-debugging-pipe`（不开放 TCP DevTools 端口），临时 profile 在停止/空闲/崩溃/转发器退出时删除，除非设置 `profile`/`retainProfile`。若启用后台浏览却无法启动，调用会失败并返回可操作错误，不会静默使用主浏览器；用 `--no-background`（`CHROME_MCP_BACKGROUND=0`）可改变默认路由。WSL2（Linux 转发器 + Windows Chrome）配置见 [`docs/TROUBLESHOOTING_zh.md`](docs/TROUBLESHOOTING_zh.md) 与发布版使用说明。
+默认情况下转发器还会托管一个静默后台 Chromium 实例，避免工具调用打扰日常浏览器（省略 `instanceId` 即路由到该实例；传 `instanceId: "user"` 指定已配对的浏览器）。不在仓库目录运行转发器时，请通过 `CHROME_MCP_BROWSER_PATH`（或 `--browser-path`）指定 Chromium 可执行文件，通过 `CHROME_MCP_EXTENSION_PATH`（或 `--extension-path`）指定解压扩展目录。托管浏览器使用 `--remote-debugging-pipe`（不开放 TCP DevTools 端口），临时 profile 在停止/空闲/崩溃/转发器退出时删除，除非设置 `profile`/`retainProfile`。若启用后台浏览却无法启动，调用会失败并返回可操作错误，不会静默使用主浏览器；用 `--no-background`（`CHROME_MCP_BACKGROUND=0`）可改变默认路由。运行 `node chromabridge-bridge.mjs doctor` 可列出检测到的 Chrome/Chromium/Edge 与版本及路径建议（品牌版 Chrome 可能忽略 `--load-extension`，优先 Chromium 或 Chrome for Testing 并设置 `CHROME_MCP_BROWSER_PATH`）。WSL2（Linux 转发器 + Windows Chrome）配置见 [`docs/TROUBLESHOOTING_zh.md`](docs/TROUBLESHOOTING_zh.md) 与发布版使用说明。反检测加固为显式开启：`chrome_background_browser` 的 `action: "start"` 传 `stealth: true`（或启动转发器时加 `--stealth` / `CHROME_MCP_STEALTH=1`，并可配 `timezone`/`locale`/`userAgent` 或 `CHROME_MCP_STEALTH_TIMEZONE`/`CHROME_MCP_STEALTH_LOCALE`/`CHROME_MCP_STEALTH_USER_AGENT`；非法 IANA/BCP 47/User-Agent 值会被拒绝），会去除 `HeadlessChrome` User-Agent、随机化桌面窗口尺寸并让无头 screen 与其一致、去掉 `--disable-gpu` 并加入 `--disable-blink-features=AutomationControlled`；默认行为保持不变。`chrome_click_element` 也支持 `trusted: true`，通过 CDP 派发鼠标事件（`isTrusted=true`，仅顶层 frame；可信点击按 window 串行化、失败时也恢复原活动标签页，并在 debugger 附加后解析坐标）。高风控站点建议优先用 `instanceId: "user"` 驱动真实已登录浏览器（需扩展在线，不能 headless）。
 
 ### Agent 上手
 
@@ -242,7 +243,7 @@ pnpm agent:init -- --dir /path/to/project
 | 文档                                                                                | 内容                                       |
 | ----------------------------------------------------------------------------------- | ------------------------------------------ |
 | [架构设计](docs/ARCHITECTURE_zh.md) · [Architecture](docs/ARCHITECTURE.md)          | 系统设计、数据流、路由、安全模型与构建产物 |
-| [工具列表](docs/TOOLS_zh.md) · [Tools](docs/TOOLS.md)                               | 52 个 MCP 工具完整参考（自动生成）         |
+| [工具列表](docs/TOOLS_zh.md) · [Tools](docs/TOOLS.md)                               | 57 个 MCP 工具完整参考（自动生成）         |
 | [Agent 指南](docs/AGENT_GUIDE.md)                                                   | Agent 如何路由与使用霁桥                   |
 | [用户脚本编写手册](docs/USERSCRIPT_GUIDE.md)                                        | `.user.js` 元数据、GM API 与内置安装页     |
 | [Web 工具集](docs/WEB_TOOLKIT.md)                                                   | 网络调试、技术识别、代理池与 WebRTC 隐私   |
@@ -272,9 +273,10 @@ pnpm test               # 扩展 + 转发器单元测试
 pnpm typecheck
 pnpm lint
 pnpm check:version
+pnpm sync:release      # 构建并 zip 后同步到 gitignored 的 releases/vX.Y.Z
 ```
 
-v1.0.1 测试结果：扩展 **152 个测试文件 / 1,646 通过 + 1 跳过**，转发器 **15 套件 / 362 通过**，agent-guide **12/12**，版本检查 **5/5**。项目结构、测试约定、提交钩子与发布步骤见 [`docs/CONTRIBUTING_zh.md`](docs/CONTRIBUTING_zh.md)。欢迎提交 Issue 与 PR。
+v1.0.1 测试结果：扩展 **161 个测试文件 / 1,738 通过 + 1 跳过**，转发器 **18 套件 / 402 通过**，agent-guide **12/12**，版本检查 **8/8**，sync-release **7/7**。项目结构、测试约定、提交钩子与发布步骤见 [`docs/CONTRIBUTING_zh.md`](docs/CONTRIBUTING_zh.md)。欢迎提交 Issue 与 PR。
 
 ---
 

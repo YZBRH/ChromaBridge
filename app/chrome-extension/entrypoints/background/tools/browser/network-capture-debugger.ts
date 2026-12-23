@@ -11,6 +11,12 @@ import {
   type CaptureBodyValue,
 } from './network-capture-budget';
 import { applyGraphqlDetection, type GraphqlInfo } from './network-graphql';
+import { compactInitiator, type CompactInitiator } from './network-initiator';
+import {
+  analyzeWebSocketSnapshot,
+  type WsAnalysisOptions,
+  type WsAnalysisResult,
+} from './network-ws-analysis';
 import {
   buildCompletedCaptureToolResult,
   getLatestAutoStoppedCapture,
@@ -40,6 +46,9 @@ interface NetworkDebuggerStartToolParams {
   maxFrameBytes?: number; // Per-frame retained text cap (default 2048)
   maxTotalFrameBytes?: number; // Total retained frame bytes (default 262144)
   fullFrames?: boolean; // Keep full text/binary frames, bounded by the total cap
+  analyze_ws?: boolean; // Add WebSocket payload pattern/JSON-field analysis
+  ws_analysis_filter?: string; // Substring or /regex/ payload filter
+  ws_analysis_limit?: number; // Max pattern groups (default 20)
 }
 
 interface NetworkDebuggerStopOptions extends CaptureBodyBudgetOptions {
@@ -48,6 +57,9 @@ interface NetworkDebuggerStopOptions extends CaptureBodyBudgetOptions {
   maxFrameBytes?: number;
   maxTotalFrameBytes?: number;
   fullFrames?: boolean;
+  analyze_ws?: boolean;
+  ws_analysis_filter?: string;
+  ws_analysis_limit?: number;
 }
 
 // Network request object interface
@@ -82,10 +94,11 @@ interface NetworkRequestInfo {
   bodyTruncated?: boolean;
   /** Compact GraphQL metadata detected from request/response bodies. */
   graphql?: GraphqlInfo;
+  /** Compact initiator stack from Network.requestWillBeSent. */
+  initiator?: CompactInitiator;
   [key: string]: any; // Allow other properties from debugger events
 }
 
-const DEBUGGER_PROTOCOL_VERSION = '1.3';
 const MAX_RESPONSE_BODY_SIZE_BYTES = 1 * 1024 * 1024; // 1MB
 const DEFAULT_MAX_CAPTURE_TIME_MS = 3 * 60 * 1000; // 3 minutes
 const DEFAULT_INACTIVITY_TIMEOUT_MS = 60 * 1000; // 1 minute
@@ -164,6 +177,7 @@ class NetworkDebuggerStartTool extends BaseBrowserToolExecutor {
         includeStatic: openerCaptureInfo.includeStatic,
         bodyBudget: openerCaptureInfo.bodyBudget,
         webSocketOptions: openerCaptureInfo.webSocketOptions,
+        wsAnalysisOptions: openerCaptureInfo.wsAnalysisOptions,
       });
 
       console.log(`NetworkDebuggerStartTool: Successfully extended capture to new tab ${newTabId}`);
@@ -185,10 +199,17 @@ class NetworkDebuggerStartTool extends BaseBrowserToolExecutor {
       includeStatic: boolean;
       bodyBudget?: CaptureBodyBudgetOptions;
       webSocketOptions?: WebSocketCaptureOptions;
+      wsAnalysisOptions?: { enabled: boolean; filter?: string; limit?: number };
     },
   ): Promise<void> {
-    const { maxCaptureTime, inactivityTimeout, includeStatic, bodyBudget, webSocketOptions } =
-      options;
+    const {
+      maxCaptureTime,
+      inactivityTimeout,
+      includeStatic,
+      bodyBudget,
+      webSocketOptions,
+      wsAnalysisOptions,
+    } = options;
 
     // If already capturing, stop first
     if (this.captureData.has(tabId)) {
@@ -229,6 +250,7 @@ class NetworkDebuggerStartTool extends BaseBrowserToolExecutor {
         includeStatic,
         bodyBudget,
         webSocketOptions,
+        wsAnalysisOptions,
         websockets: new WebSocketCapture(webSocketOptions),
         requests: {},
         limitReached: false,
@@ -292,7 +314,7 @@ class NetworkDebuggerStartTool extends BaseBrowserToolExecutor {
         this.handleResponseReceived(tabId, params);
         break;
       case 'Network.loadingFinished':
-        this.handleLoadingFinished(tabId, params);
+        void this.handleLoadingFinished(tabId, params);
         break;
       case 'Network.loadingFailed':
         this.handleLoadingFailed(tabId, params);
@@ -343,7 +365,7 @@ class NetworkDebuggerStartTool extends BaseBrowserToolExecutor {
       console.log(
         `NetworkDebuggerStartTool: No activity for ${inactiveTime}ms (threshold: ${captureInfo.inactivityTimeout}ms), stopping capture for tab ${tabId}`,
       );
-      this.stopCaptureByInactivity(tabId);
+      void this.stopCaptureByInactivity(tabId);
     } else {
       // Reschedule check for the remaining time, this handles system sleep or other interruptions
       const remainingTime = Math.max(0, captureInfo.inactivityTimeout - inactiveTime);
@@ -409,6 +431,7 @@ class NetworkDebuggerStartTool extends BaseBrowserToolExecutor {
     if (!captureInfo) return;
 
     const { requestId, request, timestamp, type, loaderId, frameId } = params;
+    const initiator = compactInitiator(params.initiator);
 
     // Initial filtering by URL (ads, analytics) and extension (if !includeStatic)
     if (
@@ -444,6 +467,9 @@ class NetworkDebuggerStartTool extends BaseBrowserToolExecutor {
       if (request.postData) {
         captureInfo.requests[requestId].requestBody = request.postData;
       }
+      if (initiator) {
+        captureInfo.requests[requestId].initiator = initiator;
+      }
       // console.log(`NetworkDebuggerStartTool: Captured request for tab ${tabId}: ${request.method} ${request.url}`);
     } else {
       // This could be a redirect. Update URL and other relevant fields.
@@ -455,6 +481,7 @@ class NetworkDebuggerStartTool extends BaseBrowserToolExecutor {
       if (request.headers) existingRequest.requestHeaders = request.headers;
       if (request.postData) existingRequest.requestBody = request.postData;
       else delete existingRequest.requestBody;
+      if (initiator) existingRequest.initiator = initiator;
     }
   }
 
@@ -718,6 +745,15 @@ class NetworkDebuggerStartTool extends BaseBrowserToolExecutor {
         : emptyWebSocketSnapshot(captureInfo.webSocketOptions?.includeWebSockets !== false);
       const commonRequestHeaders = this.analyzeCommonHeaders(allRequests, 'requestHeaders');
       const commonResponseHeaders = this.analyzeCommonHeaders(allRequests, 'responseHeaders');
+      const wsAnalysisOptions: WsAnalysisOptions = {
+        filter: bodyBudget?.ws_analysis_filter ?? captureInfo.wsAnalysisOptions?.filter,
+        limit: bodyBudget?.ws_analysis_limit ?? captureInfo.wsAnalysisOptions?.limit,
+      };
+      const wantWsAnalysis =
+        bodyBudget?.analyze_ws === true || captureInfo.wsAnalysisOptions?.enabled === true;
+      const websocketAnalysis: WsAnalysisResult | undefined = wantWsAnalysis
+        ? analyzeWebSocketSnapshot(webSocketSnapshot, wsAnalysisOptions)
+        : undefined;
 
       const processedRequests = allRequests.map((req) => {
         const finalReq: Partial<NetworkRequestInfo> &
@@ -791,6 +827,7 @@ class NetworkDebuggerStartTool extends BaseBrowserToolExecutor {
         tabTitle: captureInfo.tabTitle,
         ...bodyBudgetTotals,
         ...webSocketSnapshot,
+        ...(websocketAnalysis ? { websocketAnalysis } : {}),
       };
 
       console.log(
@@ -932,6 +969,9 @@ class NetworkDebuggerStartTool extends BaseBrowserToolExecutor {
       maxFrameBytes,
       maxTotalFrameBytes,
       fullFrames,
+      analyze_ws,
+      ws_analysis_filter,
+      ws_analysis_limit,
     } = args;
 
     console.log(
@@ -992,6 +1032,11 @@ class NetworkDebuggerStartTool extends BaseBrowserToolExecutor {
             maxTotalFrameBytes,
             fullFrames,
           },
+          wsAnalysisOptions: {
+            enabled: analyze_ws === true,
+            filter: ws_analysis_filter,
+            limit: ws_analysis_limit,
+          },
         });
       } catch (error: any) {
         return createErrorResponse(
@@ -1016,6 +1061,7 @@ class NetworkDebuggerStartTool extends BaseBrowserToolExecutor {
               maxFrameBytes: maxFrameBytes ?? DEFAULT_MAX_WS_FRAME_BYTES,
               maxTotalFrameBytes: maxTotalFrameBytes ?? DEFAULT_MAX_TOTAL_WS_FRAME_BYTES,
               fullFrames: fullFrames === true,
+              analyze_ws: analyze_ws === true,
             }),
           },
         ],
@@ -1194,6 +1240,9 @@ class NetworkDebuggerStopTool extends BaseBrowserToolExecutor {
             websocketBytes: resultData.websocketBytes || 0,
             websocketTruncatedFrames: resultData.websocketTruncatedFrames || 0,
             websocketErrors: resultData.websocketErrors || 0,
+            ...(resultData.websocketAnalysis
+              ? { websocketAnalysis: resultData.websocketAnalysis }
+              : {}),
           }),
         },
       ],

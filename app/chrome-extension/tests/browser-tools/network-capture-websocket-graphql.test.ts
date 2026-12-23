@@ -531,3 +531,133 @@ describe('debugger capture integration', () => {
     expect(parsed.websocketReceivedFrameCount).toBe(1);
   });
 });
+
+describe('debugger capture initiator and WS analysis', () => {
+  async function startCapture(tabId: number, wsAnalysisOptions?: Record<string, any>) {
+    await (networkDebuggerStartTool as any).startCaptureForTab(tabId, {
+      maxCaptureTime: 0,
+      inactivityTimeout: 0,
+      includeStatic: false,
+      wsAnalysisOptions,
+    });
+    return networkDebuggerStartTool as any;
+  }
+
+  it('stores and outputs compact initiator stacks on captured requests', async () => {
+    const tool = await startCapture(601);
+    tool.handleDebuggerEvent({ tabId: 601 }, 'Network.requestWillBeSent', {
+      requestId: 'r-init',
+      timestamp: 10,
+      type: 'XHR',
+      request: { url: 'https://api.example.com/submit', method: 'POST', headers: {} },
+      initiator: {
+        type: 'script',
+        url: 'https://example.com/app.js',
+        lineNumber: 10,
+        columnNumber: 3,
+        stack: {
+          callFrames: [
+            {
+              functionName: 'submit',
+              url: 'https://example.com/app.js',
+              lineNumber: 12,
+              columnNumber: 2,
+            },
+            { functionName: '', url: 'https://example.com/app.js', lineNumber: 20 },
+          ],
+          parent: {
+            callFrames: [
+              { functionName: 'onClick', url: 'https://example.com/app.js', lineNumber: 30 },
+            ],
+          },
+        },
+      },
+    });
+
+    const stopped = await networkDebuggerStopTool.execute({});
+    expect(stopped.isError).toBeFalsy();
+    const request = body(stopped).requests.find((r: any) => r.requestId === 'r-init');
+    expect(request.initiator).toMatchObject({
+      type: 'script',
+      url: 'https://example.com/app.js',
+      lineNumber: 10,
+      columnNumber: 3,
+    });
+    expect(request.initiator.stack.callFrames).toHaveLength(2);
+    expect(request.initiator.stack.callFrames[0]).toEqual({
+      functionName: 'submit',
+      url: 'https://example.com/app.js',
+      lineNumber: 12,
+      columnNumber: 2,
+    });
+    expect(request.initiator.stack.parent.callFrames[0]).toMatchObject({
+      functionName: 'onClick',
+      lineNumber: 30,
+    });
+  });
+
+  it('attaches WebSocket payload analysis when enabled at start or forced at stop', async () => {
+    const tool = await startCapture(602, { enabled: true, limit: 5 });
+    tool.handleDebuggerEvent({ tabId: 602 }, 'Network.webSocketCreated', {
+      requestId: 'ws-1',
+      url: 'wss://example.com/socket',
+    });
+    const frameSent = (payloadData: string, ts: number) => ({
+      requestId: 'ws-1',
+      timestamp: ts,
+      response: { opcode: 1, payloadData },
+    });
+    tool.handleDebuggerEvent(
+      { tabId: 602 },
+      'Network.webSocketFrameSent',
+      frameSent(JSON.stringify({ op: 'sub', data: { id: 1 } }), 1),
+    );
+    tool.handleDebuggerEvent(
+      { tabId: 602 },
+      'Network.webSocketFrameReceived',
+      frameSent(JSON.stringify({ op: 'sub', data: { id: 2 } }), 2),
+    );
+    tool.handleDebuggerEvent(
+      { tabId: 602 },
+      'Network.webSocketFrameReceived',
+      frameSent('heartbeat:123', 3),
+    );
+
+    const stopped = await networkDebuggerStopTool.execute({});
+    const analysis = body(stopped).websocketAnalysis;
+    expect(analysis).toBeDefined();
+    expect(analysis.analyzedFrames).toBe(3);
+    expect(analysis.parseableJsonFrames).toBe(2);
+    expect(analysis.groups[0]).toMatchObject({
+      kind: 'json',
+      pattern: 'json:{data:{id:number},op:string}',
+      count: 2,
+      sent: 1,
+      received: 1,
+    });
+    expect(analysis.jsonFields).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ path: 'op', count: 2, types: { string: 2 } }),
+        expect.objectContaining({ path: 'data.id', count: 2, types: { number: 2 } }),
+      ]),
+    );
+
+    // Stop-time force flag works even when analysis was not enabled at start.
+    const tool2 = await startCapture(603);
+    tool2.handleDebuggerEvent({ tabId: 603 }, 'Network.webSocketCreated', {
+      requestId: 'ws-2',
+      url: 'wss://example.com/socket',
+    });
+    tool2.handleDebuggerEvent({ tabId: 603 }, 'Network.webSocketFrameSent', frameSent('beta:2', 1));
+    tool2.handleDebuggerEvent({ tabId: 603 }, 'Network.webSocketFrameSent', frameSent('beta:1', 2));
+    const resumed = await networkDebuggerStartTool.stopCapture(603, false, {
+      analyze_ws: true,
+      ws_analysis_limit: 1,
+    } as any);
+    expect(resumed.data.websocketAnalysis.groups[0]).toMatchObject({
+      kind: 'text',
+      pattern: 'text:beta:<num>',
+      count: 2,
+    });
+  });
+});

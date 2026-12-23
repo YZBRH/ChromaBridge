@@ -310,14 +310,68 @@ unavailable, the original image is returned with `annotated:false` and a reason.
 `chrome_network_capture`:
 
 - `action:"start"` then `"stop"`; `url` defaults to the active tab.
-- `needResponseBody:true` captures bodies through the Debugger API and may
-  conflict with open DevTools.
+- Default backend is lightweight webRequest. `needResponseBody:true` or any
+  WebSocket frame option (`includeWebSockets:true`, `analyze_ws`, `fullFrames`,
+  `ws_analysis_filter`, `ws_analysis_limit`, `maxFrameBytes`,
+  `maxTotalFrameBytes`) auto-selects the
+  Debugger API and may conflict with open DevTools. Stopping a webRequest
+  capture with those options returns a `warnings` entry instead of silently
+  ignoring them.
 - `includeStatic:false` (default) skips images/scripts/styles.
-- `includeWebSockets:true` (default) captures WS frames; `maxFrameBytes` and
-  `maxTotalFrameBytes` bound them.
+- `includeWebSockets:true` (default, Debugger backend) captures WS frames;
+  `maxFrameBytes` and `maxTotalFrameBytes` bound them.
 - `action:"export_har"` / `"import_har"` exchange HAR 1.2; headers, cookies,
   query values and bodies are kept verbatim.
-- Debugger capture also detects GraphQL operations.
+- Debugger capture also detects GraphQL operations, stores a compact `initiator`
+  stack (url/line/functionName) on each request, and with `analyze_ws:true`
+  attaches `websocketAnalysis` groups (JSON shapes, normalized text patterns,
+  JSON field paths) to the stop result.
+
+## JS reverse engineering / debugging
+
+- `chrome_debugger_breakpoint` manages CDP breakpoints per tab:
+  `type:"url"` (`url`/`urlRegex` + 0-based `lineNumber`), `type:"script"`
+  (`scriptId` or `text` URL/source match), `type:"xhr"` (`url`, empty matches all),
+  `type:"dom"` (`nodeId` or CSS `selector`, `mutationType`), `type:"event"`
+  (`eventName`), `type:"exception"` (`state`), `type:"function"` (`expression`).
+  `action:"add"` returns `breakpointId`/`breakpointIds`; duplicate xhr/dom/
+  event/function rules return the existing id without re-sending CDP; `remove`
+  takes a `breakpointId`, `type` (clear that category) or `all:true` (failed
+  removals stay listed and can be retried); `list` summarizes.
+- `chrome_debugger_control` actions: `status`, `wait` (with `timeoutMs`, returns
+  `reason`/`hitBreakpoints`/`topFrame`/`callFrames` summary; the stored snapshot
+  is capped at 50 frames with `truncated`/`totalCallFrames`), `pause`, `resume`,
+  `step_over`, `step_into`, `step_out`, `stop` (clears breakpoints, resumes,
+  disables Debugger and detaches only the hub's own attachment).
+- `chrome_debugger_inspect` works only while paused: `frames` (detailed frames
+  with `offset`/`limit` pagination and `truncated`),
+  `scopes` (a call frame's scope chain), `scope_props` (paginated properties by
+  `objectId` or `scopeIndex`), `evaluate` (`Debugger.evaluateOnCallFrame` with
+  `returnByValue`, `awaitPromise` (fulfilled promises return their value; pending
+  promises report `awaitPromisePending` because microtasks do not run while paused),
+  `throwOnSideEffect`).
+- `chrome_debugger_script` actions: `list` (filter/paginate parsed scripts),
+  `search` (regex/literal over source with 0-based line/column + 1-based
+  `line`/`column`, paginated), `get` (source with byte cap/offset). Sources are
+  cached in a bounded LRU (32 MB / 2000 entries) on demand; one source is capped
+  at 16 MB. Unsafe search regexes (over 512 chars, nested quantifiers or
+  overlapping quantified alternation) are rejected; searches are bounded by
+  total bytes, script count and wall-clock budget and report `truncated`/
+  `budgetExceeded`. The tool attaches the CDP debugger, so its
+  `readOnlyHint` is false.
+- `chrome_debugger_save_script` saves by `scriptId` or `url` to the bridge
+  uploads directory (fallback: browser downloads), basename only, optional
+  `format:true` lightweight beautifier (preserves regex literals after control
+  parens and shebang lines).
+- While a tab is paused in the debugger, renderer-dependent tools
+  (`chrome_javascript`, `chrome_console`, `chrome_read_page`, click/fill/scroll/
+  keyboard/computer, …) fast-fail with "页面已暂停，请先 resume"; debugger tools
+  stay callable. The pause survives generic CDP command timeouts and auto-resumes
+  after a 5-minute manager TTL; idle debugger sessions auto-disable after 60 s
+  (clear breakpoints). Service-worker restarts lose breakpoint/pause state.
+- Limits: main-frame scripts only; cross-origin OOPIF/iframe targets are not
+  attached (planned for v2). `Debugger.enable` replays `scriptParsed` metadata;
+  sources are only fetched on demand.
 
 ## Storage
 
@@ -350,6 +404,10 @@ verbatim (no secret redaction):
   list). Tools such as `chrome_print_pdf`, performance traces and
   `chrome_network_capture` are hidden/denied unless the operator adds them via
   `allowedTools`; `chrome_background_browser` only allows `action:"status"`.
+  Debugger tools attach CDP so they are hidden/denied by default in read-only
+  mode too; when opted in via `allowedTools`, only their safe actions remain
+  (`breakpoint list`, `control status`, `inspect frames/scopes/scope_props`,
+  `script list/search/get`).
 - In read-only mode `chrome_screenshot` `savePng:true` is denied: saving a file
   is a write action. Screenshot args are normalized so `savePng` is false, and
   a screenshot without saving only returns the image block and performs no

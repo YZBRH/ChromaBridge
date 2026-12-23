@@ -5,8 +5,12 @@ import {
   ListToolsRequestSchema,
 } from '@modelcontextprotocol/sdk/types.js';
 import bridgeHostInstance from '../bridge-host';
-import type { BackgroundBrowserStatus } from '../background-browser';
-import { MCP_SERVER_INSTRUCTIONS } from '../constant';
+import {
+  isValidIanaTimezone,
+  isValidStealthLocale,
+  isValidStealthUserAgent,
+  type BackgroundBrowserStatus,
+} from '../background-browser';
 export { MCP_SERVER_INSTRUCTIONS } from '../constant';
 import {
   NativeMessageType,
@@ -77,6 +81,9 @@ const URL_ARGUMENTS: Record<string, string[]> = {
   [TOOL_NAMES.BROWSER.FILE_UPLOAD]: ['fileUrl'],
   [TOOL_NAMES.BROWSER.ELEMENT_MARKERS]: ['url', 'marker.url'],
   [TOOL_NAMES.BROWSER.USER_SCRIPTS]: ['script.matchValue'],
+  [TOOL_NAMES.BROWSER.DEBUGGER_BREAKPOINT]: ['url', 'xhrUrl'],
+  [TOOL_NAMES.BROWSER.DEBUGGER_SCRIPT]: ['url'],
+  [TOOL_NAMES.BROWSER.DEBUGGER_SAVE_SCRIPT]: ['url'],
   // Defensive entries for shipped-but-unlisted legacy tools. They are rejected
   // before dispatch, but keeping their URL arguments mapped ensures no future
   // re-listing accidentally bypasses origin checks.
@@ -146,6 +153,13 @@ const READ_ONLY_ACTIONS: Record<string, ReadonlySet<string>> = {
   // file in some workflows). It stays action-restricted and is denied by
   // default in read-only mode unless the operator opts in via allowedTools.
   [TOOL_NAMES.BROWSER.NETWORK_CAPTURE]: new Set(['export_har']),
+  // Debugger tools attach the CDP debugger, so like network capture they are
+  // denied by default in read-only mode (opt in via allowedTools) and only
+  // their inspection/list actions remain callable.
+  [TOOL_NAMES.BROWSER.DEBUGGER_BREAKPOINT]: new Set(['list']),
+  [TOOL_NAMES.BROWSER.DEBUGGER_CONTROL]: new Set(['status']),
+  [TOOL_NAMES.BROWSER.DEBUGGER_INSPECT]: new Set(['frames', 'scopes', 'scope_props']),
+  [TOOL_NAMES.BROWSER.DEBUGGER_SCRIPT]: new Set(['list', 'search', 'get']),
 };
 
 /**
@@ -155,6 +169,10 @@ const READ_ONLY_ACTIONS: Record<string, ReadonlySet<string>> = {
  */
 const READ_ONLY_DENY_BY_DEFAULT: ReadonlySet<string> = new Set<string>([
   TOOL_NAMES.BROWSER.NETWORK_CAPTURE,
+  TOOL_NAMES.BROWSER.DEBUGGER_BREAKPOINT,
+  TOOL_NAMES.BROWSER.DEBUGGER_CONTROL,
+  TOOL_NAMES.BROWSER.DEBUGGER_INSPECT,
+  TOOL_NAMES.BROWSER.DEBUGGER_SCRIPT,
 ]);
 
 /** Tool names actually registered in the shared MCP schema. */
@@ -698,8 +716,59 @@ function checkFormDataPolicy(args: Record<string, any>): string | null {
   return null;
 }
 
+/**
+ * Source-targeting debugger parameters that have no concrete URL to check.
+ * While origin rules are active they fail closed: a regex/substring filter or
+ * an opaque scriptId could read or breakpoint a disallowed origin's script.
+ */
+function checkDebuggerSourcePolicy(name: string, args: Record<string, any>): string | null {
+  if (!hasOriginRules()) return null;
+  if (name === TOOL_NAMES.BROWSER.DEBUGGER_BREAKPOINT) {
+    if (typeof args.urlRegex === 'string' && args.urlRegex.trim()) {
+      return (
+        'Blocked by security policy: breakpoint urlRegex cannot be verified against ' +
+        'configured origin rules; use a concrete allowed url instead'
+      );
+    }
+    const type = typeof args.type === 'string' ? args.type.trim().toLowerCase() : '';
+    if (type === 'script') {
+      return (
+        'Blocked by security policy: type=script breakpoints target scripts by scriptId/text ' +
+        'without a verifiable URL while origin rules are active; use a url breakpoint instead'
+      );
+    }
+    return null;
+  }
+  if (
+    name === TOOL_NAMES.BROWSER.DEBUGGER_SCRIPT ||
+    name === TOOL_NAMES.BROWSER.DEBUGGER_SAVE_SCRIPT
+  ) {
+    const scriptId = typeof args.scriptId === 'string' ? args.scriptId.trim() : '';
+    if (scriptId) {
+      return (
+        'Blocked by security policy: scriptId cannot be mapped to an allowed origin while ' +
+        'origin rules are active; select the script by an allowed url instead'
+      );
+    }
+    if (
+      name === TOOL_NAMES.BROWSER.DEBUGGER_SCRIPT &&
+      typeof args.urlContains === 'string' &&
+      args.urlContains.trim()
+    ) {
+      return (
+        'Blocked by security policy: urlContains filter cannot be verified against configured ' +
+        'origin rules; pass an allowed url instead'
+      );
+    }
+    return null;
+  }
+  return null;
+}
+
 /** Enforce the origin policy on URL arguments before anything reaches Chrome. */
 function checkToolUrls(name: string, args: Record<string, any>): string | null {
+  const sourceDenial = checkDebuggerSourcePolicy(name, args);
+  if (sourceDenial) return sourceDenial;
   if (name === TOOL_NAMES.BROWSER.ELEMENT_MARKERS) return checkElementMarkersUrls(args);
   if (name === TOOL_NAMES.BROWSER.USER_SCRIPTS) return checkUserScriptsUrls(args);
   if (name === TOOL_NAMES.BROWSER.NETWORK_REQUEST) {
@@ -1420,6 +1489,9 @@ function projectBackgroundStatus(
     profileName: status.profileName,
     profileRetained: status.profileRetained === true,
     profileDir: status.profileDir,
+    stealth: status.stealth === true,
+    timezone: status.timezone ?? null,
+    locale: status.locale ?? null,
     running: status.running,
     pid: status.pid,
     startedAt: status.startedAt,
@@ -1437,6 +1509,10 @@ function parseBackgroundStartArgs(args: Record<string, any>): {
     headless?: boolean;
     profile?: string;
     retainProfile?: boolean;
+    stealth?: boolean;
+    timezone?: string;
+    locale?: string;
+    userAgent?: string;
   };
 } {
   const mode = args.mode;
@@ -1455,6 +1531,32 @@ function parseBackgroundStartArgs(args: Record<string, any>): {
   if (retainProfile !== undefined && typeof retainProfile !== 'boolean') {
     throw new Error('retainProfile must be a boolean');
   }
+  const stealth = args.stealth;
+  if (stealth !== undefined && typeof stealth !== 'boolean') {
+    throw new Error('stealth must be a boolean');
+  }
+  const timezone = args.timezone;
+  if (timezone !== undefined) {
+    if (typeof timezone !== 'string' || !isValidIanaTimezone(timezone)) {
+      throw new Error(
+        'timezone must be a valid IANA timezone name (e.g. America/New_York; no leading dash)',
+      );
+    }
+  }
+  const locale = args.locale;
+  if (locale !== undefined) {
+    if (typeof locale !== 'string' || !isValidStealthLocale(locale)) {
+      throw new Error('locale must be a valid BCP 47 language tag (e.g. en-US or zh-CN)');
+    }
+  }
+  const userAgent = args.userAgent;
+  if (userAgent !== undefined) {
+    if (typeof userAgent !== 'string' || !isValidStealthUserAgent(userAgent)) {
+      throw new Error(
+        'userAgent must be printable ASCII text of at most 512 characters (not a flag)',
+      );
+    }
+  }
   const rawCount = args.count;
   const count = rawCount === undefined ? 1 : rawCount;
   if (typeof count !== 'number' || !Number.isInteger(count) || count < 1 || count > 8) {
@@ -1467,6 +1569,10 @@ function parseBackgroundStartArgs(args: Record<string, any>): {
       headless: headless as boolean | undefined,
       profile: profile as string | undefined,
       retainProfile: retainProfile as boolean | undefined,
+      stealth: stealth as boolean | undefined,
+      timezone: typeof timezone === 'string' ? timezone.trim() : undefined,
+      locale: typeof locale === 'string' ? locale.trim() : undefined,
+      userAgent: typeof userAgent === 'string' ? userAgent.trim() : undefined,
     },
   };
 }

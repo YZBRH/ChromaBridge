@@ -15,8 +15,6 @@
   Chromium 实例。
 - **`packages/shared/`** — 工具 schema、工具分档、浏览器实例类型、常量、GM 桥接加密与录制
   回放定义，由扩展与转发器共享。
-- **`packages/wasm-simd/`** — 实验性、不再维护的 Rust/WASM 包，默认构建不包含，也没有任何
-  代码引用。
 
 ## 🏗️ 系统架构
 
@@ -127,6 +125,11 @@ graph TB
   录制回放与用户脚本，并执行焦点策略（`focus-policy.ts`）：默认静默；单次调用
   `takeover:true` 允许改变焦点；`background:true` 禁止焦点；`chrome_switch_tab` 必须传
   `takeover:true`。
+- **调试工具集**（`tools/browser/debugger/`）：基于 CDP Debugger 域的断点、暂停/单步控制、
+  暂停帧检查（`Debugger.evaluateOnCallFrame`）、脚本列表/搜索/读取与保存。共享
+  `utils/cdp-session-manager.ts` 提供单次调用超时覆盖、暂停登记（暂停态禁止超时 detach、TTL
+  自动恢复、keepalive 保活）、detach/标签关闭/stop 统一清理与空闲自动关闭；
+  `tools/index.ts` 在目标标签页暂停时让依赖渲染主线程的工具快速失败。
 - **UI 入口**：`popup/`（配对码/端口、下载转发器、生成客户端配置）、`sidepanel/`、
   `builder/`（工作流构建器）、`welcome/`、`install/`（`.user.js` 安装页）、
   `response-viewer/`、`web-editor-v2/`。
@@ -142,11 +145,9 @@ graph TB
 ### 3. 共享包 (`packages/`)
 
 - **`packages/shared/`**：`tools.ts`（全部 MCP 工具 schema）、`tool-profiles.ts`
-  （`minimal` 9 / `core` 24 / `full` 全部工具，52 个静态工具起加动态 `flow.*`）、浏览器实例
+  （`minimal` 9 / `core` 27 / `full` 全部工具，57 个静态工具起加动态 `flow.*`）、浏览器实例
   类型、设备预设、GM 桥接加密、录制回放图与步骤类型。使用 `tsup` 构建，由扩展与转发器共同
   引用。
-- **`packages/wasm-simd/`**：实验性 Rust/WASM 数学库，未被任何应用引用，默认构建/类型检查
-  已排除。
 
 ## 🔄 数据流
 
