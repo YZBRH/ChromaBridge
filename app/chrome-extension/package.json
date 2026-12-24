@@ -3,7 +3,7 @@
   "description": "霁桥 ChromaBridge Chrome extension — MCP browser automation, 57 tools, user scripts, workflows and Web Toolkit",
   "author": "hangye",
   "private": true,
-  "version": "1.0.1",
+  "version": "1.0.2",
   "engines": {
     "node": ">=22.0.0"
   },

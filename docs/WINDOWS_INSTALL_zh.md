@@ -13,7 +13,7 @@
 
 1. **下载并解压扩展**
 
-   从 [GitHub Releases](https://github.com/YZBRH/ChromaBridge/releases) 下载 `chromabridge-v1.0.1.zip`（单一整合包），解压后取出其中的 `chromabridge-extension-v1.0.1.zip` 并解压到固定目录。
+   从 [GitHub Releases](https://github.com/YZBRH/ChromaBridge/releases) 下载 `chromabridge-v1.0.2.zip`（单一整合包），解压后取出其中的 `chromabridge-extension-v1.0.2.zip` 并解压到固定目录。
 
 2. **在 Chrome 中加载扩展**
 
@@ -24,7 +24,7 @@
 
 3. **准备转发器**
 
-   从同一整合包中取出 `chromabridge-bridge-v1.0.1.mjs`，放到固定路径（例如
+   从同一整合包中取出 `chromabridge-bridge-v1.0.2.mjs`，放到固定路径（例如
    `C:\Tools\chromabridge-bridge.mjs`）；也可以点击扩展 popup 中的「下载转发器」。
    不需要 `npm install -g`。
 

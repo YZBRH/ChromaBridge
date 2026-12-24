@@ -1,4 +1,4 @@
-# 霁桥 ChromaBridge v1.0.1 使用说明
+# 霁桥 ChromaBridge v1.0.2 使用说明
 
 霁桥（ChromaBridge）由一个 Chrome 扩展和单文件转发器组成：扩展执行浏览器操作，转发器把浏览器能力以 MCP 协议提供给 AI 客户端。扩展本身不含任何 LLM/AI 功能，模型由 Claude Code / Cursor 等 MCP 客户端提供。
 
@@ -10,8 +10,8 @@
 
 | 文件                                | 说明                                                                                |
 | ----------------------------------- | ----------------------------------------------------------------------------------- |
-| `chromabridge-extension-v1.0.1.zip` | 扩展安装包（2,859,883 B，约 2.86 MB；解压后 10,523,947 B，约 10.52 MB / 80 个文件） |
-| `chromabridge-bridge-v1.0.1.mjs`    | 单文件转发器（1,161,952 B，约 1.16 MB，含全部依赖）                                 |
+| `chromabridge-extension-v1.0.2.zip` | 扩展安装包（2,862,419 B，约 2.86 MB；解压后 10,528,816 B，约 10.53 MB / 80 个文件） |
+| `chromabridge-bridge-v1.0.2.mjs`    | 单文件转发器（1,168,867 B，约 1.17 MB，含全部依赖）                                 |
 | `插件编写手册.md`                   | 用户脚本（插件）元数据、GM API 与示例手册                                           |
 | `使用说明.md`                       | 本文件：安装、配置与使用说明                                                        |
 | `mcp-config.example.json`           | 通用 MCP 客户端配置示例（含 `CHROME_MCP_BRIDGE_TOKEN`）                             |
@@ -24,7 +24,7 @@
 | `SHA256SUMS.txt`                    | 文件校验和（覆盖除自身外的 12 个发布文件，含 `LICENSES/` 与说明文档）               |
 | `RELEASE_NOTES.md`                  | 本版变更                                                                            |
 
-> **v1.0.1 发布说明**：在 v1.0.0 基础上修复中文 / English 实时切换时的布局与混合语言文案问题，覆盖 popup、builder、welcome、安装页、侧边栏、工具集、用户脚本、工作流、response viewer 与注入浮层（元素标注、录制器、代理提示、元素选择器、无障碍助手）。主要修复：LanguageToggle 固定宽度；popup 头部 / 记录行 / 工具磁贴；builder 顶栏 / 触发器面板 / 重命名标题；工具集分栏 / 网格 / 分段控件 / 行换行与下拉宽度、混合语言消息本地化、警告与徽标实时更新、省略名称的 title；安装图标回退与解析警告；缓存提示实时重译；以及浮层元素标注挂载与响应式、录制器溢出与实时步骤、代理提示换行、元素选择器令牌 / 底栏与无障碍助手修复。当前提供 **57 个 MCP 工具**（含 CDP 调试器工具集：断点、暂停/单步控制、暂停帧检查与脚本读取/保存）与 `minimal` / `core` / `full` 分档、可选反检测 stealth（默认关闭）与可信点击、零安装单文件转发器、用户脚本与完整 GM 兼容层、录放 / 工作流、Web 工具集、WebRTC 隐私与代理池；工具结果与捕获数据原样返回（不做防御性脱敏 / 遮蔽），策略、`confirm` 门禁、SSRF / 路径白名单、配对码 / HMAC 与只读规则继续生效；`chrome_screenshot` 的 `savePng` 默认 `false` 并附 Agent 截图指引。manifest、转发器 `PRODUCT_VERSION` 与所有包版本统一为 `1.0.1`。随包 13 个文件中的 12 个由 `SHA256SUMS.txt` 校验（含 `LICENSES/` 与本文档）。
+> **v1.0.2 发布说明**：安全与稳定性增强版本，新增 CDP 调试器工具集（断点、暂停/单步控制、暂停帧作用域求值与脚本读取/保存）、可选反检测 stealth 与可信点击、网络 `initiator` 调用栈与 WebSocket 载荷分析；修复来源策略与通配匹配、桥接并发释放与待处理请求路由、录制回放 cron/监听器/检查点、i18n 与输出序列化、图片与悬浮拖拽资源释放等多处问题，并清理重复实现和不可达代码。当前提供 **57 个 MCP 工具**与 `minimal` / `core` / `full` 分档、零安装单文件转发器、用户脚本与完整 GM 兼容层、录放 / 工作流、Web 工具集、WebRTC 隐私与代理池；工具结果与捕获数据原样返回（不做防御性脱敏 / 遮蔽），策略、`confirm` 门禁、SSRF / 路径白名单、配对码 / HMAC 与只读规则继续生效；`chrome_screenshot` 的 `savePng` 默认 `false` 并附 Agent 截图指引。manifest、转发器 `PRODUCT_VERSION` 与所有包版本统一为 `1.0.2`。随包 13 个文件中的 12 个由 `SHA256SUMS.txt` 校验（含 `LICENSES/` 与本文档）。
 
 ---
 
@@ -61,7 +61,7 @@ node -e "console.log(require('crypto').randomBytes(16).toString('hex'))"
 
 ### 方式 A：由 MCP 客户端自动拉起（推荐）
 
-把 `chromabridge-bridge-v1.0.1.mjs` 放到固定路径，例如 `~/tools/chromabridge-bridge.mjs`。
+把 `chromabridge-bridge-v1.0.2.mjs` 放到固定路径，例如 `~/tools/chromabridge-bridge.mjs`。
 
 Claude Code：
 
@@ -76,7 +76,7 @@ claude mcp add chromabridge -e CHROME_MCP_BRIDGE_TOKEN=<你的配对码> -- node
   "mcpServers": {
     "chromabridge": {
       "command": "node",
-      "args": ["/absolute/path/to/chromabridge-bridge-v1.0.1.mjs", "--stdio"],
+      "args": ["/absolute/path/to/chromabridge-bridge-v1.0.2.mjs", "--stdio"],
       "env": {
         "CHROME_MCP_BRIDGE_TOKEN": "<你的配对码>"
       }
@@ -326,7 +326,7 @@ CHROME_MCP_BRIDGE_TOKEN=<你的配对码> node ~/tools/chromabridge-bridge.mjs -
 
 ## 7.4 性能、体积与稳定性
 
-- **体积**：v1.0.1 发布 zip **2,859,883 B**（约 2.86 MB；97 个 zip 条目），解包 **10,523,947 B**（约 10.52 MB，**80** 个文件）；`background.js` **1,520,675 B**，桥接 **1,161,952 B**（约 1.16 MB）；`inject-scripts` **278,487 B**（16 个文件，271.96 KiB，低于 272 KiB 预算）；内容脚本技术指纹库 881,041 B，完整库保留在后台。
+- **体积**：v1.0.2 发布 zip **2,862,419 B**（约 2.86 MB；97 个 zip 条目），解包 **10,528,816 B**（约 10.53 MB，**80** 个文件）；`background.js` **1,518,643 B**，桥接 **1,168,867 B**（约 1.17 MB）；`inject-scripts` **278,487 B**（16 个文件，271.96 KiB，低于 272 KiB 预算）；内容脚本技术指纹库 881,041 B，完整库保留在后台。
 - **性能**：`chrome_read_page` 1k 行 43 ms、20k 行 62 ms（单次最多返回 4,000 行、访问节点预算 20,000）；截图 burst 超时 0/25，viewport 约 43–70 ms、fullPage 约 80–186 ms、savePng 约 100 ms；技术栈扫描 109 ms（普通页面）/133 ms（复杂页面）；`tools/list` 进程内首次约 2–5 ms、重复约 1–2 ms（复用外部 hub 时约 51 ms）；桥接启动约 247–283 ms。
 - **安全**：GM 桥接改为 encrypt-then-MAC over 每次执行独立的 `MessagePort`（独立密钥 + 严格双向序列号，页面只能看到密文，无法伪造/解密；`GM_*` 不再挂到 `window`）；`window.postMessage` 不承载 token/payload；页面请求缓存显式 opt-in、按标签页隔离，头与包体原样保存（受大小上限约束）；WebSocket URL/帧 URL 与帧正文原样保留、cap 0 钳制、嵌套 HAR/集合与页面缓存正文原样保存、HAR 文件读取前限制 maxBytes、集合加载错误不覆盖现有数据、CDP 命令 5s 超时/重试、GIF 自动捕获 2s 停止上限、调试器 stop 先快照再 detach、录放检查点本地回退；上传根目录拒绝符号链接；后台浏览器改用 `--remote-debugging-pipe`（不暴露 TCP CDP）；IPv6 过渡地址 SSRF 拦截；移除失效的 Google content script；工具结果与捕获数据不做脱敏/遮蔽。
 - **正确性**：截图省略 `fullPage` 时默认 viewport（显式 `true` 才整页，`selector` 优先）；技术栈 normalized-JS 缓存 11.5s → 28ms（5,642 个全局变量）；`chrome_storage` IndexedDB 精确 `get` + 版本化 export/import；HAR timing 求和与 base64 保真；稳定快照 TTL 边界测试在高负载下的时序抖动。
@@ -571,5 +571,5 @@ Chrome 会缓存未打包扩展的 service worker。到 `chrome://extensions` �
 
 - **升级扩展**：解压新包覆盖原目录 → `chrome://extensions` 点「重新加载」。
 - **升级转发器**：替换 `.mjs`；MCP 客户端中的 `CHROME_MCP_BRIDGE_TOKEN`（或 `--token`）保持不变。
-- **v1.0.1 版本说明**：v1.0.1 是 v1.0.0 之后的界面本地化与布局修复版本；manifest、转发器 `PRODUCT_VERSION` 与所有包版本统一为 `1.0.1`。扩展 ID `cdkefhjjhbjddbbgginjcefgiamkkghp`、默认端口 `12307`、`CHROME_MCP_*` 环境变量、`~/.config/chrome-mcp-plus/` 配置与 profile 路径及旧 CLI 兼容别名保持不变（v1.0.0 更名兼容策略不变）。配对码、策略设置、后台 profile 与用户脚本数据自动沿用；因工具 schema、instructions 与只读策略在转发器侧，请成对替换扩展与转发器。工具结果与捕获数据原样返回，请按敏感数据处理。更名前的 Agent 指南文件（`.claude/chrome-mcp-plus.md`）与标记块会在运行 `agent:init` 时迁移到 `.claude/chromabridge.md`。
+- **v1.0.2 版本说明**：v1.0.2 是 v1.0.1 之后的安全与稳定性增强版本；manifest、转发器 `PRODUCT_VERSION` 与所有包版本统一为 `1.0.2`。扩展 ID `cdkefhjjhbjddbbgginjcefgiamkkghp`、默认端口 `12307`、`CHROME_MCP_*` 环境变量、`~/.config/chrome-mcp-plus/` 配置与 profile 路径及旧 CLI 兼容别名保持不变。配对码、策略设置、后台 profile 与用户脚本数据自动沿用；因工具 schema、instructions 与只读策略在转发器侧，请成对替换扩展与转发器。工具结果与捕获数据原样返回，请按敏感数据处理。更名前的 Agent 指南文件（`.claude/chrome-mcp-plus.md`）与标记块会在运行 `agent:init` 时迁移到 `.claude/chromabridge.md`。
 - **卸载**：移除扩展 → 删除 `.mjs`。不会注册 native messaging host，系统无残留注册项。

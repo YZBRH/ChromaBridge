@@ -2,7 +2,7 @@
   "mcpServers": {
     "chromabridge": {
       "command": "node",
-      "args": ["/absolute/path/to/chromabridge-bridge-v1.0.1.mjs", "--stdio"],
+      "args": ["/absolute/path/to/chromabridge-bridge-v1.0.2.mjs", "--stdio"],
       "env": {
         "CHROME_MCP_BRIDGE_TOKEN": "<your-pairing-token>"
       }

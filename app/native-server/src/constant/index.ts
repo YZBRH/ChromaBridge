@@ -11,7 +11,7 @@ export enum NATIVE_MESSAGE_TYPE {
 export const NATIVE_SERVER_PORT = 12307;
 
 /** Reported by MCP initialize (keep in sync with package.json). */
-export const PRODUCT_VERSION = '1.0.1';
+export const PRODUCT_VERSION = '1.0.2';
 
 /**
  * Concise MCP server instructions shared by the HTTP hub and the stdio proxy.

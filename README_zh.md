@@ -14,7 +14,7 @@
   <img src="https://img.shields.io/badge/Chrome-116%2B-green.svg" alt="Chrome 116+">
   <img src="https://img.shields.io/badge/Node.js-22%2B-339933.svg" alt="Node.js 22+">
   <img src="https://img.shields.io/badge/TypeScript-5.8%2B-3178C6.svg" alt="TypeScript 5.8+">
-  <img src="https://img.shields.io/badge/version-1.0.1-blue.svg" alt="版本 1.0.1">
+  <img src="https://img.shields.io/badge/version-1.0.2-blue.svg" alt="版本 1.0.2">
 </p>
 
 <p align="center">
@@ -55,7 +55,7 @@
 
 ### 零安装单文件转发器
 
-单个 `chromabridge-bridge.mjs`（约 1.16 MB，零 npm 依赖）即可通过 stdio 或 Streamable HTTP 暴露扩展能力：
+单个 `chromabridge-bridge.mjs`（约 1.17 MB，零 npm 依赖）即可通过 stdio 或 Streamable HTTP 暴露扩展能力：
 
 - `--stdio` 供拉起子进程的 MCP 客户端使用；`http://127.0.0.1:12307/mcp`（以及 `/sse`、`/messages`）供 Streamable HTTP 客户端使用。
 - 一个配对码同时保护扩展↔转发器 WebSocket 与本机 HTTP MCP 端点；通过 `CHROME_MCP_BRIDGE_TOKEN` 或 `Authorization: Bearer` 传递，绝不要放进 URL。
@@ -99,7 +99,7 @@
 
 ### 精简与提速
 
-v1.0.1 发布包为 **2.86 MB** 扩展 zip（80 个文件，解压 10.53 MB）与 **1.16 MB** 零依赖单文件转发器。布局引擎由 ELK 换为 dagre；`read_page` 读取 2 万行页面从 25.3s 降至 62ms（单次遍历最多 4,000 行、20,000 访问节点预算、属性截断 160 字符、响应上限 256 KiB）；截图约 43–70ms，burst 超时 0。
+v1.0.2 发布包为 **2.86 MB** 扩展 zip（80 个文件，解压 10.53 MB）与 **1.17 MB** 零依赖单文件转发器。布局引擎由 ELK 换为 dagre；`read_page` 读取 2 万行页面从 25.3s 降至 62ms（单次遍历最多 4,000 行、20,000 访问节点预算、属性截断 160 字符、响应上限 256 KiB）；截图约 43–70ms，burst 超时 0。
 
 ### 与同类方案对比
 
@@ -137,7 +137,7 @@ v1.0.1 发布包为 **2.86 MB** 扩展 zip（80 个文件，解压 10.53 MB）�
 
 - **同一套栈，双浏览器通道**：可驱动已登录的真实 Chrome 配置，也能启动 1–8 个隔离后台 Chromium 实例并用 `chrome_batch` 并发；57 个工具覆盖页面读取、交互、CDP 断点/单步、`initiator` 调用栈、WebSocket payload 分析、Mock/代理/WebRTC、HAR 与篡改猴兼容用户脚本（`.user.js` 导入导出 + GM 层）。
 - **默认克制**：反检测加固显式开启、默认关闭；扩展不含 LLM 或 API Key，无账号系统、云同步或遥测；工具结果原样返回、不做静默脱敏；转发器仅监听回环地址且要求配对码。
-- **可核验**：MIT 源码、零依赖单文件转发器、明确策略（只读、URL 允许/拦截、SSRF 防护、精确 Origin CORS）与可重复检查 —— 扩展 164 个测试文件 / 1,752 通过 + 1 跳过，转发器 18 套件 / 409 通过，真实 Chrome E2E：browser-smoke 35/35、ui-scenarios 7/7、stealth 27/27。
+- **可核验**：MIT 源码、零依赖单文件转发器、明确策略（只读、URL 允许/拦截、SSRF 防护、精确 Origin CORS）与可重复检查 —— 扩展 175 个测试文件 / 1,791 通过 + 1 跳过，转发器 18 套件 / 429 通过，真实 Chrome E2E：browser-smoke 35/35、ui-scenarios 7/7、stealth 27/27。
 - **如实说明取舍**：与多数同类不同，安装方式是解压加载 Chrome 扩展 + 本地转发器文件 + 配对，不提供 `npx`/`pip` 一键安装；需要 Chrome/Chromium 116+；且霁桥是新项目，暂无公开 Star 历史。
 
 **其他项目更强的地方**（矩阵是能力地图，不是排名）：
@@ -163,18 +163,18 @@ v1.0.1 发布包为 **2.86 MB** 扩展 zip（80 个文件，解压 10.53 MB）�
 - 包含 `manifest.json` 的解压扩展目录（发布包解压目录，或源码构建产物 `app/chrome-extension/.output/chrome-mv3`）。
 - 品牌版 Chrome 可以手动加载扩展。可选的托管后台浏览器通过 `--load-extension` 启动，品牌版 Chrome/Edge 可能忽略该参数 —— 请使用 Chromium 或 Chrome for Testing，或用 `--no-background` 启动转发器。
 
-### 最新版本（v1.0.1）
+### 最新版本（v1.0.2）
 
 | 文件                                                                                                                | 说明               |
 | ------------------------------------------------------------------------------------------------------------------- | ------------------ |
-| [`chromabridge-v1.0.1.zip`](https://github.com/YZBRH/ChromaBridge/releases/download/v1.0.1/chromabridge-v1.0.1.zip) | 单一整合发布压缩包 |
+| [`chromabridge-v1.0.2.zip`](https://github.com/YZBRH/ChromaBridge/releases/download/v1.0.2/chromabridge-v1.0.2.zip) | 单一整合发布压缩包 |
 
-每个 [GitHub Release](https://github.com/YZBRH/ChromaBridge/releases) 只发布一个整合压缩包，内含 `chromabridge-extension-v1.0.1.zip`、`chromabridge-bridge-v1.0.1.mjs`、`使用说明.md`、`插件编写手册.md`、`TOOLS.md`、`SECURITY.md`、`RELEASE_NOTES.md`、`mcp-config.example.json`、许可文本与 `SHA256SUMS.txt`。解压后可执行 `cd chromabridge-v1.0.1 && sha256sum -c SHA256SUMS.txt` 校验。
+每个 [GitHub Release](https://github.com/YZBRH/ChromaBridge/releases) 只发布一个整合压缩包，内含 `chromabridge-extension-v1.0.2.zip`、`chromabridge-bridge-v1.0.2.mjs`、`使用说明.md`、`插件编写手册.md`、`TOOLS.md`、`SECURITY.md`、`RELEASE_NOTES.md`、`mcp-config.example.json`、许可文本与 `SHA256SUMS.txt`。解压后可执行 `cd chromabridge-v1.0.2 && sha256sum -c SHA256SUMS.txt` 校验。
 
 ### 快速开始
 
-1. **加载扩展**：解压 `chromabridge-v1.0.1.zip`，再解压其中的 `chromabridge-extension-v1.0.1.zip`，打开 `chrome://extensions`，开启「开发者模式」，点击「加载已解压的扩展程序」，选择包含 `manifest.json` 的目录。发布版扩展 ID 为 `cdkefhjjhbjddbbgginjcefgiamkkghp`。
-2. **获取转发器**：使用解压出的整合包中的 `chromabridge-bridge-v1.0.1.mjs`，或点击 popup 里的「下载转发器」（扩展内嵌同一文件）。
+1. **加载扩展**：解压 `chromabridge-v1.0.2.zip`，再解压其中的 `chromabridge-extension-v1.0.2.zip`，打开 `chrome://extensions`，开启「开发者模式」，点击「加载已解压的扩展程序」，选择包含 `manifest.json` 的目录。发布版扩展 ID 为 `cdkefhjjhbjddbbgginjcefgiamkkghp`。
+2. **获取转发器**：使用解压出的整合包中的 `chromabridge-bridge-v1.0.2.mjs`，或点击 popup 里的「下载转发器」（扩展内嵌同一文件）。
 3. **生成配对码**：
 
    ```bash
@@ -273,7 +273,7 @@ pnpm agent:init -- --dir /path/to/project
 
 **设置保存在哪里？** 扩展设置保存在 `chrome.storage.local`（包括 `uiLocale`）；可选转发器配置位于 `~/.config/chrome-mcp-plus/config.json`（`--config` / `CHROME_MCP_CONFIG`）。临时后台 profile 在停止时删除，除非显式保留。
 
-**升级会丢失数据或设置吗？** v1.0.1 沿用 v1.0.0 的扩展 ID、默认端口、配对格式、配置路径与 `CHROME_MCP_*` 环境变量。替换扩展与转发器文件并重新加载扩展即可，设置与用户脚本都会保留。完整变更见 [CHANGELOG.md](CHANGELOG.md)。
+**升级会丢失数据或设置吗？** v1.0.2 沿用先前版本的扩展 ID、默认端口、配对格式、配置路径与 `CHROME_MCP_*` 环境变量。替换扩展与转发器文件并重新加载扩展即可，设置与用户脚本都会保留。完整变更见 [CHANGELOG.md](CHANGELOG.md)。
 
 ---
 
@@ -315,7 +315,7 @@ pnpm check:version
 pnpm sync:release      # 构建并 zip 后同步到 gitignored 的 releases/vX.Y.Z
 ```
 
-v1.0.1 测试结果：扩展 **164 个测试文件 / 1,752 通过 + 1 跳过**，转发器 **18 套件 / 409 通过**，agent-guide **12/12**，版本检查 **8/8**，sync-release **7/7**。项目结构、测试约定、提交钩子与发布步骤见 [`docs/CONTRIBUTING_zh.md`](docs/CONTRIBUTING_zh.md)。欢迎提交 Issue 与 PR。
+v1.0.2 测试结果：扩展 **175 个测试文件 / 1,791 通过 + 1 跳过**，转发器 **18 套件 / 429 通过**，agent-guide **12/12**，版本检查 **8/8**，sync-release **9/9**。项目结构、测试约定、提交钩子与发布步骤见 [`docs/CONTRIBUTING_zh.md`](docs/CONTRIBUTING_zh.md)。欢迎提交 Issue 与 PR。
 
 ---
 

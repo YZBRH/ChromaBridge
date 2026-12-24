@@ -14,7 +14,7 @@
   <img src="https://img.shields.io/badge/Chrome-116%2B-green.svg" alt="Chrome 116+">
   <img src="https://img.shields.io/badge/Node.js-22%2B-339933.svg" alt="Node.js 22+">
   <img src="https://img.shields.io/badge/TypeScript-5.8%2B-3178C6.svg" alt="TypeScript 5.8+">
-  <img src="https://img.shields.io/badge/version-1.0.1-blue.svg" alt="Version 1.0.1">
+  <img src="https://img.shields.io/badge/version-1.0.2-blue.svg" alt="Version 1.0.2">
 </p>
 
 <p align="center">
@@ -55,7 +55,7 @@ ChromaBridge attaches to your daily Chrome profile instead of launching a clean,
 
 ### Zero-install single-file bridge
 
-One file, `chromabridge-bridge.mjs` (~1.16 MB, zero npm dependencies), exposes the extension over stdio or Streamable HTTP:
+One file, `chromabridge-bridge.mjs` (~1.17 MB, zero npm dependencies), exposes the extension over stdio or Streamable HTTP:
 
 - `--stdio` for MCP clients that spawn a subprocess, and `http://127.0.0.1:12307/mcp` (+ `/sse`, `/messages`) for Streamable HTTP clients.
 - A single pairing token protects both the extension↔bridge WebSocket and HTTP MCP endpoints. Pass it via `CHROME_MCP_BRIDGE_TOKEN` or `Authorization: Bearer`, never in the URL.
@@ -99,7 +99,7 @@ Full details: [`SECURITY.md`](SECURITY.md).
 
 ### Lean and fast
 
-Release v1.0.1 ships a **2.86 MB** extension zip (80 files, 10.53 MB unpacked) and a **1.16 MB** single-file bridge. Layout uses dagre (ELK removed); `read_page` on a 20k-line page dropped from 25.3s to 62ms (max 4,000 rows per traversal, 20k visited-node budget, 160-char attributes, 256 KiB response cap); screenshots take ~43–70ms with zero burst timeouts.
+Release v1.0.2 ships a **2.86 MB** extension zip (80 files, 10.53 MB unpacked) and a **1.17 MB** single-file bridge. Layout uses dagre (ELK removed); `read_page` on a 20k-line page dropped from 25.3s to 62ms (max 4,000 rows per traversal, 20k visited-node budget, 160-char attributes, 256 KiB response cap); screenshots take ~43–70ms with zero burst timeouts.
 
 ### How it compares
 
@@ -137,7 +137,7 @@ ChromaBridge is a new, local-first project. The tables below compare it with six
 
 - **One full stack, two browser paths**: your signed-in Chrome profile plus 1–8 isolated background Chromium instances with `chrome_batch`; 57 tools span page reading, interaction, CDP breakpoints/stepping, `initiator` call stacks, WebSocket payload analysis, mock/proxy/WebRTC, HAR, and Tampermonkey-compatible user scripts (`.user.js` import/export + GM layer).
 - **Restraint by default**: stealth hardening is opt-in and off by default; the extension contains no LLM or API keys, no account system, cloud sync or telemetry; results are returned verbatim with no silent secret redaction; the bridge binds to loopback and requires a pairing token.
-- **Verifiable**: MIT-licensed source, a single-file zero-dependency bridge, explicit policy controls (read-only, URL allow/block, SSRF guards, exact-origin CORS), and repeatable checks — 164 extension test files / 1,752 passed + 1 skipped, 18 bridge suites / 409 passed, and real-Chrome E2E runs 35/35 (smoke), 7/7 (UI scenarios) and 27/27 (stealth).
+- **Verifiable**: MIT-licensed source, a single-file zero-dependency bridge, explicit policy controls (read-only, URL allow/block, SSRF guards, exact-origin CORS), and repeatable checks — 175 extension test files / 1,791 passed + 1 skipped, 18 bridge suites / 429 passed, and real-Chrome E2E runs 35/35 (smoke), 7/7 (UI scenarios) and 27/27 (stealth).
 - **Honest trade-offs**: unlike most peers, installation is an unpacked Chrome extension plus a local bridge file and pairing step — no `npx`/`pip` one-command install; Chrome/Chromium 116+ is required; and ChromaBridge is a new project with no public star history yet.
 
 **Where the others are stronger** — the matrix is a capability map, not a ranking:
@@ -163,18 +163,18 @@ ChromaBridge is a new, local-first project. The tables below compare it with six
 - The unpacked extension directory containing `manifest.json` (the extracted release folder or `app/chrome-extension/.output/chrome-mv3`).
 - Branded Chrome works for hand-loading the extension. The optional managed background browser is launched with `--load-extension`, which branded Chrome/Edge builds may ignore — use Chromium or Chrome for Testing for that browser, or start the bridge with `--no-background`.
 
-### Latest release (v1.0.1)
+### Latest release (v1.0.2)
 
 | File                                                                                                                | Description                     |
 | ------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
-| [`chromabridge-v1.0.1.zip`](https://github.com/YZBRH/ChromaBridge/releases/download/v1.0.1/chromabridge-v1.0.1.zip) | Single combined release archive |
+| [`chromabridge-v1.0.2.zip`](https://github.com/YZBRH/ChromaBridge/releases/download/v1.0.2/chromabridge-v1.0.2.zip) | Single combined release archive |
 
-Each [GitHub Release](https://github.com/YZBRH/ChromaBridge/releases) publishes one combined archive. It contains `chromabridge-extension-v1.0.1.zip`, `chromabridge-bridge-v1.0.1.mjs`, `使用说明.md`, `插件编写手册.md`, `TOOLS.md`, `SECURITY.md`, `RELEASE_NOTES.md`, `mcp-config.example.json`, license files and `SHA256SUMS.txt`. Verify after extracting with `cd chromabridge-v1.0.1 && sha256sum -c SHA256SUMS.txt`.
+Each [GitHub Release](https://github.com/YZBRH/ChromaBridge/releases) publishes one combined archive. It contains `chromabridge-extension-v1.0.2.zip`, `chromabridge-bridge-v1.0.2.mjs`, `使用说明.md`, `插件编写手册.md`, `TOOLS.md`, `SECURITY.md`, `RELEASE_NOTES.md`, `mcp-config.example.json`, license files and `SHA256SUMS.txt`. Verify after extracting with `cd chromabridge-v1.0.2 && sha256sum -c SHA256SUMS.txt`.
 
 ### Quick start
 
-1. **Load the extension** — unzip `chromabridge-v1.0.1.zip`, unzip the included `chromabridge-extension-v1.0.1.zip`, open `chrome://extensions`, enable **Developer mode**, click **Load unpacked** and select the folder containing `manifest.json`. The release extension ID is `cdkefhjjhbjddbbgginjcefgiamkkghp`.
-2. **Get the bridge** — use `chromabridge-bridge-v1.0.1.mjs` from the extracted release archive, or click **Download bridge** in the popup (the same file is embedded in the extension).
+1. **Load the extension** — unzip `chromabridge-v1.0.2.zip`, unzip the included `chromabridge-extension-v1.0.2.zip`, open `chrome://extensions`, enable **Developer mode**, click **Load unpacked** and select the folder containing `manifest.json`. The release extension ID is `cdkefhjjhbjddbbgginjcefgiamkkghp`.
+2. **Get the bridge** — use `chromabridge-bridge-v1.0.2.mjs` from the extracted release archive, or click **Download bridge** in the popup (the same file is embedded in the extension).
 3. **Generate a pairing token**:
 
    ```bash
@@ -273,7 +273,7 @@ Rotate the pairing token by restarting the bridge with a new value and entering 
 
 **Where are settings stored?** Extension settings live in `chrome.storage.local` (including `uiLocale`); optional bridge config is at `~/.config/chrome-mcp-plus/config.json` (`--config` / `CHROME_MCP_CONFIG`). Temporary background profiles are removed on stop unless retained.
 
-**Will upgrading lose data or settings?** v1.0.1 keeps the extension ID, default port, pairing format, config paths and `CHROME_MCP_*` environment variables of v1.0.0. Replace the extension and bridge files and reload the extension; settings and scripts are preserved. Read [CHANGELOG.md](CHANGELOG.md) for release notes.
+**Will upgrading lose data or settings?** v1.0.2 keeps the extension ID, default port, pairing format, config paths and `CHROME_MCP_*` environment variables of earlier releases. Replace the extension and bridge files and reload the extension; settings and scripts are preserved. Read [CHANGELOG.md](CHANGELOG.md) for release notes.
 
 ---
 
@@ -315,7 +315,7 @@ pnpm check:version
 pnpm sync:release      # mirror build outputs into gitignored releases/vX.Y.Z (after build + zip)
 ```
 
-Test results for v1.0.1: **164 extension test files / 1,752 passed + 1 skipped**, **18 bridge suites / 409 passed**, agent-guide **12/12**, version check **8/8**, sync-release **7/7**. See [`docs/CONTRIBUTING.md`](docs/CONTRIBUTING.md) for project structure, test conventions, commit hooks and release steps. Bug reports and pull requests are welcome.
+Test results for v1.0.2: **175 extension test files / 1,791 passed + 1 skipped**, **18 bridge suites / 429 passed**, agent-guide **12/12**, version check **8/8**, sync-release **9/9**. See [`docs/CONTRIBUTING.md`](docs/CONTRIBUTING.md) for project structure, test conventions, commit hooks and release steps. Bug reports and pull requests are welcome.
 
 ---
 
