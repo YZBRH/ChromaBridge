@@ -130,29 +130,6 @@ export const MIGRATED_ACTION_TYPES = new Set<string>([
 ]);
 
 /**
- * Step types that need more validation before migration
- * These are supported by ActionRegistry but may have behavior differences
- */
-export const NEEDS_VALIDATION_TYPES = new Set<string>([
-  // Data extraction - need to verify selector/js mode equivalence
-  'extract',
-  // HTTP - body type handling may differ
-  'http',
-  // Script - when:'after' defer semantics differ from legacy
-  'script',
-  // Tabs - tabId tracking needs careful integration
-  'openTab',
-  'switchTab',
-  'closeTab',
-  'handleDownload',
-  // Control flow - condition evaluation may differ
-  'if',
-  'foreach',
-  'while',
-  'switchFrame',
-]);
-
-/**
  * Step types that must use legacy execution
  * These have complex integration requirements not yet supported by ActionRegistry
  */

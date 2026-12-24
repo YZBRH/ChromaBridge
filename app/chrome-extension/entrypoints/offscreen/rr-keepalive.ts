@@ -118,6 +118,10 @@ function connectToBackground(): chrome.runtime.Port | null {
 
     port.onDisconnect.addListener(() => {
       console.log('[rr-keepalive] Port disconnected');
+      // Ignore late disconnect events from a port that was already replaced
+      // (e.g. after a failed postMessage scheduled a reconnect). Otherwise the
+      // stale event would clear the new port and start another reconnect.
+      if (keepalivePort !== port) return;
       keepalivePort = null;
       // Only reconnect if keepalive is still desired.
       scheduleReconnect(1000);
@@ -201,14 +205,16 @@ function stopPingLoop(): void {
     reconnectTimer = null;
   }
 
-  // Disconnect the Port to fully stop keepalive.
-  if (keepalivePort) {
+  // Disconnect the Port to fully stop keepalive. Clear the reference first so
+  // the disconnect callback cannot schedule a reconnect.
+  const port = keepalivePort;
+  keepalivePort = null;
+  if (port) {
     try {
-      keepalivePort.disconnect();
+      port.disconnect();
     } catch {
       // Ignore
     }
-    keepalivePort = null;
   }
 
   console.log('[rr-keepalive] Ping loop stopped');

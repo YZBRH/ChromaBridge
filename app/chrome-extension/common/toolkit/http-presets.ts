@@ -1,15 +1,11 @@
 import type { NetworkRuleProfile } from 'chromabridge-shared';
 import { makeHeaderOp, makeRedirectOp } from 'chromabridge-shared';
 import { translate, type UiLocale } from '@/common/i18n';
-import { useUiLocale } from '@/entrypoints/shared/composables/useUiLocale';
-
-function resolveLocale(locale?: UiLocale): UiLocale {
-  return locale ?? useUiLocale().locale.value;
-}
+import { resolveUiLocale } from '@/entrypoints/shared/composables/useUiLocale';
 
 /** Localized preset name/description helper (reactive to the shared locale). */
 export function networkPresetText(key: string, locale?: UiLocale): string {
-  return translate(resolveLocale(locale), key);
+  return translate(resolveUiLocale(locale), key);
 }
 
 export interface NetworkPreset {

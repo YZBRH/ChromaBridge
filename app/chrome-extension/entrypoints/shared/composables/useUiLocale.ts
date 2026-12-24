@@ -66,6 +66,11 @@ export function useUiLocale(): UseUiLocale {
   return { locale, t, setUiLocale, toggleUiLocale };
 }
 
+/** Resolve an explicit locale override, otherwise read the shared reactive locale. */
+export function resolveUiLocale(locale?: UiLocale): UiLocale {
+  return locale ?? useUiLocale().locale.value;
+}
+
 /**
  * Load the persisted locale, apply `<html lang>`, and subscribe to cross-page
  * changes. Safe to call multiple times; concurrent calls share one load.

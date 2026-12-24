@@ -12,6 +12,12 @@ import type { UnixMillis } from '../../domain/json';
 import type { TriggerId } from '../../domain/ids';
 import type { TriggerSpecByKind } from '../../domain/triggers';
 import { createTriggersStore } from '../../storage/triggers';
+import {
+  alarmNameForTrigger,
+  clearAlarmByName,
+  clearAlarmsWithPrefix,
+  parseTriggerIdFromAlarmName,
+} from './alarm-utils';
 import type {
   TriggerDispatchEvent,
   TriggerFireCallback,
@@ -41,6 +47,7 @@ interface InstalledOnceTrigger {
 // ==================== Constants ====================
 
 const ALARM_PREFIX = 'rr_v3_once_';
+const LOG_TAG = 'OnceTriggerHandler';
 
 // ==================== Utilities ====================
 
@@ -52,22 +59,6 @@ function normalizeWhenMs(value: unknown): UnixMillis {
     throw new Error('whenMs must be a finite number');
   }
   return Math.floor(value) as UnixMillis;
-}
-
-/**
- * 生成 alarm 名称
- */
-function alarmNameForTrigger(triggerId: TriggerId): string {
-  return `${ALARM_PREFIX}${triggerId}`;
-}
-
-/**
- * 从 alarm 名称解析 triggerId
- */
-function parseTriggerIdFromAlarmName(name: string): TriggerId | null {
-  if (!name.startsWith(ALARM_PREFIX)) return null;
-  const id = name.slice(ALARM_PREFIX.length);
-  return id ? (id as TriggerId) : null;
 }
 
 // ==================== Handler Implementation ====================
@@ -123,34 +114,6 @@ export function createOnceTriggerHandler(
   }
 
   /**
-   * 清除指定 alarm
-   */
-  async function clearAlarmByName(name: string): Promise<void> {
-    if (!chrome.alarms?.clear) return;
-    try {
-      await Promise.resolve(chrome.alarms.clear(name));
-    } catch (e) {
-      logger.debug('[OnceTriggerHandler] alarms.clear failed:', e);
-    }
-  }
-
-  /**
-   * 清除所有 once alarms
-   */
-  async function clearAllOnceAlarms(): Promise<void> {
-    if (!chrome.alarms?.getAll || !chrome.alarms?.clear) return;
-    try {
-      const alarms = await Promise.resolve(chrome.alarms.getAll());
-      const list = Array.isArray(alarms) ? alarms : [];
-      await Promise.all(
-        list.filter((a) => a?.name?.startsWith(ALARM_PREFIX)).map((a) => clearAlarmByName(a.name)),
-      );
-    } catch (e) {
-      logger.debug('[OnceTriggerHandler] alarms.getAll failed:', e);
-    }
-  }
-
-  /**
    * 调度 alarm
    */
   async function schedule(triggerId: TriggerId, expectedVersion: number): Promise<void> {
@@ -162,7 +125,7 @@ export function createOnceTriggerHandler(
     const entry = installed.get(triggerId);
     if (!entry || entry.version !== expectedVersion) return;
 
-    const name = alarmNameForTrigger(triggerId);
+    const name = alarmNameForTrigger(ALARM_PREFIX, triggerId);
 
     try {
       await Promise.resolve(chrome.alarms.create(name, { when: entry.whenMs }));
@@ -177,7 +140,7 @@ export function createOnceTriggerHandler(
   async function uninstallInternal(triggerId: TriggerId): Promise<void> {
     bumpVersion(triggerId);
     installed.delete(triggerId);
-    await clearAlarmByName(alarmNameForTrigger(triggerId));
+    await clearAlarmByName(alarmNameForTrigger(ALARM_PREFIX, triggerId), logger, LOG_TAG);
 
     if (installed.size === 0) {
       stopListening();
@@ -188,7 +151,7 @@ export function createOnceTriggerHandler(
    * Alarm 事件处理（live listener 与冷启动重放共用）
    */
   async function handleAlarm(alarmName: string): Promise<boolean> {
-    const triggerId = parseTriggerIdFromAlarmName(alarmName);
+    const triggerId = parseTriggerIdFromAlarmName(ALARM_PREFIX, alarmName);
     if (!triggerId) return false;
 
     const entry = installed.get(triggerId);
@@ -294,7 +257,7 @@ export function createOnceTriggerHandler(
         bumpVersion(id);
       }
       installed.clear();
-      await clearAllOnceAlarms();
+      await clearAlarmsWithPrefix(ALARM_PREFIX, logger, LOG_TAG);
       stopListening();
     },
 

@@ -48,6 +48,8 @@ interface PendingRequest {
   resolve: (value: any) => void;
   reject: (reason?: any) => void;
   timeoutId: NodeJS.Timeout;
+  /** Socket the request was sent to; closing it must reject only these calls. */
+  socket: WebSocket;
 }
 
 interface ResolvedTarget {
@@ -310,8 +312,8 @@ export class BridgeHost {
         message = JSON.parse(String(raw));
       } catch (error: any) {
         // Pending handshakes are not promoted yet, so they get no error frame.
-        if (this.socket === ws) {
-          this.sendError(`Failed to parse message: ${error?.message || String(error)}`);
+        if (this.authenticatedSockets.has(ws)) {
+          this.sendError(`Failed to parse message: ${error?.message || String(error)}`, ws);
         }
         return;
       }
@@ -333,6 +335,12 @@ export class BridgeHost {
       this.connectedAtMap.delete(ws);
       this.lastSeenAtMap.delete(ws);
       this.syntheticIds.delete(ws);
+      // A standby may have been serving an explicit request; do not leave that
+      // caller waiting for the full request timeout when its socket closes.
+      this.rejectPendingForSocket(
+        ws,
+        'Chrome extension disconnected while waiting for a response.',
+      );
 
       if (this.socket === ws) {
         // Promote a still-open standby instead of declaring the extension
@@ -1023,7 +1031,7 @@ export class BridgeHost {
 
   private async handleMessage(ws: WebSocket, message: any): Promise<void> {
     if (!message || typeof message !== 'object') {
-      if (this.socket === ws) this.sendError('Invalid message format');
+      if (this.authenticatedSockets.has(ws)) this.sendError('Invalid message format', ws);
       return;
     }
 
@@ -1095,10 +1103,10 @@ export class BridgeHost {
           await this.handleFileOperation(ws, message);
           break;
         default:
-          this.sendError(`Unknown message type: ${message.type || 'no type'}`);
+          this.sendError(`Unknown message type: ${message.type || 'no type'}`, ws);
       }
     } catch (error: any) {
-      this.sendError(`Failed to handle directive message: ${error?.message || String(error)}`);
+      this.sendError(`Failed to handle directive message: ${error?.message || String(error)}`, ws);
     }
   }
 
@@ -1155,6 +1163,11 @@ export class BridgeHost {
       fellBack: target.fellBack,
       ...(target.fallbackReason ? { fallbackReason: target.fallbackReason } : {}),
     };
+    if (target.socket.readyState !== WebSocket.OPEN) {
+      throw new Error(
+        `Chrome extension disconnected before request could be sent (effectiveInstanceId=${target.effectiveInstanceId}, fellBack=${target.fellBack}).`,
+      );
+    }
     const routing = this.lastResolvedRoute;
     return new Promise((resolve, reject) => {
       const requestId = uuidv4();
@@ -1183,6 +1196,7 @@ export class BridgeHost {
         resolve: (value) => resolve(this.attachRouting(value, routing)),
         reject,
         timeoutId,
+        socket: target.socket,
       });
       this.sendTo(target.socket, { type: messageType, payload: messagePayload, requestId });
     });
@@ -1226,11 +1240,26 @@ export class BridgeHost {
     }
   }
 
-  private sendError(errorMessage: string): void {
-    this.sendMessage({
+  private sendError(errorMessage: string, target?: WebSocket): void {
+    const message = {
       type: NativeMessageType.ERROR_FROM_NATIVE_HOST,
       payload: { message: errorMessage },
-    });
+    };
+    if (target) {
+      this.sendTo(target, message);
+      return;
+    }
+    this.sendMessage(message);
+  }
+
+  /** Reject pending requests sent to a socket that has just closed. */
+  private rejectPendingForSocket(ws: WebSocket, reason: string): void {
+    for (const [requestId, pending] of [...this.pendingRequests]) {
+      if (pending.socket !== ws) continue;
+      clearTimeout(pending.timeoutId);
+      this.pendingRequests.delete(requestId);
+      pending.reject(new Error(reason));
+    }
   }
 
   private rejectAllPending(reason: string): void {

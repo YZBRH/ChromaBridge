@@ -57,25 +57,6 @@ export interface EventsBus {
 }
 
 /**
- * Create NotImplemented EventsBus
- * @description Phase 0 placeholder
- */
-export function createNotImplementedEventsBus(): EventsBus {
-  const notImplemented = () => {
-    throw new Error('EventsBus not implemented');
-  };
-
-  return {
-    subscribe: () => {
-      notImplemented();
-      return () => {};
-    },
-    append: async () => notImplemented(),
-    list: async () => notImplemented(),
-  };
-}
-
-/**
  * Listener entry for subscription management
  */
 interface ListenerEntry {

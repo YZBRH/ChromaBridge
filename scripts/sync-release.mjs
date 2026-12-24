@@ -17,7 +17,7 @@
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -92,17 +92,20 @@ function parseZipStats(zipPath) {
   let files = 0;
   let unpackedBytes = 0;
   for (let i = 0; i < totalEntries; i += 1) {
+    if (offset < 0 || offset + 46 > buf.length) return null;
     if (buf.readUInt32LE(offset) !== 0x02014b50) return null;
     const uncompressed = buf.readUInt32LE(offset + 24);
     const nameLen = buf.readUInt16LE(offset + 28);
     const extraLen = buf.readUInt16LE(offset + 30);
     const commentLen = buf.readUInt16LE(offset + 32);
+    const nextOffset = offset + 46 + nameLen + extraLen + commentLen;
+    if (nextOffset > buf.length) return null;
     const name = buf.toString('utf8', offset + 46, offset + 46 + nameLen);
     if (!name.endsWith('/')) {
       files += 1;
       unpackedBytes += uncompressed;
     }
-    offset += 46 + nameLen + extraLen + commentLen;
+    offset = nextOffset;
   }
   return { entries: totalEntries, files, unpackedBytes };
 }
@@ -184,19 +187,9 @@ export function buildSources(version, rootDir = root) {
 }
 
 export function requiredSourcePaths(version) {
-  return [
-    `app/chrome-extension/.output/chromabridge-extension-v${version}.zip`,
-    'app/native-server/dist-standalone/chromabridge-bridge.mjs',
-    'docs/INSTALL_zh.md',
-    'docs/USERSCRIPT_GUIDE.md',
-    'docs/TOOLS.md',
-    'docs/mcp-config.example.json',
-    'SECURITY.md',
-    'THIRD_PARTY_NOTICES.md',
-    'LICENSE',
-    'LICENSES/GPL-3.0.txt',
-    'LICENSES/MPL-2.0.txt',
-  ];
+  return buildSources(version)
+    .filter((source) => source.kind === 'copy')
+    .map((source) => relative(root, source.from).split(sep).join('/'));
 }
 
 function renderTable(version, targetDir) {

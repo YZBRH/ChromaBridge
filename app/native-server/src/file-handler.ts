@@ -415,11 +415,27 @@ export async function assertSafeDownloadUrl(
   return url;
 }
 
-/** Connection-time DNS guard: rejects any resolved private/reserved address. */
-export function createGuardedAgent(): https.Agent {
+export type GuardedLookup = (
+  hostname: string,
+  options: Record<string, unknown>,
+  callback: (error: Error | null, addresses: Array<{ address: string; family: number }>) => void,
+) => void;
+
+/**
+ * Connection-time DNS guard: rejects any resolved private/reserved address.
+ *
+ * Node's `autoSelectFamily` asks the lookup callback for all addresses
+ * (`options.all === true`) and expects an array back. Returning a single
+ * `(address, family)` pair in that case makes net.connect fail with
+ * ERR_INVALID_IP_ADDRESS before any connection (and flips to a string when the
+ * caller wants one address).
+ */
+export function createGuardedAgent(
+  lookupImpl: GuardedLookup = dns.lookup as unknown as GuardedLookup,
+): https.Agent {
   return new https.Agent({
     lookup: ((hostname: string, options: any, callback: any) => {
-      dns.lookup(hostname, { ...options, all: true, verbatim: true }, (error, addresses) => {
+      lookupImpl(hostname, { ...options, all: true, verbatim: true }, (error, addresses) => {
         if (error) {
           callback(error, '', 0);
           return;
@@ -438,6 +454,10 @@ export function createGuardedAgent(): https.Agent {
             );
             return;
           }
+        }
+        if (options?.all === true) {
+          callback(null, list);
+          return;
         }
         const first = list[0];
         callback(null, first.address, first.family);

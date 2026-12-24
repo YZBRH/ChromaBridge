@@ -103,17 +103,3 @@ export interface FlowV3 {
 export function findNodeById(flow: FlowV3, nodeId: NodeId): NodeV3 | undefined {
   return flow.nodes.find((n) => n.id === nodeId);
 }
-
-/**
- * 查找从指定节点出发的所有边
- */
-export function findEdgesFrom(flow: FlowV3, nodeId: NodeId): EdgeV3[] {
-  return flow.edges.filter((e) => e.from === nodeId);
-}
-
-/**
- * 查找指向指定节点的所有边
- */
-export function findEdgesTo(flow: FlowV3, nodeId: NodeId): EdgeV3[] {
-  return flow.edges.filter((e) => e.to === nodeId);
-}

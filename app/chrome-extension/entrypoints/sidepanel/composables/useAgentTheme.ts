@@ -86,7 +86,6 @@ function isValidMode(value: unknown): value is AgentThemeMode {
   return typeof value === 'string' && VALID_MODES.includes(value as AgentThemeMode);
 }
 
-/** Resolve the effective theme for a mode, honoring prefers-color-scheme in auto. */
 function systemPrefersDark(): boolean {
   return (
     typeof window !== 'undefined' &&
@@ -95,10 +94,35 @@ function systemPrefersDark(): boolean {
   );
 }
 
+/** Resolve the effective theme for a mode, honoring prefers-color-scheme in auto. */
 function resolveModeTheme(mode: AgentThemeMode): AgentThemeId {
   if (mode === 'auto') return systemPrefersDark() ? 'dark-console' : DEFAULT_THEME;
   if (mode === 'dark-console') return 'dark-console';
   return DEFAULT_THEME;
+}
+
+/** Resolve persisted (theme, mode) values, including the legacy theme-only shape. */
+function resolveStoredTheme(
+  storedTheme: unknown,
+  storedMode: unknown,
+): { theme: AgentThemeId; mode: AgentThemeMode } {
+  let mode: AgentThemeMode = 'auto';
+  if (isValidMode(storedMode)) {
+    mode = storedMode;
+  } else if (storedTheme === 'dark-console') {
+    mode = 'dark-console';
+  } else if (isValidTheme(storedTheme)) {
+    // Backward compatibility: keep an explicitly chosen non-dark theme.
+    mode = 'light';
+  }
+
+  let theme: AgentThemeId;
+  if (mode === 'light' && isValidTheme(storedTheme) && storedTheme !== 'dark-console') {
+    theme = storedTheme;
+  } else {
+    theme = resolveModeTheme(mode);
+  }
+  return { theme, mode };
 }
 
 /**
@@ -156,25 +180,12 @@ export function useAgentTheme(): UseAgentTheme {
   async function initTheme(): Promise<void> {
     try {
       const result = await chrome.storage.local.get([STORAGE_KEY_THEME, STORAGE_KEY_THEME_MODE]);
-      const storedTheme = result[STORAGE_KEY_THEME];
-      const storedMode = result[STORAGE_KEY_THEME_MODE];
-
-      if (isValidMode(storedMode)) {
-        mode.value = storedMode;
-      } else if (storedTheme === 'dark-console') {
-        mode.value = 'dark-console';
-      } else if (isValidTheme(storedTheme)) {
-        // Backward compatibility: keep an explicitly chosen non-dark theme.
-        mode.value = 'light';
-      } else {
-        mode.value = 'auto';
-      }
-
-      if (mode.value === 'light' && isValidTheme(storedTheme) && storedTheme !== 'dark-console') {
-        theme.value = storedTheme;
-      } else {
-        theme.value = resolveModeTheme(mode.value);
-      }
+      const resolved = resolveStoredTheme(
+        result[STORAGE_KEY_THEME],
+        result[STORAGE_KEY_THEME_MODE],
+      );
+      mode.value = resolved.mode;
+      theme.value = resolved.theme;
       applyThemeToDocument(theme.value, mode.value);
       watchSystemTheme();
     } catch (error) {
@@ -275,22 +286,9 @@ export async function preloadAgentTheme(): Promise<AgentThemeId> {
 
   try {
     const result = await chrome.storage.local.get([STORAGE_KEY_THEME, STORAGE_KEY_THEME_MODE]);
-    const stored = result[STORAGE_KEY_THEME];
-    const storedMode = result[STORAGE_KEY_THEME_MODE];
-
-    if (isValidMode(storedMode)) {
-      mode = storedMode;
-    } else if (stored === 'dark-console') {
-      mode = 'dark-console';
-    } else if (isValidTheme(stored)) {
-      mode = 'light';
-    }
-
-    if (mode === 'light' && isValidTheme(stored) && stored !== 'dark-console') {
-      themeId = stored;
-    } else {
-      themeId = resolveModeTheme(mode);
-    }
+    const resolved = resolveStoredTheme(result[STORAGE_KEY_THEME], result[STORAGE_KEY_THEME_MODE]);
+    themeId = resolved.theme;
+    mode = resolved.mode;
   } catch (error) {
     console.error('[preloadAgentTheme] Failed to load theme:', error);
   }

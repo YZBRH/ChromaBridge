@@ -351,44 +351,205 @@ function hostMatches(hostPattern: string, url: URL): boolean {
   return hostname === hostPattern;
 }
 
-/**
- * True when an origin rule's host pattern covers every subdomain of
- * `baseHost` (for example `*` or `*.example.com`). Exact hosts and partial
- * wildcards do not cover the whole subtree and therefore cannot validate a
- * userscript `*.example.com` rule against an allow list.
- */
-export function originRuleCoversHostWildcard(rule: string, baseHost: string): boolean {
-  const parsed = parseOriginRule(rule);
-  if (!parsed) return false;
-  const base = baseHost.toLowerCase();
-  const hostPattern = parsed.hostPattern;
+/** Host part of an origin rule pattern, with any `:port` removed. */
+function stripHostPort(hostPattern: string): string {
+  if (hostPattern.startsWith('[')) {
+    const end = hostPattern.indexOf(']');
+    return end === -1 ? hostPattern : hostPattern.slice(0, end + 1);
+  }
+  const colon = hostPattern.indexOf(':');
+  return colon === -1 ? hostPattern : hostPattern.slice(0, colon);
+}
+
+function hostPatternHasPort(hostPattern: string): boolean {
+  if (hostPattern.startsWith('[')) {
+    const end = hostPattern.indexOf(']');
+    return end !== -1 && hostPattern.slice(end + 1).startsWith(':');
+  }
+  return hostPattern.includes(':');
+}
+
+function hostPatternCoversExactHost(hostPattern: string, host: string): boolean {
   if (hostPattern === '*') return true;
-  if (hostPattern === `*.${base}`) return true;
+  // A userscript host without a port matches every port, so a port-pinned
+  // allow rule cannot cover the whole pattern.
+  if (hostPatternHasPort(hostPattern)) return false;
+  if (hostPattern === host) return true;
+  if (!hostPattern.startsWith('*.')) return false;
+  const base = hostPattern.slice(2);
+  return base.length > 0 && !base.includes('*') && host.endsWith(`.${base}`);
+}
+
+function hostPatternCoversSubtree(hostPattern: string, baseHost: string): boolean {
+  if (hostPattern === '*') return true;
+  if (hostPatternHasPort(hostPattern)) return false;
+  if (!hostPattern.startsWith('*.')) return false;
+  const ruleBase = hostPattern.slice(2);
+  if (!ruleBase || ruleBase.includes('*')) return false;
+  return ruleBase === baseHost || baseHost.endsWith(`.${ruleBase}`);
+}
+
+/**
+ * True when a rule's host pattern can match the concrete host on any port.
+ * A no-port match pattern covers every port, so a rule pinned to example:8443
+ * still intersects it.
+ */
+function hostPatternIntersectsExactHost(hostPattern: string, host: string): boolean {
+  if (hostPattern === '*') return true;
+  const hostOnly = stripHostPort(hostPattern);
+  if (hostOnly === '*') return true;
+  if (hostPatternHasPort(hostPattern)) {
+    if (hostOnly.startsWith('*.')) {
+      const base = hostOnly.slice(2);
+      if (!base || base.includes('*')) return true;
+      return host.endsWith(`.${base}`);
+    }
+    if (hostOnly.includes('*')) return true;
+    return hostOnly === host;
+  }
+  if (hostPattern === host) return true;
+  if (hostPattern.startsWith('*.')) {
+    const base = hostPattern.slice(2);
+    if (!base || base.includes('*')) return true;
+    return host.endsWith(`.${base}`);
+  }
+  if (hostPattern.includes('*')) return true;
   return false;
 }
 
 /**
- * True when an origin rule can match some subdomain of `baseHost`. This is
- * intentionally conservative: an unparseable or partially-wildcarded host is
- * treated as intersecting so a blocked rule is never silently ignored.
+ * True when an origin rule's host pattern covers every subdomain of
+ * `baseHost` (for example `*` or `*.example.com`). Exact hosts, port-pinned
+ * rules and partial wildcards do not cover the whole subtree and therefore
+ * cannot validate a userscript `*.example.com` rule against an allow list.
+ */
+export function originRuleCoversHostWildcard(rule: string, baseHost: string): boolean {
+  const parsed = parseOriginRule(rule);
+  if (!parsed) return false;
+  return hostPatternCoversSubtree(parsed.hostPattern, baseHost.toLowerCase());
+}
+
+/** A concrete (scheme, host, path) shape derived from a userscript pattern. */
+export interface OriginMatchPattern {
+  /** Concrete scheme being checked (`http` or `https`). */
+  scheme: string;
+  /** Exact host, or the base host for a `*.host` wildcard pattern. */
+  host: string;
+  /** Path glob starting with `/`; `*` matches any characters. */
+  pathPattern: string;
+  /** True when the pattern covers subdomains of `host` (plus the apex). */
+  hostWildcard?: boolean;
+}
+
+function isUniversalPathPattern(pattern: string): boolean {
+  return pattern === '' || pattern === '/*' || pattern === '*';
+}
+
+function singleWildcardParts(pattern: string): [string, string] | null {
+  const first = pattern.indexOf('*');
+  if (first === -1 || pattern.indexOf('*', first + 1) !== -1) return null;
+  return [pattern.slice(0, first), pattern.slice(first + 1)];
+}
+
+/** True when every path matched by `matchPattern` also matches `rulePattern`. */
+function pathPatternCovers(rulePattern: string, matchPattern: string): boolean {
+  const rule = rulePattern.toLowerCase();
+  const match = matchPattern.toLowerCase();
+  if (isUniversalPathPattern(rule)) return true;
+  if (!match.includes('*')) return pathMatches(rule, match);
+  if (rule === match) return true;
+  const ruleParts = singleWildcardParts(rule);
+  const matchParts = singleWildcardParts(match);
+  if (!ruleParts || !matchParts) return false;
+  return matchParts[0].startsWith(ruleParts[0]) && matchParts[1].endsWith(ruleParts[1]);
+}
+
+/**
+ * Conservative overlap test for two path globs. When either side has a complex
+ * multi-star glob we report overlap so a blocked rule is never silently skipped.
+ */
+function pathPatternsOverlap(a: string, b: string): boolean {
+  const left = a.toLowerCase();
+  const right = b.toLowerCase();
+  if (isUniversalPathPattern(left) || isUniversalPathPattern(right)) return true;
+  const aHasWildcard = left.includes('*');
+  const bHasWildcard = right.includes('*');
+  if (!aHasWildcard && !bHasWildcard) return left === right;
+  if (!aHasWildcard) return pathMatches(right, left);
+  if (!bHasWildcard) return pathMatches(left, right);
+  const aParts = singleWildcardParts(left);
+  const bParts = singleWildcardParts(right);
+  if (!aParts || !bParts) return true;
+  const prefixCompatible = aParts[0].startsWith(bParts[0]) || bParts[0].startsWith(aParts[0]);
+  const suffixCompatible = aParts[1].endsWith(bParts[1]) || bParts[1].endsWith(aParts[1]);
+  return prefixCompatible && suffixCompatible;
+}
+
+function rulePathPattern(parsed: ParsedOriginRule): string {
+  return parsed.bareHost ? '' : parsed.pathPattern;
+}
+
+/**
+ * True when an origin rule covers every URL described by a match pattern:
+ * scheme, host/subtree and the full path glob must all be covered.
+ */
+export function originRuleCoversMatchPattern(rule: string, pattern: OriginMatchPattern): boolean {
+  const parsed = parseOriginRule(rule);
+  if (!parsed) return false;
+  const scheme = pattern.scheme.toLowerCase();
+  if (parsed.scheme !== '*' && parsed.scheme !== scheme) return false;
+
+  const host = pattern.host.toLowerCase();
+  if (pattern.hostWildcard) {
+    if (!hostPatternCoversSubtree(parsed.hostPattern, host)) return false;
+  } else if (!hostPatternCoversExactHost(parsed.hostPattern, host)) {
+    return false;
+  }
+  return pathPatternCovers(rulePathPattern(parsed), pattern.pathPattern);
+}
+
+/**
+ * True when an origin rule could match some URL described by a match pattern.
+ * Used to fail closed when a blocked rule may overlap the pattern's paths.
+ */
+export function originRuleIntersectsMatchPattern(
+  rule: string,
+  pattern: OriginMatchPattern,
+): boolean {
+  const parsed = parseOriginRule(rule);
+  if (!parsed) return false;
+  const scheme = pattern.scheme.toLowerCase();
+  if (parsed.scheme !== '*' && parsed.scheme !== scheme) return false;
+
+  const host = pattern.host.toLowerCase();
+  const hostOverlaps = pattern.hostWildcard
+    ? originRuleIntersectsHostWildcard(rule, host)
+    : hostPatternIntersectsExactHost(parsed.hostPattern, host);
+  if (!hostOverlaps) return false;
+  return pathPatternsOverlap(rulePathPattern(parsed), pattern.pathPattern);
+}
+
+/**
+ * True when an origin rule can match some subdomain (or apex) of `baseHost`.
+ * Suffix relations decide wildcard overlap; only partially-wildcarded hosts
+ * fall back to fail-closed.
  */
 export function originRuleIntersectsHostWildcard(rule: string, baseHost: string): boolean {
   const parsed = parseOriginRule(rule);
   if (!parsed) return false;
   const base = baseHost.toLowerCase();
-  const hostPattern = parsed.hostPattern;
-  if (hostPattern === '*') return true;
-  if (hostPattern === `*.${base}`) return true;
-  const hostOnly = hostPattern.split(':')[0];
-  // The apex is not treated as *covered* by the wildcard for allow-list
-  // purposes, but a blocked apex still fails closed: userscript wildcard
-  // semantics may also match the apex, so a block there must not be ignored.
-  if (hostOnly === base) return true;
-  // An exact host strictly below the wildcard base intersects it.
-  if (hostOnly.endsWith(`.${base}`)) return true;
-  // A wildcard we cannot reason about (e.g. *bad*) is treated as intersecting.
-  if (hostPattern.includes('*')) return true;
-  return false;
+  const hostOnly = stripHostPort(parsed.hostPattern);
+  if (hostOnly === '*') return true;
+
+  if (hostOnly.startsWith('*.')) {
+    const ruleBase = hostOnly.slice(2);
+    if (!ruleBase || ruleBase.includes('*')) return true;
+    return ruleBase === base || ruleBase.endsWith(`.${base}`) || base.endsWith(`.${ruleBase}`);
+  }
+  // A wildcard we cannot reduce to a suffix relation (e.g. *bad*) is treated
+  // as intersecting so a blocked rule is never silently ignored.
+  if (hostOnly.includes('*')) return true;
+  return hostOnly === base || hostOnly.endsWith(`.${base}`);
 }
 
 function escapeRegExp(value: string): string {
@@ -397,9 +558,11 @@ function escapeRegExp(value: string): string {
 
 function pathMatches(pathPattern: string, pathname: string): boolean {
   if (pathPattern.length === 0) return true;
-  if (!pathPattern.includes('*')) return pathname === pathPattern;
-  const source = pathPattern.split('*').map(escapeRegExp).join('.*');
-  return new RegExp(`^${source}$`).test(pathname);
+  const pattern = pathPattern.toLowerCase();
+  const path = pathname.toLowerCase();
+  if (!pattern.includes('*')) return path === pattern;
+  const source = pattern.split('*').map(escapeRegExp).join('.*');
+  return new RegExp(`^${source}$`).test(path);
 }
 
 function ruleMatchesUrl(rule: string, url: URL): boolean {

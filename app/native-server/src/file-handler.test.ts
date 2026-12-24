@@ -540,6 +540,30 @@ describe('download transport', () => {
     ).rejects.toThrow(/Blocked private\/reserved address/);
   });
 
+  test('the lookup guard returns all addresses when Node asks for all:true', async () => {
+    // Node 22's autoSelectFamily calls the agent lookup with options.all=true.
+    // Returning a single (address, family) pair there breaks net.connect with
+    // ERR_INVALID_IP_ADDRESS before the guarded request can connect.
+    const lookupImpl = (_hostname: string, _options: any, callback: any) => {
+      callback(null, [{ address: '93.184.216.34', family: 4 }]);
+    };
+    const lookup = (createGuardedAgent(lookupImpl as any) as any).options.lookup;
+
+    const all = await new Promise((resolve, reject) => {
+      lookup('example.test', { all: true }, (error: Error | null, addresses: unknown) =>
+        error ? reject(error) : resolve(addresses),
+      );
+    });
+    expect(all).toEqual([{ address: '93.184.216.34', family: 4 }]);
+
+    const single = await new Promise((resolve, reject) => {
+      lookup('example.test', {}, (error: Error | null, address: string, family: number) =>
+        error ? reject(error) : resolve({ address, family }),
+      );
+    });
+    expect(single).toEqual({ address: '93.184.216.34', family: 4 });
+  });
+
   test('native https requests reject instead of connecting to a blocked host', async () => {
     await expect(
       nodeHttpsRequest(new URL('https://localhost:9/secret'), {

@@ -8,6 +8,7 @@ import {
 } from '@/common/i18n';
 import { preloadUiLocale } from '../shared/composables/useUiLocale';
 import { localizeToolkitMessage } from '@/entrypoints/sidepanel/components/toolkit/toolkit-message-rules';
+import { base64ToBytes } from '@/common/toolkit/http';
 import { safeTopLevelMime } from './safe-mime';
 
 interface RenderPayload {
@@ -104,13 +105,6 @@ function prettyJson(text: string): string {
   }
 }
 
-function base64ToBytes(base64: string): Uint8Array {
-  const binary = atob(base64);
-  const bytes = new Uint8Array(binary.length);
-  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
-  return bytes;
-}
-
 function hexPreview(bytes: Uint8Array, limit = 64 * 1024): string {
   const slice = bytes.subarray(0, limit);
   const lines: string[] = [];
@@ -132,9 +126,17 @@ function formatBytes(size?: number): string {
   return `${(size / 1024 / 1024).toFixed(2)} MB`;
 }
 
+function escapeHtmlAttribute(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
 function injectBase(html: string, url: string): string {
   if (!url) return html;
-  const base = `<base href="${url.replace(/"/g, '&quot;')}">`;
+  const base = `<base href="${escapeHtmlAttribute(url)}">`;
   if (/<head[^>]*>/i.test(html)) return html.replace(/<head([^>]*)>/i, `<head$1>${base}`);
   return `${base}${html}`;
 }

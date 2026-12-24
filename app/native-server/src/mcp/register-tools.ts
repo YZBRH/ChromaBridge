@@ -11,6 +11,7 @@ import {
   isValidStealthUserAgent,
   type BackgroundBrowserStatus,
 } from '../background-browser';
+import { MAX_BACKGROUND_INSTANCES } from '../background-browser-manager';
 export { MCP_SERVER_INSTRUCTIONS } from '../constant';
 import {
   NativeMessageType,
@@ -32,8 +33,8 @@ import {
   checkToolAllowed,
   checkUrlAllowed,
   loadSecurityPolicy,
-  originRuleCoversHostWildcard,
-  originRuleIntersectsHostWildcard,
+  originRuleCoversMatchPattern,
+  originRuleIntersectsMatchPattern,
   summarizePolicy,
   type SecurityPolicy,
   type SecurityPolicyConfig,
@@ -329,18 +330,92 @@ function isRegexRule(value: string): boolean {
 function wildcardPatternOf(value: string): { scheme: string; base: string; path: string } | null {
   const match = /^([a-zA-Z*][a-zA-Z0-9+.-]*):\/\/([^/]*)(\/.*)?$/.exec(value);
   if (!match) return null;
-  const scheme = match[1].toLowerCase();
-  const hostPattern = match[2].toLowerCase();
-  const path = (match[3] || '/').replace(/\*/g, '') || '/';
-  return { scheme, base: hostPattern, path };
+  return {
+    scheme: match[1].toLowerCase(),
+    base: match[2].toLowerCase(),
+    path: match[3] || '/',
+  };
+}
+
+/** Concrete path used to probe an origin rule when the pattern has wildcards. */
+function probePathFor(pathPattern: string): string {
+  return pathPattern.replace(/\*/g, '') || '/';
+}
+
+/**
+ * Chrome match patterns are evaluated case-insensitively against the full
+ * href (including query/fragment), while origin rules match pathnames.
+ * Literal query/fragment text cannot be verified; a wildcard followed by more
+ * literal text could also cross into the query/fragment and skip pathname
+ * checks. Reject both shapes while origin rules are active.
+ */
+function unverifiableMatchPathReason(pathPattern: string): string | null {
+  if (pathPattern.includes('?') || pathPattern.includes('#')) {
+    return 'a query or fragment component';
+  }
+  const firstWildcard = pathPattern.indexOf('*');
+  if (firstWildcard !== -1 && pathPattern.slice(firstWildcard + 1).replace(/\*/g, '')) {
+    return 'a wildcard before literal text that may match query/fragment content';
+  }
+  return null;
+}
+
+/**
+ * Validate a concrete host match pattern (or @connect host) against the origin
+ * policy. The probe covers scheme/host errors; the coverage and overlap checks
+ * make sure wildcard paths cannot smuggle in disallowed or blocked paths.
+ */
+function checkConcreteHost(
+  host: string,
+  schemes: string[],
+  pathPattern: string,
+  label: string,
+): string | null {
+  const probePath = probePathFor(pathPattern);
+  for (const candidateScheme of schemes) {
+    const candidate = `${candidateScheme}://${host}${probePath}`;
+    const result = checkUrlAllowed(candidate, securityPolicy);
+    if (!result.allowed) {
+      return `Blocked by security policy: ${label} targets a disallowed origin (${candidate}): ${
+        result.reason ?? 'URL not allowed'
+      }`;
+    }
+    const blockedBy = securityPolicy.originRules.blocked.find((rule) =>
+      originRuleIntersectsMatchPattern(rule, {
+        scheme: candidateScheme,
+        host,
+        pathPattern,
+      }),
+    );
+    if (blockedBy !== undefined) {
+      return `Blocked by security policy: ${label} overlaps blocked origin rule "${blockedBy}"`;
+    }
+    const allowed = securityPolicy.originRules.allowed;
+    if (
+      allowed.length > 0 &&
+      !allowed.some((rule) =>
+        originRuleCoversMatchPattern(rule, {
+          scheme: candidateScheme,
+          host,
+          pathPattern,
+        }),
+      )
+    ) {
+      return (
+        `Blocked by security policy: ${label} cannot be verified: no allowed origin ` +
+        `rule covers every URL matched by ${host}${pathPattern}`
+      );
+    }
+  }
+  return null;
 }
 
 /**
  * Validate a `*.example.com` host wildcard against the origin policy.
  *
  * A representative subdomain must be allowed, every blocked rule that can match
- * a subdomain of the base must not exist, and (when an allow list is active) at
- * least one rule must cover the entire subtree.
+ * a subdomain of the base must not exist, and (when an allow list is active)
+ * at least one rule must cover the entire subtree for each scheme and path.
  *
  * The apex is probed as well: userscript runtime matching treats
  * `*.example.com` as apex + subdomains, so an allow rule that only covers the
@@ -350,7 +425,7 @@ function wildcardPatternOf(value: string): { scheme: string; base: string; path:
 function checkHostWildcard(
   baseHost: string,
   schemes: string[],
-  path: string,
+  pathPattern: string,
   label: string,
 ): string | null {
   const base = baseHost.toLowerCase();
@@ -358,15 +433,23 @@ function checkHostWildcard(
     return `Blocked by security policy: ${label} uses a host wildcard that cannot be verified against configured origin rules`;
   }
   const blockedBy = securityPolicy.originRules.blocked.find((rule) =>
-    originRuleIntersectsHostWildcard(rule, base),
+    schemes.some((scheme) =>
+      originRuleIntersectsMatchPattern(rule, {
+        scheme,
+        host: base,
+        pathPattern,
+        hostWildcard: true,
+      }),
+    ),
   );
   if (blockedBy !== undefined) {
     return `Blocked by security policy: ${label} covers blocked origin rule "${blockedBy}" (subdomains of ${base})`;
   }
+  const probePath = probePathFor(pathPattern);
   const probeHosts = [`cmp-probe.${base}`, base];
   for (const candidateScheme of schemes) {
     for (const probeHost of probeHosts) {
-      const candidate = `${candidateScheme}://${probeHost}${path}`;
+      const candidate = `${candidateScheme}://${probeHost}${probePath}`;
       const result = checkUrlAllowed(candidate, securityPolicy);
       if (!result.allowed) {
         return `Blocked by security policy: ${label} targets a disallowed origin (${candidate}): ${
@@ -376,11 +459,37 @@ function checkHostWildcard(
     }
   }
   const allowed = securityPolicy.originRules.allowed;
-  if (allowed.length > 0 && !allowed.some((rule) => originRuleCoversHostWildcard(rule, base))) {
-    return (
-      `Blocked by security policy: ${label} (${baseHost}) cannot be verified: no allowed origin ` +
-      `rule covers every subdomain of ${base}`
-    );
+  if (allowed.length > 0) {
+    for (const candidateScheme of schemes) {
+      const apexCovered = allowed.some((rule) =>
+        originRuleCoversMatchPattern(rule, {
+          scheme: candidateScheme,
+          host: base,
+          pathPattern,
+          hostWildcard: false,
+        }),
+      );
+      if (!apexCovered) {
+        return (
+          `Blocked by security policy: ${label} (${baseHost}) cannot be verified: no allowed origin ` +
+          `rule covers every ${candidateScheme} URL on the apex host`
+        );
+      }
+      const subtreeCovered = allowed.some((rule) =>
+        originRuleCoversMatchPattern(rule, {
+          scheme: candidateScheme,
+          host: base,
+          pathPattern,
+          hostWildcard: true,
+        }),
+      );
+      if (!subtreeCovered) {
+        return (
+          `Blocked by security policy: ${label} (${baseHost}) cannot be verified: no allowed origin ` +
+          `rule covers every ${candidateScheme} URL matching the wildcard`
+        );
+      }
+    }
   }
   return null;
 }
@@ -408,6 +517,10 @@ function checkMatchPattern(pattern: string): string | null {
     return `Blocked by security policy: rule "${pattern}" cannot be verified against configured origin rules`;
   }
   const { scheme, base: hostPattern, path: pathPattern } = parsed;
+  const pathRisk = unverifiableMatchPathReason(pathPattern);
+  if (pathRisk) {
+    return `Blocked by security policy: match pattern "${pattern}" contains ${pathRisk} and cannot be verified against configured origin rules`;
+  }
   if (scheme !== '*' && scheme !== 'http' && scheme !== 'https') {
     const result = checkUrlAllowed(value, securityPolicy);
     if (!result.allowed) {
@@ -438,20 +551,8 @@ function checkMatchPattern(pattern: string): string | null {
     const schemes = scheme === '*' ? ['http', 'https'] : [scheme];
     return checkHostWildcard(base, schemes, pathPattern, label);
   }
-  const hosts = [hostPattern];
   const schemes = scheme === '*' ? ['http', 'https'] : [scheme];
-  for (const host of hosts) {
-    for (const candidateScheme of schemes) {
-      const candidate = `${candidateScheme}://${host}${pathPattern}`;
-      const result = checkUrlAllowed(candidate, securityPolicy);
-      if (!result.allowed) {
-        return `Blocked by security policy: match pattern "${pattern}" targets a disallowed origin (${candidate}): ${
-          result.reason ?? 'URL not allowed'
-        }`;
-      }
-    }
-  }
-  return null;
+  return checkConcreteHost(hostPattern, schemes, pathPattern, label);
 }
 
 /**
@@ -479,21 +580,12 @@ function checkConnectRule(connect: string): string | null {
     return `Blocked by security policy: ${label} pins a port, which @connect host rules do not support and cannot be verified against configured origin rules`;
   }
   if (host.startsWith('*.')) {
-    return checkHostWildcard(host.slice(2), ['http', 'https'], '/', label);
+    return checkHostWildcard(host.slice(2), ['http', 'https'], '/*', label);
   }
   if (host.includes('*')) {
     return `Blocked by security policy: ${label} cannot be verified against configured origin rules`;
   }
-  for (const scheme of ['http', 'https']) {
-    const candidate = `${scheme}://${host}/`;
-    const result = checkUrlAllowed(candidate, securityPolicy);
-    if (!result.allowed) {
-      return `Blocked by security policy: ${label} targets a disallowed origin: ${
-        result.reason ?? 'URL not allowed'
-      }`;
-    }
-  }
-  return null;
+  return checkConcreteHost(host, ['http', 'https'], '/*', label);
 }
 
 /** Validate a @require/@resource URL against the origin policy. */
@@ -565,7 +657,6 @@ function checkUserScriptImportText(text: string): string | null {
       continue;
     }
     if (kind === 'require') {
-      if (!/^https?:\/\//i.test(value)) continue;
       const denial = checkDependencyUrl(value, '@require');
       if (denial) return denial;
       continue;
@@ -1559,8 +1650,13 @@ function parseBackgroundStartArgs(args: Record<string, any>): {
   }
   const rawCount = args.count;
   const count = rawCount === undefined ? 1 : rawCount;
-  if (typeof count !== 'number' || !Number.isInteger(count) || count < 1 || count > 8) {
-    throw new Error('count must be an integer between 1 and 8');
+  if (
+    typeof count !== 'number' ||
+    !Number.isInteger(count) ||
+    count < 1 ||
+    count > MAX_BACKGROUND_INSTANCES
+  ) {
+    throw new Error(`count must be an integer between 1 and ${MAX_BACKGROUND_INSTANCES}`);
   }
   return {
     count,

@@ -7,7 +7,7 @@
  */
 
 // Runtime UI localization (zh-CN / en)
-export { preloadUiLocale, useDocumentTitle, useUiLocale } from './useUiLocale';
+export { preloadUiLocale, resolveUiLocale, useDocumentTitle, useUiLocale } from './useUiLocale';
 export type { TranslateFn, UseUiLocale } from './useUiLocale';
 
 // RR V3 RPC Client

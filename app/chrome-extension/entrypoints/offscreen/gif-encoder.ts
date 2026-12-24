@@ -135,18 +135,17 @@ function resetEncoder(): void {
 // Message Handler
 // ============================================================================
 
+const GIF_MESSAGE_TYPES: readonly string[] = [
+  OFFSCREEN_MESSAGE_TYPES.GIF_ADD_FRAME,
+  OFFSCREEN_MESSAGE_TYPES.GIF_FINISH,
+  OFFSCREEN_MESSAGE_TYPES.GIF_RESET,
+];
+
 function isGifMessage(message: unknown): message is GifMessage {
   if (!message || typeof message !== 'object') return false;
   const msg = message as Record<string, unknown>;
   if (msg.target !== MessageTarget.Offscreen) return false;
-
-  const gifTypes: readonly string[] = [
-    OFFSCREEN_MESSAGE_TYPES.GIF_ADD_FRAME,
-    OFFSCREEN_MESSAGE_TYPES.GIF_FINISH,
-    OFFSCREEN_MESSAGE_TYPES.GIF_RESET,
-  ];
-
-  return gifTypes.includes(msg.type as string);
+  return GIF_MESSAGE_TYPES.includes(msg.type as string);
 }
 
 export function handleGifMessage(

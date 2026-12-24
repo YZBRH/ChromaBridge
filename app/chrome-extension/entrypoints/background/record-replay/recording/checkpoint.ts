@@ -102,12 +102,6 @@ export function getRecordingStorageAreas(): StorageAreas {
   }
 }
 
-/** Preferred area (session, else local). Kept for existing callers. */
-export function getRecordingStorageArea(): StorageAreaLike | null {
-  const { session, local } = getRecordingStorageAreas();
-  return session ?? local;
-}
-
 function withStorageTimeout<T>(promise: Promise<T>, label: string): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   return Promise.race([

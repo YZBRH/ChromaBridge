@@ -40,7 +40,8 @@ export function sanitizeAndLimitOutput(
   const maxObjectKeys = normalizePositiveInt(options.maxObjectKeys, DEFAULT_MAX_OBJECT_KEYS);
   const maxStringLength = normalizePositiveInt(options.maxStringLength, DEFAULT_MAX_STRING_LENGTH);
 
-  const limited = limitValue(value, {
+  const { limited, exhausted } = limitValue(value, {
+    maxBytes,
     maxDepth,
     maxArrayLength,
     maxObjectKeys,
@@ -52,7 +53,7 @@ export function sanitizeAndLimitOutput(
 
   return {
     text: truncated.text,
-    truncated: truncated.truncated,
+    truncated: exhausted || truncated.truncated,
     originalBytes: truncated.originalBytes,
   };
 }
@@ -60,19 +61,28 @@ export function sanitizeAndLimitOutput(
 function limitValue(
   value: unknown,
   limits: {
+    maxBytes: number;
     maxDepth: number;
     maxArrayLength: number;
     maxObjectKeys: number;
     maxStringLength: number;
   },
-): unknown {
+): { limited: unknown; exhausted: boolean } {
   const { maxDepth, maxArrayLength, maxObjectKeys, maxStringLength } = limits;
-  const seen = new WeakMap<object, unknown>();
+  // Track only the current ancestor chain: repeated references to the same
+  // object are valid JSON data and must not be reported as circular.
+  const ancestors = new WeakSet<object>();
 
+  // Bound expansion before JSON.stringify: even cached shared objects would
+  // be serialized once per path. Charge each visit plus key/string lengths.
+  let remaining = Math.min(1_000_000, Math.max(1024, limits.maxBytes * 2));
+  let exhausted = false;
   const walk = (v: unknown, depth: number): unknown => {
+    remaining--;
     if (depth < 0) return '[MaxDepth]';
 
     if (typeof v === 'string') {
+      remaining -= Math.min(v.length, maxStringLength);
       if (v.length > maxStringLength) {
         return `${v.slice(0, maxStringLength)}... [truncated ${v.length - maxStringLength} chars]`;
       }
@@ -96,34 +106,56 @@ function limitValue(
 
     const obj = v as Record<string, unknown>;
 
-    if (seen.has(obj)) return '[Circular]';
+    if (ancestors.has(obj)) return '[Circular]';
 
     if (Array.isArray(obj)) {
       const out: unknown[] = [];
-      seen.set(obj, out);
-      const len = Math.min(obj.length, maxArrayLength);
-      for (let i = 0; i < len; i++) {
-        out.push(walk(obj[i], depth - 1));
+      ancestors.add(obj);
+      try {
+        const len = Math.min(obj.length, maxArrayLength);
+        for (let i = 0; i < len; i++) {
+          if (remaining <= 0) {
+            exhausted = true;
+            out.push('[...truncated]');
+            break;
+          }
+          out.push(walk(obj[i], depth - 1));
+        }
+        if (!exhausted && obj.length > maxArrayLength) out.push('[...truncated]');
+      } finally {
+        ancestors.delete(obj);
       }
-      if (obj.length > maxArrayLength) out.push('[...truncated]');
       return out;
     }
 
-    const out: Record<string, unknown> = {};
-    seen.set(obj, out);
-
-    const keys = Object.keys(obj);
-    const len = Math.min(keys.length, maxObjectKeys);
-    for (let i = 0; i < len; i++) {
-      const key = keys[i];
-      out[key] = walk(obj[key], depth - 1);
+    // Null prototype keeps literal keys such as `__proto__` as data instead
+    // of mutating the output object's prototype.
+    const out: Record<string, unknown> = Object.create(null);
+    ancestors.add(obj);
+    try {
+      const keys = Object.keys(obj);
+      const len = Math.min(keys.length, maxObjectKeys);
+      for (let i = 0; i < len; i++) {
+        const key = keys[i];
+        if (remaining <= key.length) {
+          remaining = 0;
+          exhausted = true;
+          out.__truncated__ = true;
+          break;
+        }
+        remaining -= key.length;
+        out[key] = walk(obj[key], depth - 1);
+      }
+      if (keys.length > maxObjectKeys) out.__truncated__ = true;
+    } finally {
+      ancestors.delete(obj);
     }
-    if (keys.length > maxObjectKeys) out.__truncated__ = true;
 
     return out;
   };
 
-  return walk(value, maxDepth);
+  const limited = walk(value, maxDepth);
+  return { limited, exhausted };
 }
 
 function formatValueForOutput(value: unknown): string {
@@ -138,15 +170,12 @@ function formatValueForOutput(value: unknown): string {
 }
 
 function safeJsonStringify(value: unknown): string {
-  const seen = new WeakSet<object>();
+  // `value` comes from limitValue(), which already broke cycles and copies
+  // shared references, so no second cycle pass is needed here.
   return JSON.stringify(value, (_key, val) => {
     if (typeof val === 'bigint') return `${val.toString()}n`;
     if (typeof val === 'symbol') return val.toString();
     if (typeof val === 'function') return `[Function${val.name ? `: ${val.name}` : ''}]`;
-    if (val && typeof val === 'object') {
-      if (seen.has(val)) return '[Circular]';
-      seen.add(val);
-    }
     return val;
   });
 }

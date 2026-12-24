@@ -95,29 +95,14 @@ export interface SessionWriteResult {
 }
 
 let lastFailure: SessionStoreFailure | null = null;
-const failureListeners = new Set<(failure: SessionStoreFailure) => void>();
 
 /** Last budget/quota failure; surfaced by toolkit status/diagnostics. */
 export function getLastSessionStoreFailure(): SessionStoreFailure | null {
   return lastFailure;
 }
 
-export function onSessionStoreFailure(
-  listener: (failure: SessionStoreFailure) => void,
-): () => void {
-  failureListeners.add(listener);
-  return () => failureListeners.delete(listener);
-}
-
 function reportFailure(failure: SessionStoreFailure): void {
   lastFailure = failure;
-  for (const listener of failureListeners) {
-    try {
-      listener(failure);
-    } catch {
-      // A diagnostic listener must never break the write path.
-    }
-  }
 }
 
 /**

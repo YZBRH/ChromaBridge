@@ -158,31 +158,6 @@ export function findNextNode(
 }
 
 /**
- * 查找指定标签的边
- */
-export function findEdgeByLabel(
-  flow: FlowV3,
-  fromNodeId: NodeId,
-  label: EdgeLabel,
-): EdgeV3 | undefined {
-  return flow.edges.find((e) => e.from === fromNodeId && e.label === label);
-}
-
-/**
- * 获取节点的所有出边
- */
-export function getOutEdges(flow: FlowV3, nodeId: NodeId): EdgeV3[] {
-  return flow.edges.filter((e) => e.from === nodeId);
-}
-
-/**
- * 获取节点的所有入边
- */
-export function getInEdges(flow: FlowV3, nodeId: NodeId): EdgeV3[] {
-  return flow.edges.filter((e) => e.to === nodeId);
-}
-
-/**
  * 构建邻接表
  */
 function buildAdjacencyMap(flow: FlowV3): Map<NodeId, NodeId[]> {
@@ -203,29 +178,12 @@ function buildAdjacencyMap(flow: FlowV3): Map<NodeId, NodeId[]> {
 }
 
 /**
- * 获取从入口节点可达的所有节点
+ * 查找指定标签的边
  */
-export function getReachableNodes(flow: FlowV3): Set<NodeId> {
-  const reachable = new Set<NodeId>();
-  const adjacency = buildAdjacencyMap(flow);
-
-  function dfs(nodeId: NodeId): void {
-    if (reachable.has(nodeId)) return;
-    reachable.add(nodeId);
-
-    const neighbors = adjacency.get(nodeId) || [];
-    for (const neighbor of neighbors) {
-      dfs(neighbor);
-    }
-  }
-
-  dfs(flow.entryNodeId);
-  return reachable;
-}
-
-/**
- * 检查节点是否可达
- */
-export function isNodeReachable(flow: FlowV3, nodeId: NodeId): boolean {
-  return getReachableNodes(flow).has(nodeId);
+export function findEdgeByLabel(
+  flow: FlowV3,
+  fromNodeId: NodeId,
+  label: EdgeLabel,
+): EdgeV3 | undefined {
+  return flow.edges.find((e) => e.from === fromNodeId && e.label === label);
 }

@@ -837,7 +837,9 @@ export function registerProxyAuth(): void {
               !challenger.port || Number(challenger.port) === port;
             const profile = settings.proxy.profiles.find(
               (item) =>
-                !!item.username && item.host.toLowerCase() === host && portMatches(item.port),
+                !!(item.username || item.password) &&
+                item.host.toLowerCase() === host &&
+                portMatches(item.port),
             );
             if (profile) {
               callback?.({
@@ -850,7 +852,8 @@ export function registerProxyAuth(): void {
               .map((member) => parseProxyUrl(member.url))
               .find(
                 (parsed) =>
-                  !!parsed?.username &&
+                  parsed !== null &&
+                  !!(parsed.username || parsed.password) &&
                   parsed.host.toLowerCase() === host &&
                   portMatches(parsed.port),
               );

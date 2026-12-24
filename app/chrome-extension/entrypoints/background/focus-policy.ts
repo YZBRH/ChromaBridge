@@ -76,38 +76,6 @@ export async function applyFocus(
   return allowed || activateAllowed;
 }
 
-/**
- * Run an operation that genuinely needs the foreground, then restore the
- * user's previous tab and window. Used only for hard requirements such as
- * native file pickers; ordinary tool calls must stay silent.
- */
-export async function withFocusRestore<T>(operation: () => Promise<T>): Promise<T> {
-  let previousWindowId: number | undefined;
-  let previousTabId: number | undefined;
-  try {
-    const [activeTab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
-    previousTabId = activeTab?.id;
-    previousWindowId = activeTab?.windowId;
-  } catch {
-    // Ignore: best effort.
-  }
-
-  try {
-    return await operation();
-  } finally {
-    try {
-      if (typeof previousWindowId === 'number') {
-        await chrome.windows.update(previousWindowId, { focused: true });
-      }
-      if (typeof previousTabId === 'number') {
-        await chrome.tabs.update(previousTabId, { active: true });
-      }
-    } catch {
-      // Ignore restore failures.
-    }
-  }
-}
-
 /** Whether a tab is currently the active tab of its window (no focus change). */
 export async function isTabActive(tabId: number): Promise<boolean> {
   try {

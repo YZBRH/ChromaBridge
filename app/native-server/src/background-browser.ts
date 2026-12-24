@@ -11,6 +11,7 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join, resolve as resolvePath, sep } from 'node:path';
+import { RELEASE_EXTENSION_ID } from './constant';
 
 /** Root for temporary, per-instance profiles owned by the bridge. */
 export function managedInstancesRoot(): string {
@@ -18,7 +19,6 @@ export function managedInstancesRoot(): string {
 }
 
 const LOG_PREFIX = '[BackgroundBrowser]';
-const EXTENSION_ID = 'cdkefhjjhbjddbbgginjcefgiamkkghp';
 const DEVTOOLS_TIMEOUT_MS = 20_000;
 const CONNECT_TIMEOUT_MS = 15_000;
 const IDLE_CHECK_INTERVAL_MS = 30_000;
@@ -458,21 +458,28 @@ export function resolveBackgroundIdleMs(
   return mode === 'regular' ? 0 : DEFAULT_PRIVATE_IDLE_MS;
 }
 
-function candidateBrowserPaths(): string[] {
-  const env = process.env.CHROME_MCP_BROWSER_PATH?.trim();
-  const list: string[] = env ? [env] : [];
-  if (process.platform === 'win32') {
-    const programFiles = process.env.PROGRAMFILES || 'C:\\Program Files';
-    const programFilesX86 = process.env['PROGRAMFILES(X86)'] || 'C:\\Program Files (x86)';
-    const localAppData = process.env.LOCALAPPDATA || '';
+/**
+ * Platform-specific browser install locations (without PATH lookup or the
+ * explicit CHROME_MCP_BROWSER_PATH override). Shared by browser discovery and
+ * `doctor` so the two lists cannot drift apart.
+ */
+export function knownBrowserExecutablePaths(
+  platform: NodeJS.Platform = process.platform,
+  env: NodeJS.ProcessEnv = process.env,
+): string[] {
+  const list: string[] = [];
+  if (platform === 'win32') {
+    const programFiles = env.PROGRAMFILES || 'C:\\Program Files';
+    const programFilesX86 = env['PROGRAMFILES(X86)'] || 'C:\\Program Files (x86)';
+    const localAppData = env.LOCALAPPDATA || '';
     list.push(
       join(programFiles, 'Google', 'Chrome', 'Application', 'chrome.exe'),
       join(programFilesX86, 'Google', 'Chrome', 'Application', 'chrome.exe'),
-      localAppData && join(localAppData, 'Google', 'Chrome', 'Application', 'chrome.exe'),
+      localAppData ? join(localAppData, 'Google', 'Chrome', 'Application', 'chrome.exe') : '',
       join(programFilesX86, 'Microsoft', 'Edge', 'Application', 'msedge.exe'),
       join(programFiles, 'Microsoft', 'Edge', 'Application', 'msedge.exe'),
     );
-  } else if (process.platform === 'darwin') {
+  } else if (platform === 'darwin') {
     list.push(
       '/Applications/Chromium.app/Contents/MacOS/Chromium',
       '/Applications/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing',
@@ -491,7 +498,14 @@ function candidateBrowserPaths(): string[] {
       '/usr/bin/microsoft-edge',
     );
   }
-  return list.filter((p): p is string => !!p);
+  return list.filter((path): path is string => !!path);
+}
+
+function candidateBrowserPaths(): string[] {
+  const env = process.env.CHROME_MCP_BROWSER_PATH?.trim();
+  const list: string[] = env ? [env] : [];
+  list.push(...knownBrowserExecutablePaths(process.platform, process.env));
+  return list;
 }
 
 function candidateExtensionPaths(): string[] {
@@ -1547,7 +1561,7 @@ export class BackgroundBrowser implements BackgroundBrowserController {
   }
 
   private async clearBackgroundFlagOnTargets(client: PipeCdpClient): Promise<void> {
-    const extensionPrefix = `chrome-extension://${EXTENSION_ID}/`;
+    const extensionPrefix = `chrome-extension://${RELEASE_EXTENSION_ID}/`;
     const expression = buildClearBackgroundFlagExpression();
     const targets = await this.listTargets(client);
     // After bootstrap the extension page is closed and only the service_worker
@@ -1577,7 +1591,7 @@ export class BackgroundBrowser implements BackgroundBrowserController {
   private async bootstrap(): Promise<void> {
     const client = this.pipe;
     if (!client) throw new Error('DevTools pipe is not available');
-    const extensionPrefix = `chrome-extension://${EXTENSION_ID}/`;
+    const extensionPrefix = `chrome-extension://${RELEASE_EXTENSION_ID}/`;
     let targets = await this.listTargets(client);
     // Branded Chrome builds can silently ignore --load-extension. Wait briefly,
     // then fail with an actionable message instead of evaluating in an error page.
@@ -1597,7 +1611,7 @@ export class BackgroundBrowser implements BackgroundBrowserController {
       (target) => target.type === 'page' && target.url.startsWith(extensionPrefix),
     );
     if (!page) {
-      const url = `chrome-extension://${EXTENSION_ID}/popup.html`;
+      const url = `chrome-extension://${RELEASE_EXTENSION_ID}/popup.html`;
       const targetId = await this.createTarget(client, url);
       if (targetId) page = { targetId, type: 'page', url };
     }
@@ -1684,7 +1698,7 @@ ${idInPatch}      };
    * blank tab; only extension pages are touched, never real pages.
    */
   private scheduleExtensionPageCleanup(client: PipeCdpClient): void {
-    const extensionPrefix = `chrome-extension://${EXTENSION_ID}/`;
+    const extensionPrefix = `chrome-extension://${RELEASE_EXTENSION_ID}/`;
     const started = Date.now();
     const timer = setInterval(() => {
       if (Date.now() - started > 6000 || this.pipe !== client) {
@@ -1785,24 +1799,25 @@ ${idInPatch}      };
   }
 
   private static waitForExit(child: ChildProcess, timeoutMs: number): Promise<boolean> {
-    if (child.exitCode !== null || child.signalCode !== null) {
+    if (child.exitCode !== null || child.signalCode !== null || child.pid === undefined) {
       return Promise.resolve(true);
     }
     return new Promise<boolean>((resolvePromise) => {
       let settled = false;
-      const onExit = (): void => {
+      const finish = (exited: boolean): void => {
         if (settled) return;
         settled = true;
         clearTimeout(timer);
-        resolvePromise(true);
-      };
-      const timer = setTimeout(() => {
-        if (settled) return;
-        settled = true;
         child.removeListener('exit', onExit);
-        resolvePromise(false);
-      }, timeoutMs);
+        child.removeListener('close', onClose);
+        resolvePromise(exited);
+      };
+      const onExit = (): void => finish(true);
+      // A spawn failure emits 'error' + 'close' without an 'exit' event.
+      const onClose = (): void => finish(true);
+      const timer = setTimeout(() => finish(false), timeoutMs);
       child.once('exit', onExit);
+      child.once('close', onClose);
     });
   }
 
@@ -1960,7 +1975,7 @@ ${idInPatch}      };
       // Short final check: the manager already waited for every pid with one
       // shared deadline, so never re-introduce a per-instance long block here.
       await this.waitForProcessGone(child.pid, 100);
-      if (child.exitCode === null && child.signalCode === null) {
+      if (child.pid !== undefined && child.exitCode === null && child.signalCode === null) {
         this.deferredChild = child;
         child.once('exit', () => {
           if (this.deferredChild === child) this.deferredChild = null;

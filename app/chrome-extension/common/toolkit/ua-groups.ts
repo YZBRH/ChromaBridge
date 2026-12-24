@@ -1,7 +1,7 @@
 /** Grouping helpers for the bundled User-Agent preset catalog. */
 
 import { translate, type UiLocale } from '@/common/i18n';
-import { useUiLocale } from '@/entrypoints/shared/composables/useUiLocale';
+import { resolveUiLocale } from '@/entrypoints/shared/composables/useUiLocale';
 
 export interface UaPresetLike {
   id?: string;
@@ -18,54 +18,33 @@ export type UaFamilyKey = 'chrome' | 'edge' | 'firefox' | 'safari' | 'opera' | '
 export type UaPlatformKey =
   'windows' | 'macos' | 'linux' | 'android' | 'ios' | 'bsd' | 'solaris' | 'other';
 
-function resolveLocale(locale?: UiLocale): UiLocale {
-  return locale ?? useUiLocale().locale.value;
-}
+const FAMILY_FILTER_LABEL_KEYS: Record<UaFamilyKey | 'all', string> = {
+  all: 'toolkitWorkbench.ua.familyAll',
+  chrome: 'toolkitWorkbench.ua.familyChrome',
+  edge: 'toolkitWorkbench.ua.familyEdge',
+  firefox: 'toolkitWorkbench.ua.familyFirefox',
+  safari: 'toolkitWorkbench.ua.familySafari',
+  opera: 'toolkitWorkbench.ua.familyOpera',
+  other: 'toolkitWorkbench.ua.familyOther',
+};
 
-export const FAMILY_FILTERS: Array<{ id: UaFamilyKey | 'all'; label: string }> = [
-  {
-    id: 'all',
-    get label() {
-      return translate(resolveLocale(), 'toolkitWorkbench.ua.familyAll');
-    },
-  },
-  {
-    id: 'chrome',
-    get label() {
-      return translate(resolveLocale(), 'toolkitWorkbench.ua.familyChrome');
-    },
-  },
-  {
-    id: 'edge',
-    get label() {
-      return translate(resolveLocale(), 'toolkitWorkbench.ua.familyEdge');
-    },
-  },
-  {
-    id: 'firefox',
-    get label() {
-      return translate(resolveLocale(), 'toolkitWorkbench.ua.familyFirefox');
-    },
-  },
-  {
-    id: 'safari',
-    get label() {
-      return translate(resolveLocale(), 'toolkitWorkbench.ua.familySafari');
-    },
-  },
-  {
-    id: 'opera',
-    get label() {
-      return translate(resolveLocale(), 'toolkitWorkbench.ua.familyOpera');
-    },
-  },
-  {
-    id: 'other',
-    get label() {
-      return translate(resolveLocale(), 'toolkitWorkbench.ua.familyOther');
-    },
-  },
+const FAMILY_FILTER_ORDER: ReadonlyArray<UaFamilyKey | 'all'> = [
+  'all',
+  'chrome',
+  'edge',
+  'firefox',
+  'safari',
+  'opera',
+  'other',
 ];
+
+export const FAMILY_FILTERS: Array<{ id: UaFamilyKey | 'all'; label: string }> =
+  FAMILY_FILTER_ORDER.map((id) => ({
+    id,
+    get label() {
+      return translate(resolveUiLocale(), FAMILY_FILTER_LABEL_KEYS[id]);
+    },
+  }));
 
 const BROWSER_LABEL_KEYS: Record<UaFamilyKey, string> = {
   chrome: 'toolkitWorkbench.ua.browserChrome',
@@ -90,62 +69,25 @@ const PLATFORM_LABEL_KEYS: Record<UaPlatformKey | 'all', string> = {
   other: 'toolkitWorkbench.ua.platformOther',
 };
 
-export const PLATFORM_OPTIONS: Array<{ id: UaPlatformKey | 'all'; label: string }> = [
-  {
-    id: 'all',
-    get label() {
-      return translate(resolveLocale(), PLATFORM_LABEL_KEYS.all);
-    },
-  },
-  {
-    id: 'windows',
-    get label() {
-      return translate(resolveLocale(), PLATFORM_LABEL_KEYS.windows);
-    },
-  },
-  {
-    id: 'macos',
-    get label() {
-      return translate(resolveLocale(), PLATFORM_LABEL_KEYS.macos);
-    },
-  },
-  {
-    id: 'linux',
-    get label() {
-      return translate(resolveLocale(), PLATFORM_LABEL_KEYS.linux);
-    },
-  },
-  {
-    id: 'android',
-    get label() {
-      return translate(resolveLocale(), PLATFORM_LABEL_KEYS.android);
-    },
-  },
-  {
-    id: 'ios',
-    get label() {
-      return translate(resolveLocale(), PLATFORM_LABEL_KEYS.ios);
-    },
-  },
-  {
-    id: 'bsd',
-    get label() {
-      return translate(resolveLocale(), PLATFORM_LABEL_KEYS.bsd);
-    },
-  },
-  {
-    id: 'solaris',
-    get label() {
-      return translate(resolveLocale(), PLATFORM_LABEL_KEYS.solaris);
-    },
-  },
-  {
-    id: 'other',
-    get label() {
-      return translate(resolveLocale(), PLATFORM_LABEL_KEYS.other);
-    },
-  },
+const PLATFORM_ORDER: ReadonlyArray<UaPlatformKey | 'all'> = [
+  'all',
+  'windows',
+  'macos',
+  'linux',
+  'android',
+  'ios',
+  'bsd',
+  'solaris',
+  'other',
 ];
+
+export const PLATFORM_OPTIONS: Array<{ id: UaPlatformKey | 'all'; label: string }> =
+  PLATFORM_ORDER.map((id) => ({
+    id,
+    get label() {
+      return translate(resolveUiLocale(), PLATFORM_LABEL_KEYS[id]);
+    },
+  }));
 
 export function uaFamilyKey(browser: string | undefined): UaFamilyKey {
   const value = String(browser ?? '').toLowerCase();
@@ -163,7 +105,7 @@ export function uaFamilyKey(browser: string | undefined): UaFamilyKey {
 /** Localized browser-family label. Reactive to the shared locale when omitted. */
 export function uaFamilyLabel(key: UaFamilyKey, locale?: UiLocale): string {
   const messageKey = BROWSER_LABEL_KEYS[key] ?? BROWSER_LABEL_KEYS.other;
-  return translate(resolveLocale(locale), messageKey);
+  return translate(resolveUiLocale(locale), messageKey);
 }
 
 export function uaPlatformGroup(platform: string | undefined): UaPlatformKey {
@@ -182,7 +124,7 @@ export function uaPlatformGroup(platform: string | undefined): UaPlatformKey {
 /** Localized platform label. Reactive to the shared locale when omitted. */
 export function uaPlatformLabel(key: UaPlatformKey, locale?: UiLocale): string {
   const messageKey = PLATFORM_LABEL_KEYS[key] ?? PLATFORM_LABEL_KEYS.other;
-  return translate(resolveLocale(locale), messageKey);
+  return translate(resolveUiLocale(locale), messageKey);
 }
 
 export interface UaFilter {

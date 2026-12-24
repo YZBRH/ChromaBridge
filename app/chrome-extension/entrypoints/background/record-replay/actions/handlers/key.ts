@@ -14,38 +14,15 @@ import { failed, invalid, ok } from '../registry';
 import type { ActionHandler, ElementTarget } from '../types';
 import {
   ensureElementVisible,
+  extractToolError,
+  hasTargetSpec,
   logSelectorFallback,
   resolveString,
   selectorLocator,
   sendMessageToTab,
+  stripCompositeSelector,
   toSelectorTarget,
 } from './common';
-
-/** Extract error text from tool result */
-function extractToolError(result: unknown, fallback: string): string {
-  const content = (result as { content?: Array<{ text?: string }> })?.content;
-  return content?.find((c) => typeof c?.text === 'string')?.text || fallback;
-}
-
-/** Check if target has valid selector specification */
-function hasTargetSpec(target: unknown): boolean {
-  if (!target || typeof target !== 'object') return false;
-  const t = target as { ref?: unknown; candidates?: unknown };
-  const hasRef = typeof t.ref === 'string' && t.ref.trim().length > 0;
-  const hasCandidates = Array.isArray(t.candidates) && t.candidates.length > 0;
-  return hasRef || hasCandidates;
-}
-
-/** Strip frame prefix from composite selector */
-function stripCompositeSelector(selector: string): string {
-  const raw = String(selector || '').trim();
-  if (!raw || !raw.includes('|>')) return raw;
-  const parts = raw
-    .split('|>')
-    .map((p) => p.trim())
-    .filter(Boolean);
-  return parts.length > 0 ? parts[parts.length - 1] : raw;
-}
 
 export const keyHandler: ActionHandler<'key'> = {
   type: 'key',

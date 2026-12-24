@@ -197,7 +197,7 @@ test('verifyChecksums rejects extra lines, missing entries, unexpected names and
   writeFileSync(sumsPath, `${withoutLicense}\n`);
   assert.throws(() => verifyChecksums(targetDir, VERSION), /has 11 entries, expected 12/);
 
-  writeFileSync(sumsPath, original.replace(/  LICENSE$/m, '  EXTRA.txt'));
+  writeFileSync(sumsPath, original.replace(/[ ]{2}LICENSE$/m, '  EXTRA.txt'));
   assert.throws(() => verifyChecksums(targetDir, VERSION), /unexpected checksum entry: EXTRA\.txt/);
 
   writeFileSync(sumsPath, original.replace(/^[0-9a-f]{64}/m, 'abc123'));

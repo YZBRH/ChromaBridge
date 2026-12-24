@@ -492,6 +492,48 @@ describe('bridge handshake', () => {
   });
 });
 
+describe('connection-scoped pending requests and errors', () => {
+  test('closing a standby socket rejects the requests sent to it', async () => {
+    const { bridge, port } = await startHarness(null);
+    const first = connect(port);
+    await nextMessage(first, 3000, 'first started');
+    const second = connect(port);
+    await nextMessage(second, 3000, 'second started');
+
+    const standby = bridge.listInstances().find((instance) => !instance.active);
+    expect(standby).toBeTruthy();
+    const pending = bridge.sendRequestToExtensionAndWait({ ping: 1 }, 'probe', 3000, {
+      instanceId: standby!.instanceId,
+    });
+    const frame = await nextMessage(first, 3000, 'standby probe');
+    expect(frame.type).toBe('probe');
+
+    const started = Date.now();
+    first.close();
+    await expect(pending).rejects.toThrow(/disconnected while waiting/i);
+    expect(Date.now() - started).toBeLessThan(1500);
+
+    second.close();
+  });
+
+  test('invalid directives from a standby are reported to that socket only', async () => {
+    const { port } = await startHarness(null);
+    const first = connect(port);
+    await nextMessage(first, 3000, 'first started');
+    const second = connect(port);
+    await nextMessage(second, 3000, 'second started');
+
+    first.send(JSON.stringify({ type: 'bogus_directive' }));
+    const error = await nextMessage(first, 3000, 'standby error');
+    expect(error.type).toBe('error_from_native_host');
+    expect(error.payload?.message).toMatch(/Unknown message type/);
+    await expect(nextMessage(second, 250)).rejects.toThrow(/Timed out/);
+
+    first.close();
+    second.close();
+  });
+});
+
 describe('managed background instances', () => {
   function infoFor(instanceId: string) {
     return {

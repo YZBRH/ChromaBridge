@@ -232,6 +232,7 @@ export function buildProfileDnrRules(
   };
   pushHeaderRules(request, 'request');
   pushHeaderRules(response, 'response');
+  const redirectExcludedDomains = excludedDomainsFor(profile);
   for (const redirect of profile.redirects) {
     if (!redirect.enabled || !isValidRedirectPattern(redirect.pattern)) continue;
     // A redirect rule already uses regexFilter for its own pattern, so the
@@ -249,8 +250,8 @@ export function buildProfileDnrRules(
         isUrlFilterCaseSensitive: false,
         resourceTypes: resourceTypesFor(profile),
         ...(scope.selected && !scope.global ? { requestDomains: scope.domains } : {}),
-        ...(excludedDomainsFor(profile).length
-          ? { excludedRequestDomains: excludedDomainsFor(profile) }
+        ...(redirectExcludedDomains.length
+          ? { excludedRequestDomains: redirectExcludedDomains }
           : {}),
       },
     });

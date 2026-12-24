@@ -246,6 +246,23 @@ export function toWireRawMessage(raw: string, options: WireRawMessageOptions = {
   return `${normalizedHead.join(RAW_HTTP_CRLF)}${RAW_HTTP_CRLF}${RAW_HTTP_CRLF}${toWireCrlf(body)}`;
 }
 
+function parseHeaderLines(
+  lines: string[],
+  error: string,
+): { ok: true; headers: HeaderPair[] } | { ok: false; error: string } {
+  const headers: HeaderPair[] = [];
+  for (const line of lines) {
+    if (!line.trim()) continue;
+    const colon = line.indexOf(':');
+    const name = colon > 0 ? line.slice(0, colon).trim() : '';
+    if (colon <= 0 || !HEADER_NAME_RE.test(name)) {
+      return { ok: false, error };
+    }
+    headers.push({ name, value: line.slice(colon + 1).trim() });
+  }
+  return { ok: true, headers };
+}
+
 /**
  * Parse a Burp/DevTools-style raw request. A relative request target is joined
  * with the Host header; browsers cannot send a Host header themselves, so a
@@ -263,20 +280,12 @@ export function parseRawHttpRequest(
     return { ok: false, error: '无法解析请求行，应为 METHOD URL HTTP/1.1' };
   }
 
-  const headers: HeaderPair[] = [];
-  for (const line of lines) {
-    if (!line.trim()) continue;
-    const colon = line.indexOf(':');
-    const name = colon > 0 ? line.slice(0, colon).trim() : '';
-    if (colon <= 0 || !HEADER_NAME_RE.test(name)) {
-      return {
-        ok: false,
-        error:
-          '请求头与包体之间缺少空行：请在不属于 “名称: 值” 的行之前插入一个空行，或检查该行格式。',
-      };
-    }
-    headers.push({ name, value: line.slice(colon + 1).trim() });
-  }
+  const parsedHeaders = parseHeaderLines(
+    lines,
+    '请求头与包体之间缺少空行：请在不属于 “名称: 值” 的行之前插入一个空行，或检查该行格式。',
+  );
+  if (!parsedHeaders.ok) return parsedHeaders;
+  const headers = parsedHeaders.headers;
 
   const target = match[2];
   let url = '';
@@ -338,19 +347,9 @@ export function parseRawHttpResponse(text: string): RawHttpResponseParseResult {
   if (!Number.isInteger(status) || status < 100 || status > 599) {
     return { ok: false, error: '响应状态码需为 100–599 的整数' };
   }
-  const headers: HeaderPair[] = [];
-  for (const line of lines) {
-    if (!line.trim()) continue;
-    const colon = line.indexOf(':');
-    const name = colon > 0 ? line.slice(0, colon).trim() : '';
-    if (colon <= 0 || !HEADER_NAME_RE.test(name)) {
-      return {
-        ok: false,
-        error: '响应头与包体之间缺少空行，或响应头格式不正确',
-      };
-    }
-    headers.push({ name, value: line.slice(colon + 1).trim() });
-  }
+  const parsedHeaders = parseHeaderLines(lines, '响应头与包体之间缺少空行，或响应头格式不正确');
+  if (!parsedHeaders.ok) return parsedHeaders;
+  const headers = parsedHeaders.headers;
   return {
     ok: true,
     response: { status, statusText: match[2].trim(), headers, body },

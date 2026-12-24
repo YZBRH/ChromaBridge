@@ -225,17 +225,6 @@ class SerialQueue {
 // ==================== Factory ====================
 
 /**
- * 创建 NotImplemented 的 RunRunnerFactory
- */
-export function createNotImplementedRunnerFactory(): RunRunnerFactory {
-  return {
-    create: () => {
-      throw new Error('RunRunnerFactory not implemented');
-    },
-  };
-}
-
-/**
  * 创建 RunRunner 工厂
  */
 export function createRunRunnerFactory(deps: RunRunnerFactoryDeps): RunRunnerFactory {

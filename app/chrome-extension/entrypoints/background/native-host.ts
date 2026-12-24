@@ -190,8 +190,6 @@ function rejectPendingFileOperations(reason: string): void {
   pendingFileOperations.clear();
   clearForwardedFileOperations();
 }
-export const BRIDGE_PATH = '/bridge';
-
 function isBridgeConnected(): boolean {
   return nativePort !== null && nativePort.isAuthenticated();
 }

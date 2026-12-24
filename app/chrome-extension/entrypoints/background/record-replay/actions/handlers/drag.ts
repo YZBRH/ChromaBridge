@@ -16,6 +16,8 @@ import { failed, invalid, ok } from '../registry';
 import type { ActionHandler, ElementTarget, Point, VariableStore } from '../types';
 import {
   ensureElementVisible,
+  extractToolError,
+  hasTargetSpec,
   logSelectorFallback,
   selectorLocator,
   toSelectorTarget,
@@ -24,15 +26,6 @@ import {
 interface Coordinates {
   x: number;
   y: number;
-}
-
-/** Check if target has valid selector specification */
-function hasTargetSpec(target: unknown): boolean {
-  if (!target || typeof target !== 'object') return false;
-  const t = target as { ref?: unknown; candidates?: unknown };
-  const hasRef = typeof t.ref === 'string' && t.ref.trim().length > 0;
-  const hasCandidates = Array.isArray(t.candidates) && t.candidates.length > 0;
-  return hasRef || hasCandidates;
 }
 
 /** Check if value is a finite number */
@@ -57,12 +50,6 @@ function getPathEndpoints(
     startCoordinates: { x: first.x, y: first.y },
     endCoordinates: { x: last.x, y: last.y },
   };
-}
-
-/** Extract error text from tool result */
-function extractToolError(result: unknown, fallback: string): string {
-  const content = (result as { content?: Array<{ text?: string }> })?.content;
-  return content?.find((c) => typeof c?.text === 'string')?.text || fallback;
 }
 
 /** Locate target and verify visibility */

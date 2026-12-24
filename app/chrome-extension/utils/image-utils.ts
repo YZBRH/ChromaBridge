@@ -64,14 +64,11 @@ export interface ImageDimensions {
  */
 export function readImageDimensions(
   dataUrlOrBase64: string,
-  mimeHint?: string,
+  _mimeHint?: string,
 ): ImageDimensions | null {
   let base64 = dataUrlOrBase64;
-  let _mimeType = mimeHint || '';
   if (base64.startsWith('data:')) {
-    const split = splitDataUrl(base64);
-    base64 = split.base64;
-    _mimeType = split.mimeType;
+    base64 = splitDataUrl(base64).base64;
   }
   // 512 KB of base64 is ~384 KB of bytes, enough for any JPEG SOF header.
   const headerBase64 = base64.slice(0, Math.min(base64.length, 512 * 1024));
@@ -275,47 +272,50 @@ export async function cropAndResizeImage(
   targetHeightOpt?: number,
 ): Promise<OffscreenCanvas> {
   const img = await createImageBitmapFromUrl(originalDataUrl);
+  try {
+    let sx = cropRectPx.x;
+    let sy = cropRectPx.y;
+    let sWidth = cropRectPx.width;
+    let sHeight = cropRectPx.height;
 
-  let sx = cropRectPx.x;
-  let sy = cropRectPx.y;
-  let sWidth = cropRectPx.width;
-  let sHeight = cropRectPx.height;
+    // Ensure crop area is within image boundaries
+    if (sx < 0) {
+      sWidth += sx;
+      sx = 0;
+    }
+    if (sy < 0) {
+      sHeight += sy;
+      sy = 0;
+    }
+    if (sx + sWidth > img.width) {
+      sWidth = img.width - sx;
+    }
+    if (sy + sHeight > img.height) {
+      sHeight = img.height - sy;
+    }
 
-  // Ensure crop area is within image boundaries
-  if (sx < 0) {
-    sWidth += sx;
-    sx = 0;
+    if (sWidth <= 0 || sHeight <= 0) {
+      throw new Error(
+        'Invalid calculated crop size (<=0). Element may not be visible or fully captured.',
+      );
+    }
+
+    const finalCanvasWidthPx = targetWidthOpt ? targetWidthOpt * dpr : sWidth;
+    const finalCanvasHeightPx = targetHeightOpt ? targetHeightOpt * dpr : sHeight;
+
+    const canvas = new OffscreenCanvas(finalCanvasWidthPx, finalCanvasHeightPx);
+    const ctx = canvas.getContext('2d');
+
+    if (!ctx) {
+      throw new Error('Unable to get canvas context');
+    }
+
+    ctx.drawImage(img, sx, sy, sWidth, sHeight, 0, 0, finalCanvasWidthPx, finalCanvasHeightPx);
+
+    return canvas;
+  } finally {
+    (img as { close?: () => void }).close?.();
   }
-  if (sy < 0) {
-    sHeight += sy;
-    sy = 0;
-  }
-  if (sx + sWidth > img.width) {
-    sWidth = img.width - sx;
-  }
-  if (sy + sHeight > img.height) {
-    sHeight = img.height - sy;
-  }
-
-  if (sWidth <= 0 || sHeight <= 0) {
-    throw new Error(
-      'Invalid calculated crop size (<=0). Element may not be visible or fully captured.',
-    );
-  }
-
-  const finalCanvasWidthPx = targetWidthOpt ? targetWidthOpt * dpr : sWidth;
-  const finalCanvasHeightPx = targetHeightOpt ? targetHeightOpt * dpr : sHeight;
-
-  const canvas = new OffscreenCanvas(finalCanvasWidthPx, finalCanvasHeightPx);
-  const ctx = canvas.getContext('2d');
-
-  if (!ctx) {
-    throw new Error('Unable to get canvas context');
-  }
-
-  ctx.drawImage(img, sx, sy, sWidth, sHeight, 0, 0, finalCanvasWidthPx, finalCanvasHeightPx);
-
-  return canvas;
 }
 
 /**
@@ -325,6 +325,15 @@ export async function cropAndResizeImage(
  * @param quality JPEG quality (0-1)
  * @returns Data URL
  */
+function blobToDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => resolve(reader.result as string);
+    reader.onerror = () => reject(reader.error ?? new Error('Failed to read image blob'));
+    reader.readAsDataURL(blob);
+  });
+}
+
 export async function canvasToDataURL(
   canvas: OffscreenCanvas,
   format: string = 'image/png',
@@ -335,12 +344,7 @@ export async function canvasToDataURL(
     quality: format === 'image/jpeg' ? quality : undefined,
   });
 
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onloadend = () => resolve(reader.result as string);
-    reader.onerror = reject;
-    reader.readAsDataURL(blob);
-  });
+  return blobToDataUrl(blob);
 }
 
 /**
@@ -390,33 +394,29 @@ export async function compressImage(
 
   // 1. Create an ImageBitmap from the original data URL for efficient drawing.
   const imageBitmap = await createImageBitmapFromUrl(imageDataUrl);
+  try {
+    // 2. Calculate the new dimensions based on the scale factor.
+    const newWidth = Math.round(imageBitmap.width * scale);
+    const newHeight = Math.round(imageBitmap.height * scale);
 
-  // 2. Calculate the new dimensions based on the scale factor.
-  const newWidth = Math.round(imageBitmap.width * scale);
-  const newHeight = Math.round(imageBitmap.height * scale);
+    // 3. Use OffscreenCanvas for performance, as it doesn't need to be in the DOM.
+    const canvas = new OffscreenCanvas(newWidth, newHeight);
+    const ctx = canvas.getContext('2d');
 
-  // 3. Use OffscreenCanvas for performance, as it doesn't need to be in the DOM.
-  const canvas = new OffscreenCanvas(newWidth, newHeight);
-  const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      throw new Error('Failed to get 2D context from OffscreenCanvas');
+    }
 
-  if (!ctx) {
-    throw new Error('Failed to get 2D context from OffscreenCanvas');
+    // 4. Draw the original image onto the smaller canvas, effectively resizing it.
+    ctx.drawImage(imageBitmap, 0, 0, newWidth, newHeight);
+
+    // 5. Export the canvas content to the target format with the specified quality.
+    // This is the step that performs the data compression.
+    const compressedBlob = await canvas.convertToBlob({ type: format, quality });
+    const dataUrl = await blobToDataUrl(compressedBlob);
+
+    return { dataUrl, mimeType: format, width: newWidth, height: newHeight };
+  } finally {
+    (imageBitmap as { close?: () => void }).close?.();
   }
-
-  // 4. Draw the original image onto the smaller canvas, effectively resizing it.
-  ctx.drawImage(imageBitmap, 0, 0, newWidth, newHeight);
-
-  // 5. Export the canvas content to the target format with the specified quality.
-  // This is the step that performs the data compression.
-  const compressedDataUrl = await canvas.convertToBlob({ type: format, quality: quality });
-
-  // A helper to convert blob to data URL since OffscreenCanvas.toDataURL is not standard yet
-  // on all execution contexts (like service workers).
-  const dataUrl = await new Promise<string>((resolve) => {
-    const reader = new FileReader();
-    reader.onloadend = () => resolve(reader.result as string);
-    reader.readAsDataURL(compressedDataUrl);
-  });
-
-  return { dataUrl, mimeType: format, width: newWidth, height: newHeight };
 }

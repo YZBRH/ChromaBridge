@@ -7,6 +7,9 @@ import {
   checkToolAllowed,
   checkUrlAllowed,
   loadSecurityPolicy,
+  originRuleCoversMatchPattern,
+  originRuleIntersectsHostWildcard,
+  originRuleIntersectsMatchPattern,
   summarizePolicy,
   type SecurityPolicy,
 } from './security-policy';
@@ -145,6 +148,71 @@ describe('checkUrlAllowed origin matching', () => {
 
     expect(checkUrlAllowed('https://example.com/', policy).allowed).toBe(true);
     expect(checkUrlAllowed('file:///etc/passwd', policy).allowed).toBe(false);
+  });
+
+  test('path rules are case-insensitive like the userscript runtime matcher', () => {
+    const allowed = policyFrom({ allowedOrigins: ['https://example.com/Docs/*'] });
+    expect(checkUrlAllowed('https://example.com/docs/intro', allowed).allowed).toBe(true);
+
+    const blocked = policyFrom({ blockedOrigins: ['https://example.com/Admin/*'] });
+    expect(checkUrlAllowed('https://example.com/admin/users', blocked).allowed).toBe(false);
+  });
+});
+
+describe('match pattern policy helpers', () => {
+  test('host wildcard intersection follows suffix relations and only fails closed on partial wildcards', () => {
+    expect(originRuleIntersectsHostWildcard('https://*.allowed.example/*', 'tracker.example')).toBe(
+      false,
+    );
+    expect(originRuleIntersectsHostWildcard('https://*.example.com/*', 'sub.example.com')).toBe(
+      true,
+    );
+    expect(originRuleIntersectsHostWildcard('https://*.sub.example.com/*', 'example.com')).toBe(
+      true,
+    );
+    expect(
+      originRuleIntersectsHostWildcard('https://foo*.tracker.example/*', 'tracker.example'),
+    ).toBe(true);
+    expect(originRuleIntersectsHostWildcard('https://other.example/*', 'tracker.example')).toBe(
+      false,
+    );
+  });
+
+  test('port-pinned rules intersect no-port patterns but never cover them', () => {
+    const exactPattern = {
+      scheme: 'https',
+      host: 'example.com',
+      pathPattern: '/*',
+    };
+    expect(originRuleIntersectsMatchPattern('https://example.com:8443/*', exactPattern)).toBe(true);
+    expect(originRuleCoversMatchPattern('https://example.com:8443/*', exactPattern)).toBe(false);
+    expect(originRuleIntersectsMatchPattern('https://other.example:8443/*', exactPattern)).toBe(
+      false,
+    );
+    expect(originRuleCoversMatchPattern('https://example.com/*', exactPattern)).toBe(true);
+
+    const wildcardPattern = { ...exactPattern, hostWildcard: true };
+    expect(originRuleIntersectsMatchPattern('https://*.example.com:8443/*', wildcardPattern)).toBe(
+      true,
+    );
+    expect(originRuleCoversMatchPattern('https://*.example.com:8443/*', wildcardPattern)).toBe(
+      false,
+    );
+  });
+
+  test('wildcard host requires full apex coverage in addition to subtree coverage', () => {
+    const wildcardPattern = {
+      scheme: 'https',
+      host: 'example.com',
+      pathPattern: '/*',
+      hostWildcard: true,
+    };
+    const apexPattern = { ...wildcardPattern, hostWildcard: false };
+
+    expect(originRuleCoversMatchPattern('https://*.example.com/*', apexPattern)).toBe(false);
+    expect(originRuleCoversMatchPattern('https://example.com/*', apexPattern)).toBe(true);
+    expect(originRuleCoversMatchPattern('https://example.com/', apexPattern)).toBe(false);
+    expect(originRuleCoversMatchPattern('https://*.example.com/*', wildcardPattern)).toBe(true);
   });
 });
 

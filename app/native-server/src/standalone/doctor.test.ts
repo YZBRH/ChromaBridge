@@ -1,4 +1,5 @@
 import { describe, expect, test } from '@jest/globals';
+import { createHubProof } from '../bridge-auth';
 import {
   candidateBrowserPaths,
   classifyBrowser,
@@ -6,6 +7,7 @@ import {
   formatDoctorReport,
   parseVersionOutput,
   probeExtensionOnline,
+  readBrowserVersion,
 } from './doctor';
 
 const chromiumPath = '/usr/bin/chromium';
@@ -17,6 +19,28 @@ describe('bridge doctor browser detection', () => {
     expect(parseVersionOutput('Google Chrome 130.0.6723.0')).toBe('130.0.6723.0');
     expect(parseVersionOutput('no version here')).toBeNull();
     expect(parseVersionOutput(null)).toBeNull();
+  });
+
+  test('version probes strip CHROME_MCP_* (including the pairing token) from env', () => {
+    let seenEnv: NodeJS.ProcessEnv | undefined;
+    const fakeSpawn = ((_file: string, _args: string[], options: any) => {
+      seenEnv = options.env;
+      return { stdout: 'Chromium 141.0.7390.54', stderr: '' };
+    }) as any;
+
+    expect(
+      readBrowserVersion('/usr/bin/chromium', {
+        spawnSync: fakeSpawn,
+        env: {
+          PATH: '/usr/bin',
+          CHROME_MCP_BRIDGE_TOKEN: 'secret-token',
+          CHROME_MCP_BROWSER_PATH: '/custom/chrome',
+        },
+      }),
+    ).toBe('141.0.7390.54');
+    expect(seenEnv?.PATH).toBe('/usr/bin');
+    expect(seenEnv?.CHROME_MCP_BRIDGE_TOKEN).toBeUndefined();
+    expect(seenEnv?.CHROME_MCP_BROWSER_PATH).toBeUndefined();
   });
 
   test('classifies Chromium, branded Chrome, Edge and Chrome for Testing', () => {
@@ -185,44 +209,151 @@ describe('bridge doctor browser detection', () => {
 });
 
 describe('doctor extension connectivity probe', () => {
-  function fakeResponse(status: number, body: unknown) {
+  const TEST_TOKEN = 'a'.repeat(32);
+
+  function fakeResponse(status: number, body: unknown, url = '') {
     return {
       ok: status >= 200 && status < 300,
       status,
+      url,
       json: async () => body,
     } as any;
   }
 
-  test('reports online when the hub says the extension answered', async () => {
+  function hubFetch(
+    onAsk: (url: string, init: any) => any,
+    onPing?: (url: URL) => any,
+  ): { fetchImpl: typeof fetch; calls: Array<{ url: string; init: any }> } {
     const calls: Array<{ url: string; init: any }> = [];
-    const fetchImpl = (async (url: any, init: any) => {
-      calls.push({ url: String(url), init });
-      return fakeResponse(200, { status: 'success', data: {} });
+    const fetchImpl = (async (rawUrl: any, init: any) => {
+      const requestUrl = new URL(String(rawUrl));
+      calls.push({ url: String(rawUrl), init });
+      if (requestUrl.pathname === '/ping') {
+        if (onPing) {
+          const pingResponse = onPing(requestUrl);
+          if (pingResponse && !pingResponse.url) pingResponse.url = String(rawUrl);
+          return pingResponse;
+        }
+        const nonce = requestUrl.searchParams.get('nonce') ?? '';
+        return fakeResponse(
+          200,
+          { message: 'pong', proof: createHubProof(TEST_TOKEN, nonce) },
+          String(rawUrl),
+        );
+      }
+      const response = await onAsk(requestUrl.toString(), init);
+      if (response && !response.url) response.url = String(rawUrl);
+      return response;
     }) as unknown as typeof fetch;
+    return { fetchImpl, calls };
+  }
+
+  test('reports online when the hub says the extension answered', async () => {
+    const { fetchImpl, calls } = hubFetch(() => fakeResponse(200, { status: 'success', data: {} }));
     const result = await probeExtensionOnline({
       port: 12307,
-      token: 'a'.repeat(32),
+      token: TEST_TOKEN,
       fetchImpl,
     });
     expect(result.status).toBe('online');
+    expect(calls).toHaveLength(2);
+    expect(calls[0].url).toMatch(/^http:\/\/127\.0\.0\.1:12307\/ping\?nonce=/);
+    expect(calls[0].init.headers).toBeUndefined();
+    expect(calls[0].init.redirect).toBe('manual');
+    expect(calls[1].url).toBe('http://127.0.0.1:12307/ask-extension');
+    expect(calls[1].init.headers.Authorization).toBe(`Bearer ${TEST_TOKEN}`);
+    expect(calls[1].init.redirect).toBe('manual');
+  });
+
+  test('never sends the bearer token to a process that cannot prove hub identity', async () => {
+    const { fetchImpl, calls } = hubFetch(
+      () => fakeResponse(200, { status: 'success', data: {} }),
+      () => fakeResponse(200, { message: 'pong', proof: 'deadbeefdeadbeefdeadbeefdeadbeef' }),
+    );
+    const result = await probeExtensionOnline({
+      port: 12307,
+      token: TEST_TOKEN,
+      fetchImpl,
+    });
+    expect(result.status).toBe('hub_unreachable');
     expect(calls).toHaveLength(1);
-    expect(calls[0].url).toBe('http://127.0.0.1:12307/ask-extension');
-    expect(calls[0].init.headers.Authorization).toBe(`Bearer ${'a'.repeat(32)}`);
+    expect(calls[0].url).toContain('/ping');
+    expect(calls[0].init.headers).toBeUndefined();
+  });
+
+  test('rejects redirects and final-URL deviations on both probe requests', async () => {
+    const pingRedirect = hubFetch(
+      () => fakeResponse(200, { status: 'success', data: {} }),
+      (url) => fakeResponse(302, {}, String(url)),
+    );
+    const redirectedPing = await probeExtensionOnline({
+      port: 12307,
+      token: TEST_TOKEN,
+      fetchImpl: pingRedirect.fetchImpl,
+    });
+    expect(redirectedPing.status).toBe('hub_unreachable');
+    expect(redirectedPing.detail).toMatch(/redirect/i);
+    expect(pingRedirect.calls).toHaveLength(1);
+    expect(pingRedirect.calls[0].init.redirect).toBe('manual');
+
+    const pingMoved = hubFetch(
+      () => fakeResponse(200, { status: 'success', data: {} }),
+      (url) =>
+        fakeResponse(
+          200,
+          {
+            message: 'pong',
+            proof: createHubProof(TEST_TOKEN, url.searchParams.get('nonce') ?? ''),
+          },
+          'http://127.0.0.1:9/elsewhere',
+        ),
+    );
+    const movedPing = await probeExtensionOnline({
+      port: 12307,
+      token: TEST_TOKEN,
+      fetchImpl: pingMoved.fetchImpl,
+    });
+    expect(movedPing.status).toBe('hub_unreachable');
+    expect(movedPing.detail).toMatch(/final URL/i);
+    expect(pingMoved.calls).toHaveLength(1);
+
+    const askRedirect = hubFetch(() => fakeResponse(302, {}));
+    const redirectedAsk = await probeExtensionOnline({
+      port: 12307,
+      token: TEST_TOKEN,
+      fetchImpl: askRedirect.fetchImpl,
+    });
+    expect(redirectedAsk.status).toBe('error');
+    expect(redirectedAsk.detail).toMatch(/redirect/i);
+    expect(askRedirect.calls).toHaveLength(2);
+
+    const askMoved = hubFetch(() =>
+      fakeResponse(200, { status: 'success', data: {} }, 'https://evil.example/ask-extension'),
+    );
+    const movedAsk = await probeExtensionOnline({
+      port: 12307,
+      token: TEST_TOKEN,
+      fetchImpl: askMoved.fetchImpl,
+    });
+    expect(movedAsk.status).toBe('error');
+    expect(movedAsk.detail).toMatch(/final URL/i);
   });
 
   test('reports offline on gateway timeout and auth errors on 401', async () => {
+    const timeout = hubFetch(() => fakeResponse(504, { status: 'error' }));
     const timeoutResult = await probeExtensionOnline({
       port: 12307,
-      token: 'a'.repeat(32),
-      fetchImpl: async () => fakeResponse(504, { status: 'error' }),
+      token: TEST_TOKEN,
+      fetchImpl: timeout.fetchImpl,
     });
     expect(timeoutResult.status).toBe('offline');
     expect(timeoutResult.detail).toMatch(/extension did not answer/i);
 
+    const unauthorized = hubFetch(() => fakeResponse(401, { error: 'bad token' }));
     const authResult = await probeExtensionOnline({
       port: 12307,
-      token: 'a'.repeat(32),
-      fetchImpl: async () => fakeResponse(401, { error: 'bad token' }),
+      token: TEST_TOKEN,
+      fetchImpl: unauthorized.fetchImpl,
     });
     expect(authResult.status).toBe('auth_error');
   });
@@ -230,7 +361,7 @@ describe('doctor extension connectivity probe', () => {
   test('reports hub_unreachable when nothing listens and formats the extension line', async () => {
     const result = await probeExtensionOnline({
       port: 12307,
-      token: 'a'.repeat(32),
+      token: TEST_TOKEN,
       fetchImpl: async () => {
         throw new Error('connect ECONNREFUSED');
       },

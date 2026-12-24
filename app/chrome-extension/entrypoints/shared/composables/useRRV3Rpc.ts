@@ -301,7 +301,7 @@ export function useRRV3Rpc(options: UseRRV3RpcOptions = {}): UseRRV3Rpc {
     if (isReady.value) return true;
     if (connectPromise) return connectPromise;
 
-    connectPromise = (async () => {
+    const task = (async () => {
       manualDisconnect = false;
       connecting.value = true;
       setError(null);
@@ -335,13 +335,18 @@ export function useRRV3Rpc(options: UseRRV3RpcOptions = {}): UseRRV3Rpc {
       } catch (error) {
         setError(`Connection failed: ${toErrorMessage(error)}`);
         return false;
-      } finally {
-        connecting.value = false;
-        connectPromise = null;
       }
     })();
 
-    return connectPromise;
+    connectPromise = task;
+    try {
+      return await task;
+    } finally {
+      if (connectPromise === task) {
+        connectPromise = null;
+        connecting.value = false;
+      }
+    }
   }
 
   function disconnect(reason?: string): void {
@@ -458,6 +463,11 @@ export function useRRV3Rpc(options: UseRRV3RpcOptions = {}): UseRRV3Rpc {
   async function unsubscribe(runId: RunId | null = null): Promise<boolean> {
     desiredSubscriptions.delete(runId);
     syncSubscriptionsSnapshot();
+
+    // With no live port there is no server-side subscription to drop, and a
+    // reconnect only rehydrates `desiredSubscriptions`. Avoid reconnecting just
+    // to unsubscribe (e.g. from a component's onUnmounted hook).
+    if (!isReady.value) return true;
 
     try {
       const params: JsonObject = runId === null ? {} : { runId };

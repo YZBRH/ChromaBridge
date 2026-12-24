@@ -662,6 +662,197 @@ describe('origin policy bypass hardening', () => {
     expect(wildcard('*://*.example.com/*')).toBeNull();
   });
 
+  test('wildcard host coverage must match the scheme and the full path glob', () => {
+    // An allow rule for http must not certify an https wildcard, even if the
+    // probe hosts are allowed by narrower https rules.
+    setPolicy({
+      allowedOrigins: [
+        'http://*.example.com/*',
+        'https://cmp-probe.example.com/*',
+        'https://example.com/*',
+      ],
+    });
+    expect(
+      saveScript({ matchType: 'pattern', matchValue: 'https://*.example.com/*' })?.isError,
+    ).toBe(true);
+
+    // The probe path (/foo) matches an exact-path rule, but the pattern also
+    // covers /foobar, which that rule does not allow.
+    setPolicy({ allowedOrigins: ['https://*.example.com/foo'] });
+    expect(
+      saveScript({ matchType: 'pattern', matchValue: 'https://*.example.com/foo*' })?.isError,
+    ).toBe(true);
+
+    // A path-scoped block still blocks a broad match pattern whose probe path
+    // happens to be allowed, while a disjoint path remains usable.
+    setPolicy({
+      allowedOrigins: ['https://example.com/*'],
+      blockedOrigins: ['https://example.com/admin/*'],
+    });
+    expect(saveScript({ matchType: 'pattern', matchValue: 'https://example.com/*' })?.isError).toBe(
+      true,
+    );
+    expect(
+      saveScript({ matchType: 'pattern', matchValue: 'https://example.com/public/*' }),
+    ).toBeNull();
+
+    // The same path-scoped block must not deny a disjoint wildcard-host path.
+    setPolicy({
+      allowedOrigins: ['https://example.com/*', 'https://*.example.com/*'],
+      blockedOrigins: ['https://*.example.com/admin/*'],
+    });
+    expect(
+      saveScript({ matchType: 'pattern', matchValue: 'https://*.example.com/*' })?.isError,
+    ).toBe(true);
+    expect(
+      saveScript({ matchType: 'pattern', matchValue: 'https://*.example.com/public/*' }),
+    ).toBeNull();
+  });
+
+  test('wildcard host allow/block rules apply to concrete subdomain patterns', () => {
+    setPolicy({ allowedOrigins: ['https://*.example.com/*'] });
+    expect(
+      saveScript({ matchType: 'pattern', matchValue: 'https://www.example.com/*' }),
+    ).toBeNull();
+
+    setPolicy({
+      allowedOrigins: ['https://example.com/*', 'https://*.example.com/*'],
+      blockedOrigins: ['https://*.example.com/admin/*'],
+    });
+    expect(
+      saveScript({ matchType: 'pattern', matchValue: 'https://www.example.com/*' })?.isError,
+    ).toBe(true);
+    expect(
+      saveScript({ matchType: 'pattern', matchValue: 'https://www.example.com/public/*' }),
+    ).toBeNull();
+
+    setPolicy({ allowedOrigins: ['https://sub.example.com/*', 'https://*.example.com/*'] });
+    expect(
+      saveScript({ matchType: 'pattern', matchValue: 'https://*.sub.example.com/*' }),
+    ).toBeNull();
+  });
+
+  test('wildcard host coverage requires full apex and subtree path coverage', () => {
+    // The apex rule only allows "/" while the subtree rule allows every path;
+    // the wildcard pattern also matches "/anything" on the apex and must fail.
+    setPolicy({
+      allowedOrigins: ['https://example.com/', 'https://*.example.com/*'],
+    });
+    expect(
+      saveScript({ matchType: 'pattern', matchValue: 'https://*.example.com/*' })?.isError,
+    ).toBe(true);
+
+    // Once the apex rule covers the full path, the pattern is accepted.
+    setPolicy({
+      allowedOrigins: ['https://example.com/*', 'https://*.example.com/*'],
+    });
+    expect(saveScript({ matchType: 'pattern', matchValue: 'https://*.example.com/*' })).toBeNull();
+  });
+
+  test('path checks match runtime case-insensitivity and fail closed on query/fragment', () => {
+    // Runtime match regexes are case-insensitive, so the same casing rules
+    // must apply to allow and block comparisons.
+    setPolicy({ allowedOrigins: ['https://example.com/Docs/*'] });
+    expect(
+      saveScript({ matchType: 'pattern', matchValue: 'https://example.com/docs/*' }),
+    ).toBeNull();
+
+    setPolicy({
+      allowedOrigins: ['https://example.com/*'],
+      blockedOrigins: ['https://example.com/Admin/*'],
+    });
+    expect(
+      saveScript({ matchType: 'pattern', matchValue: 'https://example.com/ADMIN/*' })?.isError,
+    ).toBe(true);
+
+    // Literal query/fragment text and internal wildcards can match URL parts
+    // outside pathname-based origin rules; both fail closed.
+    setPolicy({ allowedOrigins: ['https://example.com/*'] });
+    expect(
+      saveScript({ matchType: 'pattern', matchValue: 'https://example.com/page?x=1' })?.isError,
+    ).toBe(true);
+    expect(
+      saveScript({ matchType: 'pattern', matchValue: 'https://example.com/page#frag' })?.isError,
+    ).toBe(true);
+    expect(
+      saveScript({ matchType: 'pattern', matchValue: 'https://example.com/foo*bar' })?.isError,
+    ).toBe(true);
+    // A trailing wildcard is allowed (the universal path rule covers it).
+    expect(
+      saveScript({ matchType: 'pattern', matchValue: 'https://example.com/path*' }),
+    ).toBeNull();
+  });
+
+  test('no-port patterns intersect port-pinned blocked rules and cannot be covered by them', () => {
+    setPolicy({ blockedOrigins: ['https://example.com:8443/*'] });
+    expect(saveScript({ matchType: 'pattern', matchValue: 'https://example.com/*' })?.isError).toBe(
+      true,
+    );
+    expect(saveScript({ matchType: 'pattern', matchValue: 'https://other.example/*' })).toBeNull();
+
+    setPolicy({ blockedOrigins: ['https://*.example.com:8443/admin/*'] });
+    expect(
+      saveScript({ matchType: 'pattern', matchValue: 'https://*.example.com/*' })?.isError,
+    ).toBe(true);
+
+    setPolicy({
+      allowedOrigins: ['https://example.com:8443/*', 'https://*.example.com:8443/*'],
+    });
+    expect(saveScript({ matchType: 'pattern', matchValue: 'https://example.com/*' })?.isError).toBe(
+      true,
+    );
+    expect(
+      saveScript({ matchType: 'pattern', matchValue: 'https://*.example.com/*' })?.isError,
+    ).toBe(true);
+  });
+
+  test('unrelated blocked host wildcards do not fail closed; ancestor relations do', () => {
+    setPolicy({ blockedOrigins: ['https://*.allowed.example/*'] });
+    expect(
+      saveScript({ matchType: 'pattern', matchValue: 'https://*.tracker.example/*' }),
+    ).toBeNull();
+
+    setPolicy({ blockedOrigins: ['https://*.example.com/*'] });
+    expect(
+      saveScript({ matchType: 'pattern', matchValue: 'https://*.sub.example.com/*' })?.isError,
+    ).toBe(true);
+
+    setPolicy({ blockedOrigins: ['https://*.sub.example.com/*'] });
+    expect(
+      saveScript({ matchType: 'pattern', matchValue: 'https://*.example.com/*' })?.isError,
+    ).toBe(true);
+
+    // Partial wildcards remain fail-closed because their suffix relation cannot
+    // be reduced to a simple parent/child rule.
+    setPolicy({ blockedOrigins: ['https://foo*.tracker.example/*'] });
+    expect(
+      saveScript({ matchType: 'pattern', matchValue: 'https://*.tracker.example/*' })?.isError,
+    ).toBe(true);
+
+    setPolicy({ blockedOrigins: ['https://other.example/*'] });
+    expect(
+      saveScript({ matchType: 'pattern', matchValue: 'https://*.tracker.example/*' }),
+    ).toBeNull();
+  });
+
+  test('@connect host rules cover every path and respect path-scoped rules', () => {
+    setPolicy({ blockedOrigins: ['https://example.com/admin/*'] });
+    expect(saveScript({ connects: ['example.com'] })?.isError).toBe(true);
+
+    setPolicy({ allowedOrigins: ['*://example.com/docs/*'] });
+    expect(saveScript({ connects: ['example.com'] })?.isError).toBe(true);
+
+    setPolicy({ allowedOrigins: ['*://example.com/*'] });
+    expect(saveScript({ connects: ['example.com'] })).toBeNull();
+  });
+
+  test('imported @require values with non-http schemes fail closed while rules are active', () => {
+    setPolicy({ allowedOrigins: ['https://ok.example/*'] });
+    expect(importText('// @require file:///etc/passwd')?.isError).toBe(true);
+    expect(importText('// @require data:text/javascript,alert(1)')?.isError).toBe(true);
+    expect(importText('// @require https://ok.example/dep.js')).toBeNull();
+  });
+
   test('imported directives are matched case-insensitively', () => {
     setPolicy({ blockedOrigins: ['https://blocked.example'] });
     const uppercaseDirectives = [

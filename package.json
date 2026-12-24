@@ -34,7 +34,7 @@
     "test:native": "pnpm --filter chromabridge-bridge test",
     "test:native:coverage": "pnpm --filter chromabridge-bridge test:coverage",
     "test:agent-guide": "node --test scripts/install-agent-guide.test.mjs",
-    "test:sync-release": "node --test scripts/sync-release.test.mjs",
+    "test:sync-release": "node --test scripts/sync-release.test.mjs scripts/release-checksums.test.mjs",
     "test:e2e": "node tests/e2e/browser-smoke.mjs",
     "test:coverage": "node scripts/test-runner.mjs coverage",
     "clean:dist": "pnpm -r exec rm -rf dist .turbo",

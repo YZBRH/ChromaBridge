@@ -68,6 +68,18 @@ export async function createClientProof(
   return bytesToHex(new Uint8Array(signature));
 }
 
+/** Constant-time HMAC verification performed by Web Crypto. */
+async function verifyHmacHex(token: string, message: string, proofHex: string): Promise<boolean> {
+  const signature = hexToBytes(String(proofHex ?? ''));
+  if (!signature || signature.length === 0) return false;
+  try {
+    const key = await importHmacKey(token, ['verify']);
+    return await crypto.subtle.verify('HMAC', key, signature, encoder.encode(message));
+  } catch {
+    return false;
+  }
+}
+
 /** Constant-time verification performed by Web Crypto. */
 export async function verifyServerProof(
   token: string,
@@ -75,19 +87,11 @@ export async function verifyServerProof(
   clientNonce: string,
   proofHex: string,
 ): Promise<boolean> {
-  const signature = hexToBytes(String(proofHex ?? ''));
-  if (!signature || signature.length === 0) return false;
-  try {
-    const key = await importHmacKey(token, ['verify']);
-    return await crypto.subtle.verify(
-      'HMAC',
-      key,
-      signature,
-      encoder.encode(`${BRIDGE_AUTH_SERVER_LABEL}\n${serverNonce}\n${clientNonce}`),
-    );
-  } catch {
-    return false;
-  }
+  return verifyHmacHex(
+    token,
+    `${BRIDGE_AUTH_SERVER_LABEL}\n${serverNonce}\n${clientNonce}`,
+    proofHex,
+  );
 }
 
 /**
@@ -104,17 +108,5 @@ export async function verifyHubProof(
   proofHex: string,
 ): Promise<boolean> {
   if (typeof nonce !== 'string' || !/^[0-9a-f]{16,}$/i.test(nonce)) return false;
-  const signature = hexToBytes(String(proofHex ?? ''));
-  if (!signature || signature.length === 0) return false;
-  try {
-    const key = await importHmacKey(token, ['verify']);
-    return await crypto.subtle.verify(
-      'HMAC',
-      key,
-      signature,
-      encoder.encode(`${BRIDGE_AUTH_HUB_LABEL}\n${nonce}`),
-    );
-  } catch {
-    return false;
-  }
+  return verifyHmacHex(token, `${BRIDGE_AUTH_HUB_LABEL}\n${nonce}`, proofHex);
 }

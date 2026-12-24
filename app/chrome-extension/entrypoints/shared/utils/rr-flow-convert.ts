@@ -13,6 +13,7 @@ import type { FlowV3 } from '@/entrypoints/background/record-replay-v3/domain/fl
 import {
   convertFlowV2ToV3,
   convertFlowV3ToV2,
+  type ConversionResult,
 } from '@/entrypoints/background/record-replay-v3/storage/import/v2-to-v3';
 
 // ==================== Types ====================
@@ -20,6 +21,18 @@ import {
 export interface FlowConversionResult<T> {
   flow: T;
   warnings: string[];
+}
+
+function unwrapConversion<T>(result: ConversionResult<T>, label: string): FlowConversionResult<T> {
+  if (!result.success || !result.data) {
+    const errorMsg =
+      result.errors.length > 0 ? result.errors.join('; ') : 'Unknown conversion error';
+    throw new Error(`${label} conversion failed: ${errorMsg}`);
+  }
+  return {
+    flow: result.data,
+    warnings: result.warnings,
+  };
 }
 
 // ==================== V2 -> V3 (for RPC calls) ====================
@@ -32,17 +45,7 @@ export interface FlowConversionResult<T> {
  */
 export function flowV2ToV3ForRpc(flowV2: FlowV2): FlowConversionResult<FlowV3> {
   const result = convertFlowV2ToV3(flowV2 as unknown as Parameters<typeof convertFlowV2ToV3>[0]);
-
-  if (!result.success || !result.data) {
-    const errorMsg =
-      result.errors.length > 0 ? result.errors.join('; ') : 'Unknown conversion error';
-    throw new Error(`V2→V3 conversion failed: ${errorMsg}`);
-  }
-
-  return {
-    flow: result.data,
-    warnings: result.warnings,
-  };
+  return unwrapConversion(result, 'V2→V3');
 }
 
 // ==================== V3 -> V2 (for Builder display) ====================
@@ -54,16 +57,9 @@ export function flowV2ToV3ForRpc(flowV2: FlowV2): FlowConversionResult<FlowV3> {
  * @throws 转换失败时抛出错误
  */
 export function flowV3ToV2ForBuilder(flowV3: FlowV3): FlowConversionResult<FlowV2> {
-  const result = convertFlowV3ToV2(flowV3);
-
-  if (!result.success || !result.data) {
-    const errorMsg =
-      result.errors.length > 0 ? result.errors.join('; ') : 'Unknown conversion error';
-    throw new Error(`V3→V2 conversion failed: ${errorMsg}`);
-  }
-
+  const result = unwrapConversion(convertFlowV3ToV2(flowV3), 'V3→V2');
   return {
-    flow: result.data as unknown as FlowV2,
+    flow: result.flow as unknown as FlowV2,
     warnings: result.warnings,
   };
 }

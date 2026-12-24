@@ -50,6 +50,7 @@ export function useTextareaAutoResize(
   const isOverflowing = ref(false);
 
   let scheduled = false;
+  let rafId: number | null = null;
   let resizeObserver: ResizeObserver | null = null;
   let lastWidth = 0;
 
@@ -86,7 +87,8 @@ export function useTextareaAutoResize(
   function scheduleRecalculate(): void {
     if (scheduled) return;
     scheduled = true;
-    requestAnimationFrame(() => {
+    rafId = requestAnimationFrame(() => {
+      rafId = null;
       scheduled = false;
       recalculate();
     });
@@ -151,6 +153,11 @@ export function useTextareaAutoResize(
   });
 
   onUnmounted(() => {
+    if (rafId !== null) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+      scheduled = false;
+    }
     resizeObserver?.disconnect();
     resizeObserver = null;
   });

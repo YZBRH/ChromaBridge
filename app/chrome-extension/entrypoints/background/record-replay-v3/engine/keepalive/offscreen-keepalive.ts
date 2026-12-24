@@ -73,22 +73,6 @@ export function createOffscreenKeepaliveController(
   return new OffscreenKeepaliveControllerImpl(options);
 }
 
-/**
- * Create a NotImplemented KeepaliveController.
- * @description Placeholder implementation.
- */
-export function createNotImplementedKeepaliveController(): KeepaliveController {
-  return {
-    acquire: () => {
-      console.warn('[KeepaliveController] Not implemented, returning no-op release');
-      return () => {};
-    },
-    isActive: () => false,
-    getRefCount: () => 0,
-    releaseAll: () => {},
-  };
-}
-
 // ==================== Implementation ====================
 
 /**

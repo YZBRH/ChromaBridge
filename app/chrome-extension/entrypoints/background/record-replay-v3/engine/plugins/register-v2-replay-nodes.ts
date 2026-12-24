@@ -75,15 +75,6 @@ export function registerV2ReplayNodesAsV3Nodes(
 }
 
 /**
- * Get list of V2 action types that can be registered.
- * Useful for debugging and documentation.
- */
-export function listV2ActionTypes(): string[] {
-  const actionRegistry = createReplayActionRegistry();
-  return actionRegistry.list().map((h) => h.type);
-}
-
-/**
  * Default exclude list for V3 registration.
  * These handlers rely on V2 control directives that V3 runner doesn't support.
  */

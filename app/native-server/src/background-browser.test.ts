@@ -613,6 +613,18 @@ describe('background browser stopping lifecycle', () => {
     }
   }
 
+  test('waitForExit settles when a child fails to spawn without an exit event', async () => {
+    const failed = new FakeChild() as any;
+    failed.pid = undefined;
+    await expect((BackgroundBrowser as any).waitForExit(failed, 3000)).resolves.toBe(true);
+
+    const closing = new FakeChild() as any;
+    const waiting = (BackgroundBrowser as any).waitForExit(closing, 3000);
+    closing.exitCode = -2;
+    closing.emit('close', -2, null);
+    await expect(waiting).resolves.toBe(true);
+  });
+
   test('stop enters stopping, keeps pid until exit, and is idempotent', async () => {
     const browser = new BackgroundBrowser({
       enabled: true,

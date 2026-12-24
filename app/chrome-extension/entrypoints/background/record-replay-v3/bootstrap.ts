@@ -498,10 +498,3 @@ export async function bootstrapV3(): Promise<V3Runtime> {
 export function getV3Runtime(): V3Runtime | null {
   return runtime;
 }
-
-/**
- * 检查 V3 是否已启动
- */
-export function isV3Running(): boolean {
-  return runtime !== null;
-}

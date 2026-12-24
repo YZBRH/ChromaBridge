@@ -249,10 +249,14 @@ export function getMessage(key: string, substitutions?: string[]): string {
   // Fallback to English messages
   let fallback = fallbackMessages[key] || key;
 
-  // Handle substitutions in fallback messages
+  // Handle substitutions in fallback messages. Do a single pass so values
+  // containing `{n}` or `$` are inserted literally and every occurrence of a
+  // placeholder is replaced (Chrome substitutes all occurrences).
   if (substitutions && substitutions.length > 0) {
-    substitutions.forEach((value, index) => {
-      fallback = fallback.replace(`{${index}}`, value);
+    const values = substitutions.map((value) => String(value ?? ''));
+    fallback = fallback.replace(/\{(0|[1-9]\d*)\}/g, (match, index: string) => {
+      const position = Number(index);
+      return position < values.length ? values[position] : match;
     });
   }
 

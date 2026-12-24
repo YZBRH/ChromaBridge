@@ -10,6 +10,12 @@
 
 import type { TriggerId } from '../../domain/ids';
 import type { TriggerSpecByKind } from '../../domain/triggers';
+import {
+  alarmNameForTrigger,
+  clearAlarmByName,
+  clearAlarmsWithPrefix,
+  parseTriggerIdFromAlarmName,
+} from './alarm-utils';
 import type {
   TriggerDispatchEvent,
   TriggerFireCallback,
@@ -34,6 +40,7 @@ interface InstalledIntervalTrigger {
 // ==================== Constants ====================
 
 const ALARM_PREFIX = 'rr_v3_interval_';
+const LOG_TAG = 'IntervalTriggerHandler';
 
 // ==================== Utilities ====================
 
@@ -48,22 +55,6 @@ function normalizePeriodMinutes(value: unknown): number {
     throw new Error('periodMinutes must be >= 1');
   }
   return value;
-}
-
-/**
- * 生成 alarm 名称
- */
-function alarmNameForTrigger(triggerId: TriggerId): string {
-  return `${ALARM_PREFIX}${triggerId}`;
-}
-
-/**
- * 从 alarm 名称解析 triggerId
- */
-function parseTriggerIdFromAlarmName(name: string): TriggerId | null {
-  if (!name.startsWith(ALARM_PREFIX)) return null;
-  const id = name.slice(ALARM_PREFIX.length);
-  return id ? (id as TriggerId) : null;
 }
 
 // ==================== Handler Implementation ====================
@@ -100,34 +91,6 @@ export function createIntervalTriggerHandler(
   }
 
   /**
-   * 清除指定 alarm
-   */
-  async function clearAlarmByName(name: string): Promise<void> {
-    if (!chrome.alarms?.clear) return;
-    try {
-      await Promise.resolve(chrome.alarms.clear(name));
-    } catch (e) {
-      logger.debug('[IntervalTriggerHandler] alarms.clear failed:', e);
-    }
-  }
-
-  /**
-   * 清除所有 interval alarms
-   */
-  async function clearAllIntervalAlarms(): Promise<void> {
-    if (!chrome.alarms?.getAll || !chrome.alarms?.clear) return;
-    try {
-      const alarms = await Promise.resolve(chrome.alarms.getAll());
-      const list = Array.isArray(alarms) ? alarms : [];
-      await Promise.all(
-        list.filter((a) => a?.name?.startsWith(ALARM_PREFIX)).map((a) => clearAlarmByName(a.name)),
-      );
-    } catch (e) {
-      logger.debug('[IntervalTriggerHandler] alarms.getAll failed:', e);
-    }
-  }
-
-  /**
    * Read an existing alarm without mutating it
    */
   async function getAlarm(name: string): Promise<chrome.alarms.Alarm | undefined> {
@@ -152,7 +115,7 @@ export function createIntervalTriggerHandler(
     const entry = installed.get(triggerId);
     if (!entry || entry.version !== expectedVersion) return;
 
-    const name = alarmNameForTrigger(triggerId);
+    const name = alarmNameForTrigger(ALARM_PREFIX, triggerId);
     const periodInMinutes = entry.periodMinutes;
 
     try {
@@ -183,7 +146,7 @@ export function createIntervalTriggerHandler(
    * Alarm 事件处理（live listener 与冷启动重放共用）
    */
   async function handleAlarm(alarmName: string): Promise<boolean> {
-    const triggerId = parseTriggerIdFromAlarmName(alarmName);
+    const triggerId = parseTriggerIdFromAlarmName(ALARM_PREFIX, alarmName);
     if (!triggerId) return false;
 
     const entry = installed.get(triggerId);
@@ -263,7 +226,7 @@ export function createIntervalTriggerHandler(
       const id = triggerId as TriggerId;
       bumpVersion(id);
       installed.delete(id);
-      await clearAlarmByName(alarmNameForTrigger(id));
+      await clearAlarmByName(alarmNameForTrigger(ALARM_PREFIX, id), logger, LOG_TAG);
 
       if (installed.size === 0) {
         stopListening();
@@ -275,7 +238,7 @@ export function createIntervalTriggerHandler(
         bumpVersion(id);
       }
       installed.clear();
-      await clearAllIntervalAlarms();
+      await clearAlarmsWithPrefix(ALARM_PREFIX, logger, LOG_TAG);
       stopListening();
     },
 

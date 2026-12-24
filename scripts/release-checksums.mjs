@@ -15,14 +15,31 @@ import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
-const argOf = (name) => {
-  const i = args.indexOf(name);
-  return i >= 0 ? args[i + 1] : undefined;
-};
+let dirArg;
+let outArg;
+for (let index = 0; index < args.length; index += 1) {
+  const arg = args[index];
+  if (arg === '--dir' || arg === '--out') {
+    const value = args[index + 1];
+    if (!value || value.startsWith('-')) {
+      console.error(`[checksums] ${arg} requires a value`);
+      process.exit(2);
+    }
+    if (arg === '--dir') dirArg = value;
+    else outArg = value;
+    index += 1;
+  } else if (arg === '--help' || arg === '-h') {
+    console.log('Usage: node scripts/release-checksums.mjs [--dir <release-dir>] [--out <file>]');
+    process.exit(0);
+  } else {
+    console.error(`[checksums] unknown option: ${arg}`);
+    process.exit(2);
+  }
+}
 
 const version = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version;
-const dir = argOf('--dir') || join(root, 'releases', `v${version}`);
-const out = argOf('--out') || join(dir, 'SHA256SUMS.txt');
+const dir = dirArg || join(root, 'releases', `v${version}`);
+const out = outArg || join(dir, 'SHA256SUMS.txt');
 
 if (!existsSync(dir) || !statSync(dir).isDirectory()) {
   console.error(`[checksums] release directory not found: ${dir}`);
@@ -32,9 +49,6 @@ if (!existsSync(dir) || !statSync(dir).isDirectory()) {
 const DOCS = [
   '使用说明.md',
   '插件编写手册.md',
-  // ASCII asset names used when publishing to GitHub Releases
-  'INSTALL_zh.md',
-  'USERSCRIPT_GUIDE_zh.md',
   'mcp-config.example.json',
   'RELEASE_NOTES.md',
   'SECURITY.md',

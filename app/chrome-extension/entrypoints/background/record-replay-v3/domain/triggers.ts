@@ -118,19 +118,3 @@ export type TriggerSpecByKind<K extends TriggerKind> = Extract<TriggerSpec, { ki
 export function isTriggerEnabled(trigger: TriggerSpec): boolean {
   return trigger.enabled;
 }
-
-/**
- * 创建触发器触发上下文
- */
-export function createTriggerFireContext(
-  trigger: TriggerSpec,
-  options?: { sourceTabId?: number; sourceUrl?: string },
-): TriggerFireContext {
-  return {
-    triggerId: trigger.id,
-    kind: trigger.kind,
-    firedAt: Date.now(),
-    sourceTabId: options?.sourceTabId,
-    sourceUrl: options?.sourceUrl,
-  };
-}

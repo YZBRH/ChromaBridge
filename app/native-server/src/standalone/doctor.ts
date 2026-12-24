@@ -8,6 +8,8 @@
  */
 import { spawnSync } from 'node:child_process';
 import { accessSync, constants as fsConstants, existsSync, realpathSync } from 'node:fs';
+import { buildBackgroundBrowserEnv, knownBrowserExecutablePaths } from '../background-browser';
+import { generateNonce, verifyHubProof } from '../bridge-auth';
 
 export type BrowserBrand = 'chrome-for-testing' | 'chromium' | 'chrome' | 'edge' | 'unknown';
 export type BrowserSource = 'env' | 'known' | 'path';
@@ -72,12 +74,19 @@ function isExecutableDefault(filePath: string): boolean {
   }
 }
 
-export function readBrowserVersion(filePath: string): string | null {
+export function readBrowserVersion(
+  filePath: string,
+  deps: { spawnSync?: typeof spawnSync; env?: NodeJS.ProcessEnv } = {},
+): string | null {
   try {
-    const result = spawnSync(filePath, ['--version'], {
+    const spawnFn = deps.spawnSync ?? spawnSync;
+    // Never hand CHROME_MCP_* (including the pairing token) to a browser probe.
+    const env = buildBackgroundBrowserEnv(deps.env ?? process.env);
+    const result = spawnFn(filePath, ['--version'], {
       encoding: 'utf8',
       timeout: 3000,
       windowsHide: true,
+      env,
     });
     if (result.error) return null;
     const output = `${result.stdout ?? ''}\n${result.stderr ?? ''}`;
@@ -131,38 +140,8 @@ export function candidateBrowserPaths(
   const envPath = env.CHROME_MCP_BROWSER_PATH?.trim();
   if (envPath) list.push({ path: envPath, source: 'env' });
 
-  if (platform === 'win32') {
-    const programFiles = env.PROGRAMFILES || 'C:\\Program Files';
-    const programFilesX86 = env['PROGRAMFILES(X86)'] || 'C:\\Program Files (x86)';
-    const localAppData = env.LOCALAPPDATA || '';
-    const known = [
-      `${programFiles}\\Google\\Chrome\\Application\\chrome.exe`,
-      `${programFilesX86}\\Google\\Chrome\\Application\\chrome.exe`,
-      localAppData ? `${localAppData}\\Google\\Chrome\\Application\\chrome.exe` : '',
-      `${programFilesX86}\\Microsoft\\Edge\\Application\\msedge.exe`,
-      `${programFiles}\\Microsoft\\Edge\\Application\\msedge.exe`,
-    ];
-    for (const path of known) if (path) list.push({ path, source: 'known' });
-  } else if (platform === 'darwin') {
-    for (const path of [
-      '/Applications/Chromium.app/Contents/MacOS/Chromium',
-      '/Applications/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing',
-      '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-      '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
-    ]) {
-      list.push({ path, source: 'known' });
-    }
-  } else {
-    for (const path of [
-      '/usr/bin/chromium',
-      '/usr/bin/chromium-browser',
-      '/snap/bin/chromium',
-      '/usr/bin/google-chrome-stable',
-      '/usr/bin/google-chrome',
-      '/usr/bin/microsoft-edge',
-    ]) {
-      list.push({ path, source: 'known' });
-    }
+  for (const path of knownBrowserExecutablePaths(platform, env)) {
+    list.push({ path, source: 'known' });
   }
 
   const pathNames =
@@ -286,6 +265,19 @@ export function createDoctorReport(deps: DoctorDeps = {}): DoctorReport {
   };
 }
 
+/** Non-null when a probe fetch redirected or ended at a different URL. */
+function probeResponseDeviation(response: any, expectedUrl: string): string | null {
+  const status = Number(response?.status);
+  if (Number.isFinite(status) && status >= 300 && status < 400) {
+    return `HTTP ${status} redirect`;
+  }
+  const finalUrl = typeof response?.url === 'string' ? response.url : '';
+  if (finalUrl && finalUrl !== expectedUrl) {
+    return `final URL ${finalUrl} differs from ${expectedUrl}`;
+  }
+  return null;
+}
+
 /**
  * Ask an already-running local hub whether the paired extension is online.
  * Reuses the existing authenticated `/ask-extension` diagnostic probe; doctor
@@ -301,11 +293,58 @@ export async function probeExtensionOnline(options: {
   const timeoutMs = Math.max(100, options.timeoutMs ?? 3000);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const baseUrl = `http://127.0.0.1:${options.port}`;
   try {
-    const response = await fetchImpl(`http://127.0.0.1:${options.port}/ask-extension`, {
+    // Prove the process on the port knows the pairing token before sending the
+    // bearer header: a foreign process squatting on the port must never receive it.
+    const nonce = generateNonce();
+    const pingUrl = `${baseUrl}/ping?nonce=${nonce}`;
+    const pingResponse = await fetchImpl(pingUrl, {
+      signal: controller.signal,
+      redirect: 'manual',
+    });
+    const pingDeviation = probeResponseDeviation(pingResponse, pingUrl);
+    if (pingDeviation) {
+      return {
+        status: 'hub_unreachable',
+        detail:
+          `The process on 127.0.0.1:${options.port} did not answer /ping directly ` +
+          `(${pingDeviation}); refusing to send the pairing token.`,
+      };
+    }
+    let pingBody: any = null;
+    try {
+      pingBody = await pingResponse.json();
+    } catch {
+      // Non-JSON ping body cannot prove hub identity.
+    }
+    if (
+      !pingResponse.ok ||
+      pingBody?.message !== 'pong' ||
+      typeof pingBody?.proof !== 'string' ||
+      !verifyHubProof(options.token, nonce, pingBody.proof)
+    ) {
+      return {
+        status: 'hub_unreachable',
+        detail:
+          `The process on 127.0.0.1:${options.port} could not prove the pairing token. ` +
+          'Start the bridge hub, pair the extension, then rerun doctor.',
+      };
+    }
+
+    const askUrl = `${baseUrl}/ask-extension`;
+    const response = await fetchImpl(askUrl, {
       headers: { Authorization: `Bearer ${options.token}` },
       signal: controller.signal,
+      redirect: 'manual',
     });
+    const askDeviation = probeResponseDeviation(response, askUrl);
+    if (askDeviation) {
+      return {
+        status: 'error',
+        detail: `Unexpected /ask-extension response: ${askDeviation}`,
+      };
+    }
     let body: any = null;
     try {
       body = await response.json();

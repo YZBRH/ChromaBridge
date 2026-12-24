@@ -120,9 +120,12 @@ function parseArgs(argv) {
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
     if (arg === '--check') options.check = true;
-    else if (arg === '--input') options.input = path.resolve(argv[(index += 1)]);
-    else if (arg === '--output') options.output = path.resolve(argv[(index += 1)]);
-    else if (arg === '--help' || arg === '-h') options.help = true;
+    else if (arg === '--input' || arg === '--output') {
+      const value = argv[index + 1];
+      if (!value || value.startsWith('-')) throw new Error(`${arg} requires a value`);
+      index += 1;
+      options[arg === '--input' ? 'input' : 'output'] = path.resolve(value);
+    } else if (arg === '--help' || arg === '-h') options.help = true;
     else throw new Error(`unknown argument: ${arg}`);
   }
   return options;

@@ -19,6 +19,12 @@
 import type { UnixMillis } from '../../domain/json';
 import type { TriggerId } from '../../domain/ids';
 import type { TriggerSpecByKind } from '../../domain/triggers';
+import {
+  alarmNameForTrigger,
+  clearAlarmByName,
+  clearAlarmsWithPrefix,
+  parseTriggerIdFromAlarmName,
+} from './alarm-utils';
 import type {
   TriggerDispatchEvent,
   TriggerFireCallback,
@@ -54,6 +60,7 @@ interface InstalledCronTrigger {
 // ==================== Constants ====================
 
 const ALARM_PREFIX = 'rr_v3_cron_';
+const LOG_TAG = 'CronTriggerHandler';
 
 // ==================== Utilities ====================
 
@@ -91,35 +98,23 @@ function normalizeTimezone(value: unknown): string | undefined {
 }
 
 /**
- * Generate alarm name for trigger
- */
-function alarmNameForTrigger(triggerId: TriggerId): string {
-  return `${ALARM_PREFIX}${triggerId}`;
-}
-
-/**
- * Parse trigger ID from alarm name
- */
-function parseTriggerIdFromAlarmName(name: string): TriggerId | null {
-  if (!name.startsWith(ALARM_PREFIX)) return null;
-  const id = name.slice(ALARM_PREFIX.length);
-  return id ? (id as TriggerId) : null;
-}
-
-/**
  * Simple cron expression parser (minimal subset)
  * Supports: minute hour day-of-month month day-of-week
  * Values: numbers, * (any), intervals (e.g., * /5)
  *
  * For production use with complex cron expressions, install 'cron-parser'.
  */
-function parseSimpleCron(cron: string): {
+type ParsedSimpleCron = {
   minute: number[];
   hour: number[];
   dayOfMonth: number[];
   month: number[];
   dayOfWeek: number[];
-} {
+  dayOfMonthWildcard: boolean;
+  dayOfWeekWildcard: boolean;
+};
+
+function parseSimpleCron(cron: string): ParsedSimpleCron {
   const parts = cron.split(' ');
   if (parts.length !== 5) {
     throw new Error(`Invalid cron expression: expected 5 fields, got ${parts.length}`);
@@ -176,7 +171,23 @@ function parseSimpleCron(cron: string): {
     dayOfMonth: parseField(parts[2], 1, 31),
     month: parseField(parts[3], 1, 12),
     dayOfWeek: parseField(parts[4], 0, 6),
+    dayOfMonthWildcard: parts[2].startsWith('*'),
+    dayOfWeekWildcard: parts[4].startsWith('*'),
   };
+}
+
+/**
+ * Match a day-of-month/day-of-week pair using standard cron semantics:
+ * both restricted -> OR, otherwise AND. A wildcard field expands to every
+ * possible value, so treating the two fields as independent OR inputs made
+ * every restricted day rule match every day.
+ */
+function matchesCronDay(parsed: ParsedSimpleCron, dayOfMonth: number, dayOfWeek: number): boolean {
+  const domMatch = parsed.dayOfMonth.includes(dayOfMonth);
+  const dowMatch = parsed.dayOfWeek.includes(dayOfWeek);
+  return !parsed.dayOfMonthWildcard && !parsed.dayOfWeekWildcard
+    ? domMatch || dowMatch
+    : domMatch && dowMatch;
 }
 
 // ==================== Timezone Utilities ====================
@@ -286,10 +297,7 @@ function zonedToUtcMs(
 /**
  * Compute next fire time using built-in simple parser (local timezone)
  */
-function computeNextFireAtMsLocal(
-  parsed: ReturnType<typeof parseSimpleCron>,
-  fromMs: UnixMillis,
-): UnixMillis {
+function computeNextFireAtMsLocal(parsed: ParsedSimpleCron, fromMs: UnixMillis): UnixMillis {
   const baseDate = new Date(fromMs + 1000); // Add 1 second to ensure next occurrence
 
   for (let dayOffset = 0; dayOffset < 366; dayOffset++) {
@@ -306,8 +314,7 @@ function computeNextFireAtMsLocal(
         const dayOfWeek = candidate.getDay();
 
         if (!parsed.month.includes(month)) continue;
-        if (!parsed.dayOfMonth.includes(dayOfMonth) && !parsed.dayOfWeek.includes(dayOfWeek))
-          continue;
+        if (!matchesCronDay(parsed, dayOfMonth, dayOfWeek)) continue;
 
         return candidate.getTime();
       }
@@ -321,7 +328,7 @@ function computeNextFireAtMsLocal(
  * Compute next fire time in a specific timezone
  */
 function computeNextFireAtMsZoned(
-  parsed: ReturnType<typeof parseSimpleCron>,
+  parsed: ParsedSimpleCron,
   fromMs: UnixMillis,
   timezone: string,
 ): UnixMillis {
@@ -337,7 +344,7 @@ function computeNextFireAtMsZoned(
     const dayOfWeek = dayCursor.getUTCDay();
 
     if (!parsed.month.includes(month)) continue;
-    if (!parsed.dayOfMonth.includes(dayOfMonth) && !parsed.dayOfWeek.includes(dayOfWeek)) continue;
+    if (!matchesCronDay(parsed, dayOfMonth, dayOfWeek)) continue;
 
     for (const hour of parsed.hour) {
       for (const minute of parsed.minute) {
@@ -434,36 +441,6 @@ export function createCronTriggerHandler(
   }
 
   /**
-   * Clear alarm by name
-   */
-  async function clearAlarmByName(name: string): Promise<void> {
-    if (!chrome.alarms?.clear) return;
-    try {
-      await Promise.resolve(chrome.alarms.clear(name));
-    } catch (e) {
-      logger.debug('[CronTriggerHandler] alarms.clear failed:', e);
-    }
-  }
-
-  /**
-   * Clear all cron alarms
-   */
-  async function clearAllCronAlarms(): Promise<void> {
-    if (!chrome.alarms?.getAll || !chrome.alarms?.clear) return;
-    try {
-      const alarms = await Promise.resolve(chrome.alarms.getAll());
-      const list = Array.isArray(alarms) ? alarms : [];
-      await Promise.all(
-        list
-          .filter((a) => a?.name && a.name.startsWith(ALARM_PREFIX))
-          .map((a) => clearAlarmByName(a.name)),
-      );
-    } catch (e) {
-      logger.debug('[CronTriggerHandler] alarms.getAll failed:', e);
-    }
-  }
-
-  /**
    * Schedule next alarm for trigger
    */
   async function scheduleNext(triggerId: TriggerId, expectedVersion: number): Promise<void> {
@@ -487,7 +464,7 @@ export function createCronTriggerHandler(
     // Check version again after async
     if (installed.get(triggerId)?.version !== expectedVersion) return;
 
-    const name = alarmNameForTrigger(triggerId);
+    const name = alarmNameForTrigger(ALARM_PREFIX, triggerId);
     await Promise.resolve(chrome.alarms.create(name, { when: nextMs }));
   }
 
@@ -495,7 +472,7 @@ export function createCronTriggerHandler(
    * Handle alarm event (live listener and cold-start replay share this path).
    */
   async function handleAlarm(alarmName: string): Promise<boolean> {
-    const triggerId = parseTriggerIdFromAlarmName(alarmName);
+    const triggerId = parseTriggerIdFromAlarmName(ALARM_PREFIX, alarmName);
     if (!triggerId) return false;
 
     const entry = installed.get(triggerId);
@@ -577,7 +554,7 @@ export function createCronTriggerHandler(
       const id = triggerId as TriggerId;
       bumpVersion(id);
       installed.delete(id);
-      await clearAlarmByName(alarmNameForTrigger(id));
+      await clearAlarmByName(alarmNameForTrigger(ALARM_PREFIX, id), logger, LOG_TAG);
 
       if (installed.size === 0) {
         stopListening();
@@ -587,7 +564,7 @@ export function createCronTriggerHandler(
     async uninstallAll(): Promise<void> {
       for (const id of installed.keys()) bumpVersion(id);
       installed.clear();
-      await clearAllCronAlarms();
+      await clearAlarmsWithPrefix(ALARM_PREFIX, logger, LOG_TAG);
       stopListening();
     },
 

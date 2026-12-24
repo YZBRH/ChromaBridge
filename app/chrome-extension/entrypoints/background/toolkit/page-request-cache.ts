@@ -347,10 +347,6 @@ export function isPageRequestCaptureActive(tabId: number): boolean {
   return activeSession(tabId) !== null;
 }
 
-export function getPageRequestCaptureSession(tabId: number): PageRequestCaptureSession | null {
-  return activeSession(tabId);
-}
-
 /** Used when a tab navigates or closes: drop everything for that tab. */
 export function clearTabPageRequestCache(tabId: number): void {
   byTab.delete(tabId);

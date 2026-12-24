@@ -7,11 +7,7 @@
  */
 
 import { translate, type UiLocale } from '@/common/i18n';
-import { useUiLocale } from '@/entrypoints/shared/composables/useUiLocale';
-
-function resolveLocale(locale?: UiLocale): UiLocale {
-  return locale ?? useUiLocale().locale.value;
-}
+import { resolveUiLocale } from '@/entrypoints/shared/composables/useUiLocale';
 
 export const COLLECTIONS_KEY = 'cmp.workbench.collections.v1';
 export const COLLECTIONS_FORMAT = 'cmp-workbench-collections';
@@ -186,7 +182,7 @@ export function makeCollection(
   now = Date.now(),
   locale?: UiLocale,
 ): WorkbenchCollection {
-  const fallback = translate(resolveLocale(locale), 'toolkitWorkbench.collection.newDefault');
+  const fallback = translate(resolveUiLocale(locale), 'toolkitWorkbench.collection.newDefault');
   return {
     id: makeId(),
     name: clamp(name, 120).trim() || fallback,
@@ -298,7 +294,7 @@ export function exportCollections(
       collections: exported,
     },
     warnings: [
-      translate(resolveLocale(options.locale), 'toolkitWorkbench.collection.exportRawWarning'),
+      translate(resolveUiLocale(options.locale), 'toolkitWorkbench.collection.exportRawWarning'),
     ],
   };
 }
@@ -312,7 +308,7 @@ export function assertCollectionsBudget(
   collections: WorkbenchCollection[],
   locale?: UiLocale,
 ): void {
-  const resolved = resolveLocale(locale);
+  const resolved = resolveUiLocale(locale);
   if (collections.length > MAX_COLLECTIONS) {
     throw new WorkbenchCollectionError(
       'too-many-collections',
@@ -361,7 +357,7 @@ export function parseCollectionsDocument(
   text: string,
   options: { maxBytes?: number; now?: number; locale?: UiLocale } = {},
 ): CollectionImportResult {
-  const locale = resolveLocale(options.locale);
+  const locale = resolveUiLocale(options.locale);
   const maxBytes = options.maxBytes ?? MAX_IMPORT_BYTES;
   const bytes = byteLength(text);
   if (bytes > maxBytes) {
@@ -460,7 +456,7 @@ export function parseCollectionsDocument(
 function makeStorageError(err: unknown, locale?: UiLocale): WorkbenchCollectionError {
   const message = String((err as Error)?.message || err);
   const quota = /quota|QUOTA_BYTES|storage/i.test(message);
-  const resolved = resolveLocale(locale);
+  const resolved = resolveUiLocale(locale);
   return new WorkbenchCollectionError(
     'storage-error',
     quota
@@ -535,7 +531,7 @@ export async function saveCollections(
   collections: WorkbenchCollection[],
   options: SaveCollectionsOptions = {},
 ): Promise<void> {
-  const locale = resolveLocale(options.locale);
+  const locale = resolveUiLocale(options.locale);
   let next = collections;
   if (loadStatus === 'error') {
     if (options.merge !== true) {

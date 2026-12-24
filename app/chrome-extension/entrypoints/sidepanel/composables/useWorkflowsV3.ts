@@ -82,11 +82,22 @@ function mapFlowV3ToLite(flow: FlowV3): FlowLite {
   };
 }
 
+const IN_PROGRESS_STATUSES = new Set<RunRecordV3['status']>(['queued', 'running', 'paused']);
+const RUN_STATUS_EVENTS = new Set([
+  'run.queued',
+  'run.started',
+  'run.succeeded',
+  'run.failed',
+  'run.canceled',
+  'run.paused',
+  'run.resumed',
+  'run.recovered',
+]);
+
 /** Convert V3 RunRecordV3 to UI RunLite */
 function mapRunV3ToLite(run: RunRecordV3): RunLite {
   // Determine if run is in progress
-  const inProgressStatuses = ['queued', 'running', 'paused'];
-  const isInProgress = inProgressStatuses.includes(run.status);
+  const isInProgress = IN_PROGRESS_STATUSES.has(run.status);
 
   // Map V3 status to success boolean for terminal states only
   let success: boolean | undefined;
@@ -334,17 +345,7 @@ export function useWorkflowsV3(options: UseWorkflowsV3Options = {}): UseWorkflow
     void rpc.subscribe(null);
     eventUnsubscribe = rpc.onEvent((event) => {
       // Refresh runs when run status changes
-      const runStatusEvents = [
-        'run.queued',
-        'run.started',
-        'run.succeeded',
-        'run.failed',
-        'run.canceled',
-        'run.paused',
-        'run.resumed',
-        'run.recovered',
-      ];
-      if (runStatusEvents.includes(event.type)) {
+      if (RUN_STATUS_EVENTS.has(event.type)) {
         void refreshRuns();
       }
     });

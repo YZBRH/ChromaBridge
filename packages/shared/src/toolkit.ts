@@ -607,11 +607,12 @@ export function parseProxyUrl(value: unknown): ParsedProxyUrl | null {
 }
 
 function formatProxyUrl(parsed: ParsedProxyUrl): string {
-  const auth = parsed.username
-    ? `${encodeURIComponent(parsed.username)}${
-        parsed.password ? `:${encodeURIComponent(parsed.password)}` : ''
-      }@`
-    : '';
+  const auth =
+    parsed.username || parsed.password
+      ? `${encodeURIComponent(parsed.username)}${
+          parsed.password ? `:${encodeURIComponent(parsed.password)}` : ''
+        }@`
+      : '';
   const host = parsed.host.includes(':') ? `[${parsed.host}]` : parsed.host;
   return `${parsed.type}://${auth}${host}:${parsed.port}`;
 }
@@ -737,17 +738,20 @@ export function normalizeWebToolkitSettings(input: unknown): WebToolkitSettings 
   base.core = { pauseAll: coreRaw.pauseAll === true };
 
   const networkRaw = raw.network && typeof raw.network === 'object' ? raw.network : {};
-  const profiles: NetworkRuleProfile[] = Array.isArray(networkRaw.profiles)
+  const loadedProfiles: NetworkRuleProfile[] = Array.isArray(networkRaw.profiles)
     ? networkRaw.profiles
         .filter((item: unknown) => !!item && typeof item === 'object')
         .slice(0, 50)
         .map((profile: Partial<NetworkRuleProfile>) => makeNetworkProfile(profile))
-    : base.network.profiles;
+    : [];
+  // An empty/invalid list falls back to the default profile, so the active id
+  // must be chosen from the same fallback list.
+  const profiles = loadedProfiles.length ? loadedProfiles : base.network.profiles;
   const activeId = String(networkRaw.activeProfileId ?? '');
   base.network = {
     enabled: networkRaw.enabled === true,
     activeProfileId: profiles.some((p) => p.id === activeId) ? activeId : (profiles[0]?.id ?? null),
-    profiles: profiles.length ? profiles : base.network.profiles,
+    profiles,
   };
 
   const uaRaw = raw.ua && typeof raw.ua === 'object' ? raw.ua : {};

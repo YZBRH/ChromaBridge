@@ -51,10 +51,6 @@ export async function deleteTrigger(id: string): Promise<void> {
   await IndexedDbStorage.triggers.delete(id);
 }
 
-export function toId(prefix = 'trg') {
-  return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-}
-
 /**
  * Deterministic chrome.contextMenus id for a stored trigger.
  * The menu id is derived on demand rather than persisted, because triggers are

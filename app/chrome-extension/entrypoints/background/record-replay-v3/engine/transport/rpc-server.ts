@@ -1190,12 +1190,3 @@ export class RpcServer {
     return { ok: true, runId };
   }
 }
-
-/**
- * 创建并启动 RPC Server
- */
-export function createRpcServer(config: RpcServerConfig): RpcServer {
-  const server = new RpcServer(config);
-  server.start();
-  return server;
-}

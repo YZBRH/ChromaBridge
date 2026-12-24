@@ -47,7 +47,6 @@ let lastHeaderError = '';
 let lastSnapshotError = '';
 
 let techDbPromise: Promise<TechDb | null> | null = null;
-let techDbRulesWarmed = false;
 
 function documentKey(tabId: number, documentId?: string): string {
   return documentId ? `${tabId}:${documentId}` : String(tabId);
@@ -442,13 +441,6 @@ export function loadTechDb(): Promise<TechDb | null> {
     })();
   }
   return techDbPromise;
-}
-
-/** Warm the cached dataset without blocking the caller. */
-export function warmTechDb(): void {
-  if (techDbRulesWarmed) return;
-  techDbRulesWarmed = true;
-  void loadTechDb().catch(() => undefined);
 }
 
 function asArray<T>(value: T | T[] | undefined): T[] {

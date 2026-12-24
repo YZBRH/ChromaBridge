@@ -88,7 +88,7 @@ function clampNumber(value: number, min: number, max: number): number {
   return Math.min(hi, Math.max(lo, value));
 }
 
-function clampPosition(
+export function clampFloatingPosition(
   position: FloatingPosition,
   size: { width: number; height: number },
   clampMargin: number,
@@ -184,7 +184,7 @@ export function installFloatingDrag(options: FloatingDragOptions): () => void {
           return { width: rect.width, height: rect.height };
         })();
 
-    const clamped = clampPosition(next, size, clampMargin, viewport);
+    const clamped = clampFloatingPosition(next, size, clampMargin, viewport);
     onPositionChange(roundPosition(clamped));
   }
 

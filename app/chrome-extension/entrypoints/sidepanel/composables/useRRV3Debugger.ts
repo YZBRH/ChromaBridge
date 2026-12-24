@@ -295,9 +295,9 @@ export function useRRV3Debugger(options: UseRRV3DebuggerOptions = {}): UseRRV3De
 
   // ==================== Event Auto-Refresh ====================
 
-  // State refresh scheduling (debounced)
+  // State refresh scheduling (coalesced per tick)
   let refreshScheduled = false;
-  let refreshTimer: ReturnType<typeof setTimeout> | null = null;
+  let disposed = false;
 
   /**
    * Schedule a debounced state refresh
@@ -307,15 +307,10 @@ export function useRRV3Debugger(options: UseRRV3DebuggerOptions = {}): UseRRV3De
     if (refreshScheduled) return;
     refreshScheduled = true;
 
-    // Clear any existing timer
-    if (refreshTimer) {
-      clearTimeout(refreshTimer);
-      refreshTimer = null;
-    }
-
     // Use microtask for same-tick debouncing
     queueMicrotask(async () => {
       refreshScheduled = false;
+      if (disposed) return;
       // Don't update busy state for auto-refresh to avoid UI flicker
       try {
         const resolved = currentRunId.value;
@@ -324,6 +319,7 @@ export function useRRV3Debugger(options: UseRRV3DebuggerOptions = {}): UseRRV3De
           type: 'debug.getState',
           runId: resolved,
         } as unknown as JsonObject);
+        if (disposed) return;
         const response = normalizeResponse(raw);
         if (response.ok && response.state) {
           updateState(response.state);
@@ -354,10 +350,8 @@ export function useRRV3Debugger(options: UseRRV3DebuggerOptions = {}): UseRRV3De
 
   // Cleanup on unmount
   onUnmounted(() => {
+    disposed = true;
     unsubscribeEvents?.();
-    if (refreshTimer) {
-      clearTimeout(refreshTimer);
-    }
   });
 
   return {

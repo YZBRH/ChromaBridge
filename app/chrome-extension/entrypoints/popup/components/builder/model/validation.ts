@@ -4,6 +4,16 @@ import { useUiLocale } from '@/entrypoints/shared/composables';
 
 const { t } = useUiLocale();
 
+const ASSIGN_PATH_RE = /^[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+|\[\d+\])*$/;
+
+function validateAssignPaths(assign: unknown, errs: string[]): void {
+  if (!assign || typeof assign !== 'object') return;
+  for (const value of Object.values(assign as Record<string, unknown>)) {
+    const path = String(value);
+    if (!ASSIGN_PATH_RE.test(path)) errs.push(t('popup.validation.invalidAssignPath', { path }));
+  }
+}
+
 export function validateNode(n: NodeBase): string[] {
   const errs: string[] = [];
   const c: any = n.config || {};
@@ -32,13 +42,7 @@ export function validateNode(n: NodeBase): string[] {
     }
     case STEP_TYPES.HTTP: {
       if (!c?.url) errs.push(t('popup.validation.httpMissingUrl'));
-      if (c?.assign && typeof c.assign === 'object') {
-        const pathRe = /^[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+|\[\d+\])*$/;
-        for (const v of Object.values(c.assign)) {
-          const s = String(v);
-          if (!pathRe.test(s)) errs.push(t('popup.validation.invalidAssignPath', { path: s }));
-        }
-      }
+      validateAssignPaths(c?.assign, errs);
       break;
     }
     case STEP_TYPES.HANDLE_DOWNLOAD: {
@@ -103,13 +107,7 @@ export function validateNode(n: NodeBase): string[] {
       const hasAssign = c?.assign && Object.keys(c.assign).length > 0;
       if ((c?.saveAs || hasAssign) && !String(c?.code || '').trim())
         errs.push(t('popup.validation.scriptMissingCode'));
-      if (hasAssign) {
-        const pathRe = /^[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+|\[\d+\])*$/;
-        for (const v of Object.values(c.assign || {})) {
-          const s = String(v);
-          if (!pathRe.test(s)) errs.push(t('popup.validation.invalidAssignPath', { path: s }));
-        }
-      }
+      validateAssignPaths(c?.assign, errs);
       break;
     }
   }

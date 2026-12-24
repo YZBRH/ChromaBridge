@@ -5,6 +5,7 @@
 
 import { ref, onMounted, onUnmounted, type Ref } from 'vue';
 import {
+  clampFloatingPosition,
   installFloatingDrag,
   type FloatingPosition,
 } from '@/entrypoints/web-editor-v2/ui/floating-drag';
@@ -102,6 +103,7 @@ export function useFloatingDrag(
   const positionStyle = ref({ left: `${position.value.left}px`, top: `${position.value.top}px` });
 
   let cleanup: (() => void) | null = null;
+  let observer: MutationObserver | null = null;
   let saveTimer: ReturnType<typeof setTimeout> | null = null;
   let pendingSave: FloatingPosition | null = null;
 
@@ -127,16 +129,18 @@ export function useFloatingDrag(
     if (next) void savePosition(storageKey, next);
   }
 
-  /** Keep the floating button inside the viewport after a side-panel resize. */
   function clampToViewport(): void {
-    const width = targetRef.value?.offsetWidth || 40;
-    const height = targetRef.value?.offsetHeight || 40;
-    const maxLeft = Math.max(clampMargin, window.innerWidth - width - clampMargin);
-    const maxTop = Math.max(clampMargin, window.innerHeight - height - clampMargin);
-    const left = Math.min(Math.max(clampMargin, position.value.left), maxLeft);
-    const top = Math.min(Math.max(clampMargin, position.value.top), maxTop);
-    if (left !== position.value.left || top !== position.value.top) {
-      position.value = { left, top };
+    const next = clampFloatingPosition(
+      position.value,
+      {
+        width: targetRef.value?.offsetWidth || 40,
+        height: targetRef.value?.offsetHeight || 40,
+      },
+      clampMargin,
+      { width: window.innerWidth, height: window.innerHeight },
+    );
+    if (next.left !== position.value.left || next.top !== position.value.top) {
+      position.value = next;
       updatePositionStyle();
     }
   }
@@ -154,28 +158,27 @@ export function useFloatingDrag(
     void savePosition(storageKey, position.value);
   }
 
+  let disposed = false;
   async function initPosition(): Promise<void> {
     const saved = await loadPosition(storageKey);
-    if (saved) {
-      // Validate position is within current viewport
-      const maxLeft = window.innerWidth - 40 - clampMargin;
-      const maxTop = window.innerHeight - 40 - clampMargin;
-      position.value = {
-        left: Math.min(Math.max(clampMargin, saved.left), maxLeft),
-        top: Math.min(Math.max(clampMargin, saved.top), maxTop),
-      };
-    } else {
-      position.value = getDefaultPosition();
-    }
+    if (disposed) return;
+    position.value = clampFloatingPosition(
+      saved ?? getDefaultPosition(),
+      { width: 40, height: 40 },
+      clampMargin,
+      { width: window.innerWidth, height: window.innerHeight },
+    );
     updatePositionStyle();
   }
 
   onMounted(async () => {
     await initPosition();
+    if (disposed) return;
     window.addEventListener('resize', clampToViewport);
 
     // Wait for refs to be available
     await new Promise((resolve) => setTimeout(resolve, 0));
+    if (disposed) return;
 
     if (!handleRef.value || !targetRef.value) {
       console.warn('useFloatingDrag: handleRef or targetRef is null');
@@ -196,16 +199,17 @@ export function useFloatingDrag(
     });
 
     // Monitor dragging state via data attribute
-    const observer = new MutationObserver(() => {
+    observer = new MutationObserver(() => {
       isDragging.value = handleRef.value?.dataset.dragging === 'true';
     });
-    if (handleRef.value) {
-      observer.observe(handleRef.value, { attributes: true, attributeFilter: ['data-dragging'] });
-    }
+    observer.observe(handleRef.value, { attributes: true, attributeFilter: ['data-dragging'] });
   });
 
   onUnmounted(() => {
+    disposed = true;
     window.removeEventListener('resize', clampToViewport);
+    observer?.disconnect();
+    observer = null;
     flushSave();
     cleanup?.();
   });

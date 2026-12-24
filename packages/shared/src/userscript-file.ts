@@ -19,6 +19,7 @@ import {
   globToRegExp,
   includeRuleToRegExp,
   matchPatternToRegExp,
+  parseMatchPatterns,
   type UserScript,
   type UserScriptRunAt,
 } from './userscripts';
@@ -274,7 +275,11 @@ export function userScriptFromParsedFile(
   options: UserScriptFileOptions,
 ): UserScript {
   const { meta, code } = parsed;
-  const hasRules = meta.matches.length > 0 || meta.includes.length > 0;
+  // Only rules that actually compile make a script automatic; malformed
+  // @include/@match entries must fail closed into manual mode.
+  const hasRules =
+    meta.matches.some((rule) => matchPatternToRegExp(rule) !== null) ||
+    meta.includes.some((rule) => includeRuleToRegExp(rule) !== null);
   // An explicit chrome-mcp-plus manual marker wins over match rules: a manual
   // script may legitimately keep @include rules without becoming automatic.
   const matchType = meta.manual ? 'manual' : hasRules ? 'pattern' : 'manual';
@@ -332,7 +337,7 @@ export function serializeUserScriptFile(script: UserScript): string {
   if (script.homepage) lines.push(headerLine('homepageURL', script.homepage));
   if (script.icon) lines.push(headerLine('icon', script.icon));
 
-  const matches = script.matchType === 'pattern' ? parsePatterns(script.matchValue) : [];
+  const matches = script.matchType === 'pattern' ? parseMatchPatterns(script.matchValue) : [];
   for (const match of matches) lines.push(headerLine('match', match));
   if (script.matchType === 'contains' && script.matchValue.trim()) {
     // A literal substring may contain glob metacharacters (* ?). Emit it as a
@@ -373,13 +378,6 @@ export function serializeUserScriptFile(script: UserScript): string {
   lines.push(script.code.replace(/\s+$/, ''));
   lines.push('');
   return lines.join('\n');
-}
-
-function parsePatterns(value: string): string[] {
-  return String(value ?? '')
-    .split(/[\n,]+/)
-    .map((item) => item.trim())
-    .filter(Boolean);
 }
 
 /** Suggested download filename for a script. */

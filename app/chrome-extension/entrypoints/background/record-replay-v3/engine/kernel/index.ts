@@ -8,4 +8,3 @@ export * from './traversal';
 export * from './breakpoints';
 export * from './artifacts';
 export * from './debug-controller';
-export * from './recovery-kernel';

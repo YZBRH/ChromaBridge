@@ -2,7 +2,7 @@
 
 import { normalizeToolkitHost } from 'chromabridge-shared';
 import { hasMessage, translate, type UiLocale } from '@/common/i18n';
-import { useUiLocale } from '@/entrypoints/shared/composables/useUiLocale';
+import { resolveUiLocale } from '@/entrypoints/shared/composables/useUiLocale';
 
 export type TechTone =
   'purple' | 'blue' | 'green' | 'orange' | 'yellow' | 'teal' | 'pink' | 'red' | 'gray';
@@ -29,10 +29,6 @@ const RULES: Rule[] = [
   { tone: 'teal', pattern: /programming language|runtime|language|compiler|os|operating system/i },
 ];
 
-function resolveLocale(locale?: UiLocale): UiLocale {
-  return locale ?? useUiLocale().locale.value;
-}
-
 /**
  * Localized label for a Wappalyzer category. Unknown categories are returned
  * as-is; the empty category falls back to the localized "uncategorized" label.
@@ -41,7 +37,7 @@ function resolveLocale(locale?: UiLocale): UiLocale {
  */
 export function techCategoryLabel(category: string, locale?: UiLocale): string {
   const value = String(category ?? '').trim();
-  const resolved = resolveLocale(locale);
+  const resolved = resolveUiLocale(locale);
   if (!value) return translate(resolved, 'toolkitWorkbench.techCategory.uncategorized');
   const key = `toolkitWorkbench.techCategory.${value}`;
   if (!hasMessage('zh-CN', key)) return value;

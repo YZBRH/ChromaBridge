@@ -66,6 +66,36 @@ export function resolveOptionalString(
 }
 
 // ================================
+// Action Utilities
+// ================================
+
+/** Check if a target carries a non-empty ref or at least one selector candidate. */
+export function hasTargetSpec(target: unknown): boolean {
+  if (!target || typeof target !== 'object') return false;
+  const t = target as { ref?: unknown; candidates?: unknown };
+  const hasRef = typeof t.ref === 'string' && t.ref.trim().length > 0;
+  const hasCandidates = Array.isArray(t.candidates) && t.candidates.length > 0;
+  return hasRef || hasCandidates;
+}
+
+/** Strip frame prefix from a composite selector (e.g. "frame|>css"). */
+export function stripCompositeSelector(selector: string): string {
+  const raw = String(selector || '').trim();
+  if (!raw || !raw.includes('|>')) return raw;
+  const parts = raw
+    .split('|>')
+    .map((p) => p.trim())
+    .filter(Boolean);
+  return parts.length > 0 ? parts[parts.length - 1] : raw;
+}
+
+/** Extract error text from a tool result. */
+export function extractToolError(result: unknown, fallback: string): string {
+  const content = (result as { content?: Array<{ text?: string }> })?.content;
+  return content?.find((c) => typeof c?.text === 'string')?.text || fallback;
+}
+
+// ================================
 // Number Utilities
 // ================================
 
@@ -164,16 +194,11 @@ export function toSelectorTarget(
     };
 
     switch (c.type) {
-      case 'css': {
-        const resolved = resolveString(c.selector, vars);
-        if (!resolved.ok) continue;
-        candidates.push({ type: 'css', value: resolved.value, ...meta });
-        break;
-      }
+      case 'css':
       case 'attr': {
         const resolved = resolveString(c.selector, vars);
         if (!resolved.ok) continue;
-        candidates.push({ type: 'attr', value: resolved.value, ...meta });
+        candidates.push({ type: c.type, value: resolved.value, ...meta });
         break;
       }
       case 'xpath': {

@@ -30,8 +30,6 @@ import cv2
 import numpy as np
 from PIL import Image
 
-OUT = Path(__file__).resolve().parent
-
 # Design-space anchor for the arch bridge and sun on the 512-unit grid.
 CX, CY = 256.0, 330.0
 
@@ -223,7 +221,7 @@ ICON_DIR = ROOT / 'app/chrome-extension/public/icon'
 PREVIEW_DIR = ROOT / 'delivery/ui-redesign/logo'
 EDGE_DIR = PREVIEW_DIR / 'edges-v2'
 
-# Approved supersampling factors (match tmp/logo-process/candidate-transparent-*).
+# Approved supersampling factors per icon size.
 ICON_SPECS = [(16, 16), (32, 10), (48, 8), (96, 6), (128, 6)]
 
 
@@ -239,7 +237,7 @@ def find_browser():
         if not cand:
             continue
         p = cand if os.path.isabs(cand) else None
-        if p and os.path.exists(p):
+        if p and os.path.exists(p) and os.access(p, os.X_OK):
             return p
         for base in os.environ.get('PATH', '').split(os.pathsep):
             path = Path(base) / cand
@@ -357,17 +355,19 @@ def build_preview(master: Path):
 <footer>Prism Bridge · 棱镜霁桥 — ChromaBridge logo v4. 512-unit design grid on a transparent canvas: no tile/opaque plate; glow sigma scales with design units; margin cleaned so corners/edges are alpha=0 at 16–128 px.</footer>
 </body></html>'''
     PREVIEW_DIR.mkdir(parents=True, exist_ok=True)
-    html_path = PREVIEW_DIR / '_preview.html'
-    html_path.write_text(html, encoding='utf-8')
     browser = find_browser()
     if not browser:
         print('[preview] no Chrome/Chromium found; skipping preview screenshot')
         return
+    html_path = PREVIEW_DIR / '_preview.html'
     out = PREVIEW_DIR / 'preview-light-dark.png'
     cmd = [browser, '--headless=new', '--no-sandbox', '--disable-gpu', '--force-device-scale-factor=1',
            '--hide-scrollbars', '--window-size=1400,1180', f'--screenshot={out}', html_path.as_uri()]
-    subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    html_path.unlink(missing_ok=True)
+    try:
+        html_path.write_text(html, encoding='utf-8')
+        subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    finally:
+        html_path.unlink(missing_ok=True)
     print(f'[preview] wrote {out}')
 
 

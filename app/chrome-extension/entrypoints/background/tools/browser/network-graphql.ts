@@ -11,7 +11,7 @@
  * descriptor never becomes the dominant payload.
  */
 
-import { truncateUtf8, utf8ByteLength } from './network-capture-budget';
+import { truncateUtf8 } from './network-capture-budget';
 
 export type GraphqlOperationType = 'query' | 'mutation' | 'subscription';
 
@@ -211,14 +211,4 @@ export function applyGraphqlDetection(requests: Array<Record<string, any>>): num
     matched += 1;
   }
   return matched;
-}
-
-/** Small helper used by tests and callers that only need a content-type check. */
-export function isGraphqlRequestContentType(contentType: string | undefined): boolean {
-  return !!contentType && isGraphqlContentType(contentType);
-}
-
-/** Byte length helper kept here so callers do not need the budget module. */
-export function graphqlPreviewBytes(value: string | undefined): number {
-  return value ? utf8ByteLength(value) : 0;
 }

@@ -12,27 +12,14 @@ import { handleCallTool } from '@/entrypoints/background/tools';
 import { TOOL_NAMES } from 'chromabridge-shared';
 import { failed, invalid, ok, tryResolveNumber } from '../registry';
 import type { ActionHandler, ElementTarget } from '../types';
-import { logSelectorFallback, selectorLocator, sendMessageToTab, toSelectorTarget } from './common';
-
-/** Check if target has valid selector specification */
-function hasTargetSpec(target: unknown): boolean {
-  if (!target || typeof target !== 'object') return false;
-  const t = target as { ref?: unknown; candidates?: unknown };
-  const hasRef = typeof t.ref === 'string' && t.ref.trim().length > 0;
-  const hasCandidates = Array.isArray(t.candidates) && t.candidates.length > 0;
-  return hasRef || hasCandidates;
-}
-
-/** Strip frame prefix from composite selector */
-function stripCompositeSelector(selector: string): string {
-  const raw = String(selector || '').trim();
-  if (!raw || !raw.includes('|>')) return raw;
-  const parts = raw
-    .split('|>')
-    .map((p) => p.trim())
-    .filter(Boolean);
-  return parts.length > 0 ? parts[parts.length - 1] : raw;
-}
+import {
+  hasTargetSpec,
+  logSelectorFallback,
+  selectorLocator,
+  sendMessageToTab,
+  stripCompositeSelector,
+  toSelectorTarget,
+} from './common';
 
 /** Format offset value for description */
 function describeOffset(v: unknown): string {
