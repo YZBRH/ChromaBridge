@@ -5,12 +5,6 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
-    inputs:
-      run_macos:
-        description: 'Run optional macOS smoke job (uses capacity-constrained arm64 runners)'
-        required: false
-        default: false
-        type: boolean
 
 permissions:
   contents: read
@@ -311,45 +305,6 @@ jobs:
   os-smoke:
     name: OS smoke (windows-latest)
     runs-on: windows-latest
-    timeout-minutes: 20
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v6
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Build shared package
-        run: pnpm build:shared
-
-      - name: Typecheck
-        run: pnpm typecheck
-
-      - name: Agent guide tests
-        run: pnpm test:agent-guide
-
-      - name: Version check script tests
-        run: node --test scripts/check-manifest-version.test.mjs
-
-      - name: Sync-release script tests
-        run: pnpm test:sync-release
-
-  # GitHub's hosted macOS arm64 runners can remain queued for more than 15
-  # minutes and are then cancelled before any step starts. Keep this smoke test
-  # opt-in via workflow_dispatch so capacity waits do not fail normal CI runs.
-  macos-smoke:
-    name: OS smoke (macos-latest, optional)
-    if: github.event_name == 'workflow_dispatch' && inputs.run_macos
-    runs-on: macos-latest
     timeout-minutes: 20
     steps:
       - name: Checkout
