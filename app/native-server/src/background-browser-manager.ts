@@ -126,7 +126,7 @@ export class BackgroundBrowserManager {
   private readonly log: (message: string) => void;
   private readonly startConcurrency: number;
   private readonly instances = new Map<string, ManagedInstance>();
-  private disposing = false;
+  private disposing: Promise<void> | null = null;
 
   constructor(base: BackgroundBrowserManagerOptions) {
     const { createController, startConcurrency, ...rest } = base;
@@ -373,9 +373,23 @@ export class BackgroundBrowserManager {
    * wait instead of N sequential ones. The wait is asynchronous so child exit
    * events can be reaped instead of being starved by a busy loop.
    */
-  async disposeAll(): Promise<void> {
+  disposeAll(): Promise<void> {
+    if (this.disposing) return this.disposing;
+    // Publish the shared promise before any synchronous controller callbacks.
+    let resolve!: () => void;
+    let reject!: (error: unknown) => void;
+    this.disposing = new Promise<void>((done, fail) => {
+      resolve = done;
+      reject = fail;
+    }).finally(() => {
+      this.disposing = null;
+    });
+    void this.disposeInstances().then(resolve, reject);
+    return this.disposing;
+  }
+
+  private async disposeInstances(): Promise<void> {
     const instances = [...this.instances.values()];
-    this.disposing = true;
     for (const instance of instances) instance.stopping = true;
     const twoPhase: Array<{
       controller: BackgroundBrowserController;
@@ -433,7 +447,6 @@ export class BackgroundBrowserManager {
       instance.stopPromise = null;
     }
     this.instances.clear();
-    this.disposing = false;
   }
 
   /**

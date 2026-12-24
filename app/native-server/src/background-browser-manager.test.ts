@@ -382,6 +382,30 @@ describe('BackgroundBrowserManager retention bounds', () => {
 });
 
 describe('BackgroundBrowserManager two-phase dispose', () => {
+  test('concurrent disposal shares cleanup and keeps starts blocked until it finishes', async () => {
+    const { manager, created } = makeHarness();
+    await manager.startMany(1);
+    const gate = new StartTracker();
+    let begins = 0;
+    created[0].beginDispose = () => {
+      begins++;
+    };
+    created[0].finishDispose = () => gate.hold();
+    const first = manager.disposeAll();
+    const second = manager.disposeAll();
+    try {
+      expect(begins).toBe(1);
+      expect(gate.waiting).toBe(1);
+      await expect(manager.startMany(1)).rejects.toThrow('disposing');
+    } finally {
+      gate.releaseAll();
+      await Promise.all([first, second]);
+    }
+    await manager.startMany(1);
+    expect(manager.hasRunning()).toBe(true);
+    await manager.disposeAll();
+  });
+
   function makeDisposeHarness(events: string[]): {
     manager: BackgroundBrowserManager;
     pids: number[];

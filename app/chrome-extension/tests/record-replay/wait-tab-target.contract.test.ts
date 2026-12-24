@@ -31,6 +31,25 @@ describe('waitForNavigation tab targeting', () => {
     await promise;
   });
 
+  it('removes earlier navigation listeners if tab listener registration fails', async () => {
+    (chrome.tabs.get as ReturnType<typeof vi.fn>).mockResolvedValue({ id: 7, status: 'loading' });
+    const { onCommitted, onCompleted } = chrome.webNavigation;
+    for (const event of [onCommitted, onCompleted]) {
+      (event.addListener as ReturnType<typeof vi.fn>).mockClear();
+      (event.removeListener as ReturnType<typeof vi.fn>).mockClear();
+    }
+    const failure = new Error('Cannot register tab listener');
+    (chrome.tabs.onUpdated.addListener as ReturnType<typeof vi.fn>).mockImplementationOnce(() => {
+      throw failure;
+    });
+
+    await expect(waitForNavigation(1000, undefined, 7)).rejects.toBe(failure);
+    for (const event of [onCommitted, onCompleted]) {
+      const [[listener]] = (event.addListener as ReturnType<typeof vi.fn>).mock.calls;
+      expect(event.removeListener).toHaveBeenCalledWith(listener);
+    }
+  });
+
   it('resolves immediately when the fast navigation already completed', async () => {
     (globalThis.chrome.tabs.get as ReturnType<typeof vi.fn>).mockResolvedValue({
       id: 7,

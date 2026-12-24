@@ -41,6 +41,9 @@ jobs:
       - name: Build shared package
         run: pnpm build:shared
 
+      - name: Shared tool schema tests
+        run: node --test packages/shared/src/tools.test.mjs
+
       - name: Verify generated tool docs are current
         run: |
           set -euo pipefail

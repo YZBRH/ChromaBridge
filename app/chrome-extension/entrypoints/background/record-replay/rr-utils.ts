@@ -264,13 +264,18 @@ export async function waitForNavigation(
       }
     };
 
-    chrome.webNavigation.onCommitted.addListener(onCommitted);
-    chrome.webNavigation.onCompleted.addListener(onCompleted);
     try {
-      (chrome.webNavigation as any).onHistoryStateUpdated?.addListener?.(onHistoryStateUpdated);
-    } catch {}
-    chrome.tabs.onUpdated.addListener(onTabUpdated);
-    timer = setTimeout(onTimeout, timeout);
+      chrome.webNavigation.onCommitted.addListener(onCommitted);
+      chrome.webNavigation.onCompleted.addListener(onCompleted);
+      try {
+        (chrome.webNavigation as any).onHistoryStateUpdated?.addListener?.(onHistoryStateUpdated);
+      } catch {}
+      chrome.tabs.onUpdated.addListener(onTabUpdated);
+      timer = setTimeout(onTimeout, timeout);
+    } catch (error) {
+      cleanup();
+      reject(error);
+    }
   });
 }
 
