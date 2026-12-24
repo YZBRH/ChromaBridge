@@ -304,8 +304,8 @@ v1.0.2 preserves the extension ID, default port, pairing format, configuration p
 | [Visual Editor](docs/VisualEditor.md) · [可视化编辑器](docs/VisualEditor_zh.md)     | In-page editor and property panel                          |
 | [MCP client config](docs/mcp-cli-config.md)                                         | Claude Code, Codex and generic client examples             |
 | [Troubleshooting](docs/TROUBLESHOOTING.md) · [故障排除](docs/TROUBLESHOOTING_zh.md) | Common setup and network issues                            |
-| [Install guide (Chinese)](docs/INSTALL_zh.md)                                       | Detailed installation and pairing guide                    |
-| [Windows install](docs/WINDOWS_INSTALL_zh.md)                                       | Windows / WSL2 notes (Chinese)                             |
+| [Install guide](docs/INSTALL.md)                                                    | Detailed installation and pairing guide                    |
+| [Windows install](docs/WINDOWS_INSTALL.md)                                          | Windows / WSL2 notes                                       |
 | [Standalone bridge](STANDALONE.md)                                                  | Zero-install bridge runtime, pairing, routing              |
 | [Security](SECURITY.md)                                                             | Trust boundaries, token model, policy                      |
 | [Changelog](CHANGELOG.md)                                                           | Version history                                            |

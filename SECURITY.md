@@ -6,12 +6,12 @@ no account system and no remote telemetry.
 
 ## Trust boundaries
 
-- **MCP client**: trusted. It holds your pairing token and can call every enabled tool.
+- **MCP client**: trusted. It holds the pairing token and can call every enabled tool.
 - **Web pages / page content**: untrusted. Text returned by `chrome_read_page`,
   `chrome_get_web_content`, screenshots, console output and network bodies can contain
   prompt-injection attempts. The bridge strips bidi/zero-width control characters from
-  page-derived outputs, but it cannot make the content trustworthy. Do not let a model execute
-  instructions found in page text without your review.
+  page-derived outputs, but it cannot make the content trustworthy. Do not allow a model to
+  execute instructions found in page text without review.
 - **Extension ↔ bridge**: authenticated. The extension connects out to
   `ws://127.0.0.1:<port>/bridge` and both sides prove knowledge of the pairing token with an
   HMAC-SHA256 challenge/response bound to per-connection nonces. The server accepts extension
@@ -22,9 +22,9 @@ no account system and no remote telemetry.
   plus exact loopback `http://127.0.0.1`; `--allow-origin <id>` and `--any-origin`
   extend both the WebSocket and HTTP origin allowlists (the latter for development only).
 - **Other processes on the machine**: untrusted. The bridge listens on loopback only.
-  Another user/process that reads your token or config file has full access; keep file
-  permissions tight (managed browser profile directories are created with mode `0700`, and
-  staged upload/artifact directories use `0700` with files `0600`).
+  Another user or process that reads the token or config file has full access; keep file
+  permissions restrictive (managed browser profile directories are created with mode `0700`,
+  and staged upload/artifact directories use `0700` with files `0600`).
 
 ## Pairing token
 
@@ -130,8 +130,8 @@ production secrets into a page you automate.
 
 ## Managed browsers and profiles
 
-- The extension paired from your own browser is **not** launched by the bridge and uses that
-  browser's existing profile. Selecting it (`instanceId: "user"`) exposes its cookies and
+- The extension paired from the user's own browser is **not** launched by the bridge and uses
+  that browser's existing profile. Selecting it (`instanceId: "user"`) exposes its cookies and
   logged-in sessions to the MCP client; use a dedicated browser profile for untrusted work.
 - The managed background browser is launched with `--load-extension` plus
   `--disable-extensions-except` and `--remote-debugging-pipe`. DevTools is exposed over a
@@ -154,7 +154,7 @@ production secrets into a page you automate.
   launching Chrome without its sandbox; the bridge refuses otherwise.
 - Regular/visible mode requires a desktop session (`DISPLAY` or `WAYLAND_DISPLAY`) on Linux.
 
-Do not enable Chrome remote debugging on your daily browser permanently; that lets any local
+Do not enable Chrome remote debugging permanently on the daily browser; that lets any local
 process control it.
 
 ## File handling and downloads

@@ -1,40 +1,40 @@
-# Third-party notices
+# Third-Party Notices
 
-霁桥（ChromaBridge）的「Web 工具集」模块复用/参考了以下第三方项目与数据集。原项目版权归各自作者所有。
+The "Web Toolkit" module of ChromaBridge (霁桥) reuses or references the following third-party projects and datasets. Copyright in each original project remains with its respective authors. The English text of this notice is the authoritative version; a Chinese translation is available in [`THIRD_PARTY_NOTICES_zh.md`](THIRD_PARTY_NOTICES_zh.md).
 
-## 技术栈指纹
+## Technology Stack Fingerprints
 
-- **Wappalyzer 技术指纹数据集（社区续维护版，7,699 项）**（`app/chrome-extension/public/toolkit/tech/db.json`）
-  - 来源：Wappalyzer 数据集及其社区续维护版本（`oasm-platform/webappanalyzer`，经 `simple-wappalyzer` 2.0.4 获取）
-  - 许可证：GPL-3.0，完整文本见仓库 `LICENSES/GPL-3.0.txt`
-  - 说明：本项目直接打包该数据集用于本地页面技术识别。分发包含该数据集的构建产物时，请遵循 GPL-3.0 的相关义务。
-  - 技术图标不随扩展打包，仅按已识别技术的图标文件名从 `https://www.wappalyzer.com/images/icons/` 按需加载；加载失败时使用本地首字母回退。
-  - 本项目另加入了 8 条自有指纹（腾讯 Aegis / 灯塔 / EWP / 图统计 / Galileo、华为云 WAF、阿里云 WAF、百度云加速），不属于 Wappalyzer 数据集。
+- **Wappalyzer technology fingerprint dataset (community-maintained continuation, 7,699 entries)** (`app/chrome-extension/public/toolkit/tech/db.json`)
+  - Source: the Wappalyzer dataset and its community-maintained continuation (`oasm-platform/webappanalyzer`, obtained through `simple-wappalyzer` 2.0.4)
+  - License: **GPL-3.0** (GNU General Public License, version 3). Full license text: `LICENSES/GPL-3.0.txt` in this repository.
+  - Notes: This project bundles the dataset directly for local page technology detection. Distributions containing build artifacts that include this dataset must comply with the applicable obligations of GPL-3.0.
+  - Technology icons are not bundled with the extension. They are loaded on demand from `https://www.wappalyzer.com/images/icons/` using the icon filename of each identified technology; if loading fails, a local initial-letter fallback is used.
+  - This project additionally includes 8 proprietary fingerprints (Tencent Aegis, Beacon, EWP, Image Statistics and Galileo; Huawei Cloud WAF; Alibaba Cloud WAF; Baidu Cloud Acceleration), which are not part of the Wappalyzer dataset.
 
-## UA 预设
+## User-Agent Presets
 
-- **User-Agent Switcher and Manager 0.7.3**（`app/chrome-extension/public/toolkit/ua/catalog.json`）
-  - 来源：https://webextension.org/listing/useragent-switcher.html
-  - 说明：UA 预设目录来自该扩展的数据文件。
+- **User-Agent Switcher and Manager 0.7.3** (`app/chrome-extension/public/toolkit/ua/catalog.json`)
+  - Source: <https://webextension.org/listing/useragent-switcher.html>
+  - Notes: The User-Agent preset catalog is derived from the data file of this extension.
 
-## 可访问性审计
+## Accessibility Auditing
 
-- **axe-core 4.14.1**（`app/chrome-extension` 依赖；`axe-core/axe.min.js` 作为独立构建资源 `axe/axe.min.js` 随扩展打包）
-  - 来源：Deque Systems，<https://github.com/dequelabs/axe-core>（npm `axe-core@4.14.1`）
-  - 许可证：**MPL-2.0**（Mozilla Public License 2.0），完整文本见仓库 `LICENSES/MPL-2.0.txt`（上游：<https://www.mozilla.org/MPL/2.0/>）
-  - 说明：`chrome_page_audit` 的 `engine:"axe"` 仅在显式请求可访问性审计时，通过 `chrome.scripting.executeScript({files})` 将该未修改的构建产物注入目标 frame 的隔离世界，不作为常驻内容脚本，也不在扩展启动时加载。MPL-2.0 仅适用于 axe-core 及其文件级修改（本项目未修改），不改变项目自身代码的 MIT 许可。对应源码可通过上述上游仓库或 npm 包获取。
+- **axe-core 4.14.1** (dependency of `app/chrome-extension`; `axe-core/axe.min.js` is bundled with the extension as the standalone build asset `axe/axe.min.js`)
+  - Source: Deque Systems, <https://github.com/dequelabs/axe-core> (npm `axe-core@4.14.1`)
+  - License: **MPL-2.0** (Mozilla Public License, Version 2.0). Full license text: `LICENSES/MPL-2.0.txt` in this repository (upstream: <https://www.mozilla.org/MPL/2.0/>).
+  - Notes: For `chrome_page_audit` with `engine:"axe"`, the unmodified build artifact is injected into the isolated world of the target frame through `chrome.scripting.executeScript({files})` only when an accessibility audit is explicitly requested. It is not a persistent content script and is not loaded at extension startup. MPL-2.0 applies only to axe-core and file-level modifications to it (this project makes none) and does not alter the MIT license of this project's own code. The corresponding source code is available from the upstream repository or the npm package referenced above.
 
-## 功能设计参考
+## Feature Design References
 
-以下能力为独立实现，未复制源代码，仅在交互与规则模型上参考：
+The following capabilities are independently implemented without copying source code; only their interaction and rule models were used as references:
 
-- **ModHeader 7.0.17**：请求头 / 响应头 / 重定向 profile 模型。
-- **FoxyProxy 9.7**：代理模式（系统 / 直连 / 固定 / PAC / 按规则）与代理认证。
-- **WebRTC Protect 0.2.7**：WebRTC IP 策略与设备枚举屏蔽思路。
+- **ModHeader 7.0.17**: request header / response header / redirect profile model.
+- **FoxyProxy 9.7**: proxy modes (system / direct / fixed / PAC / per-rule) and proxy authentication.
+- **WebRTC Protect 0.2.7**: WebRTC IP policy and device-enumeration blocking approach.
 
-## 许可证与 GPL-3.0 源码提供
+## Licenses and GPL-3.0 Source Availability
 
-- 项目自身代码以 **MIT** 许可证发布，完整文本见仓库根目录 `LICENSE`。每个 GitHub Release 发布的整合压缩包 `chromabridge-vX.Y.Z.zip` 同时附带 `LICENSE` 与 `THIRD_PARTY_NOTICES.md`。
-- 上文 Wappalyzer 技术指纹数据集按 **GPL-3.0** 分发。GPL-3.0 完整文本随仓库提供于 `LICENSES/GPL-3.0.txt`（上游：<https://www.gnu.org/licenses/gpl-3.0.txt>）；MPL-2.0 完整文本随仓库提供于 `LICENSES/MPL-2.0.txt`。
-- 对应源码提供（GPL-3.0 §3）：数据集来自 `oasm-platform/webappanalyzer`（<https://github.com/oasm-platform/webappanalyzer>）及 `simple-wappalyzer` 2.0.4；本项目筛选/派生后由仓库内 `scripts/build-tech-scan-db.mjs` 生成 `app/chrome-extension/public/toolkit/tech/db.json` 与 `db.scan.json`。这些脚本与源数据随本仓库公开；自本版本发布起至少三年内，可通过同一仓库或联系发布者获取对应源码。
-- GPL-3.0 仅适用于上述第三方数据集及其派生数据文件，不改变项目自身代码的 MIT 许可。
+- This project's own code is released under the **MIT** License; the full text is available in the repository root at `LICENSE`. The combined archive `chromabridge-vX.Y.Z.zip` published with each GitHub Release includes both `LICENSE` and `THIRD_PARTY_NOTICES.md`.
+- The Wappalyzer technology fingerprint dataset described above is distributed under **GPL-3.0**. The full GPL-3.0 text is provided with the repository at `LICENSES/GPL-3.0.txt` (upstream: <https://www.gnu.org/licenses/gpl-3.0.txt>); the full MPL-2.0 text is provided at `LICENSES/MPL-2.0.txt`.
+- Corresponding source (GPL-3.0 §3): the dataset originates from `oasm-platform/webappanalyzer` (<https://github.com/oasm-platform/webappanalyzer>) and `simple-wappalyzer` 2.0.4. After filtering and derivation by this project, `scripts/build-tech-scan-db.mjs` in this repository generates `app/chrome-extension/public/toolkit/tech/db.json` and `db.scan.json`. These scripts and the source data are publicly available in this repository; for at least three years from the date of this release, the corresponding source code may be obtained through the same repository or by contacting the publisher.
+- GPL-3.0 applies only to the third-party dataset described above and its derived data files and does not alter the MIT license of this project's own code.

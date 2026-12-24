@@ -39,14 +39,14 @@ Before calling tools, the extension and bridge must be running and paired:
 3. Open/select a tab (`chrome_navigate`, `get_windows_and_tabs`) and read it
    with `chrome_read_page` before interacting.
 
-The managed browser is the safe default; attach to the user's only when needed.
+The managed browser is the safe default; attach to the user's browser only when required.
 
 ## Instances and routing
 
 Every browser tool accepts an optional `instanceId`:
 
 - omit it, or pass `background`: the default managed background browser.
-- pass `user`: the newest user-owned browser. Handle with care.
+- pass `user`: the newest user-owned browser. Treat it as sensitive.
 - pass a UUID from `chrome_list_instances`: one exact instance.
 
 When background browsing is enabled (the default), an omitted `instanceId` is
@@ -90,7 +90,7 @@ The bridge exposes one of three profiles (`--tool-profile` or
 `CHROME_MCP_TOOL_PROFILE`):
 
 - `minimal` (9 tools): tabs/instances, navigate, read_page, click, fill,
-  screenshot, wait_for, javascript. Best for small context budgets.
+  screenshot, wait_for, javascript. Suitable for limited context budgets.
 - `core`: minimal plus background_browser, switch/close tabs, get_web_content,
   fill_form, keyboard, hover, scroll, computer, console, cookies, print_pdf,
   dialogs, file_upload, page_audit.
@@ -104,22 +104,23 @@ never call `chrome_batch` recursively.
 `tools/list` is prefetched at startup and cached for 10 s (single-flight), so
 repeat calls are ~2 ms. When the stdio bridge process owns the local hub
 (`--stdio`), the first call is built in-process (~3 ms) instead of paying a
-~55 ms HTTP round trip; a reused or foreign hub still uses HTTP. `callTool` is
+~55 ms HTTP round trip; a reused or external hub still uses HTTP. `callTool` is
 never cached.
 
 Full-profile dynamic `flow.*` tools are probed with a 1.2 s bound
 (`FLOW_TOOLS_LIST_TIMEOUT_MS`) and fall back to the last good 5 s cache, so a
-paired-but-hung extension no longer stalls the first full-profile `tools/list`
-for ~5 s (worst case ~1.2 s; ~13 ms with no extension). The cache is refreshed
+paired but unresponsive extension does not stall the first full-profile
+`tools/list` for ~5 s (worst case ~1.2 s; ~13 ms without an extension). The cache is refreshed
 only by a successful `items` array, and a failed probe keeps the previous
 value.
 
 After a timeout or failure, `listDynamicFlowTools` enters a negative cooldown
 (`FLOW_TOOLS_FAILURE_COOLDOWN_MS = 10000`): for 10 s it returns the stale cache
 immediately without probing again, so repeated `tools/list` calls do not each
-pay the 1.2 s listing budget. A success, including an empty `items: []` array,
-clears the cooldown; the positive TTL stays 5 s. Measured with a hung
-extension: first probe ~1.2 s, subsequent calls within the cooldown ~10 ms.
+incur the 1.2 s listing budget. A success, including an empty `items: []` array,
+clears the cooldown; the positive TTL stays 5 s. With an unresponsive
+extension, the first probe takes ~1.2 s and subsequent calls within the
+cooldown take ~10 ms.
 
 ## Silent operations and takeover
 
@@ -193,7 +194,7 @@ Batch fill in one call:
   `chrome_upload_file` instead).
 - `fillJson: {"Email": "a@b.c", "Remember": "click"}` fills by label;
   `"Label#2"` targets the second duplicate label. Ambiguous substring labels
-  fail with candidates instead of guessing.
+  fail and return candidate matches.
 - `probe:true` reports the widget kind and driver without writing; `dryRun:true`
   resolves and plans the batch without touching the page.
 - `advance` clicks the next control after the batch. Use
@@ -201,7 +202,7 @@ Batch fill in one call:
 - Probe after filling: re-read the page (or the field's subtree) and confirm the
   values and the per-field success/failure results.
 - Advance one step at a time: fill, probe, then click/submit or `chrome_wait_for`.
-  Do not fire all fields and the submit in parallel if validation is sequential.
+  Do not fill all fields and submit in parallel when validation is sequential.
 
 ## Audits and collection
 
@@ -365,12 +366,12 @@ unavailable, the original image is returned with `annotated:false` and a reason.
   parens and shebang lines).
 - While a tab is paused in the debugger, renderer-dependent tools
   (`chrome_javascript`, `chrome_console`, `chrome_read_page`, click/fill/scroll/
-  keyboard/computer, …) fast-fail with "页面已暂停，请先 resume"; debugger tools
-  stay callable. The pause survives generic CDP command timeouts and auto-resumes
-  after a 5-minute manager TTL; idle debugger sessions auto-disable after 60 s
+  keyboard/computer, etc.) fast-fail with "页面已暂停，请先 resume" (the page is
+  paused; call resume first); debugger tools stay callable. The pause survives
+  generic CDP command timeouts and auto-resumes after a 5-minute manager TTL; idle debugger sessions auto-disable after 60 s
   (clear breakpoints). Service-worker restarts lose breakpoint/pause state.
 - Limits: main-frame scripts only; cross-origin OOPIF/iframe targets are not
-  attached (planned for v2). `Debugger.enable` replays `scriptParsed` metadata;
+  attached. `Debugger.enable` replays `scriptParsed` metadata;
   sources are only fetched on demand.
 
 ## Storage

@@ -163,7 +163,7 @@ jobs:
           cp app/native-server/dist-standalone/chromabridge-bridge.mjs \
             "release-staging/chromabridge-bridge-v${VERSION}.mjs"
           cp docs/INSTALL_zh.md "release-staging/使用说明.md"
-          cp docs/USERSCRIPT_GUIDE.md "release-staging/插件编写手册.md"
+          cp docs/USERSCRIPT_GUIDE_zh.md "release-staging/插件编写手册.md"
           cp docs/TOOLS.md release-staging/TOOLS.md
           cp docs/mcp-config.example.json release-staging/mcp-config.example.json
           node scripts/extract-release-notes.mjs --version "${VERSION}" --out release-staging/RELEASE_NOTES.md

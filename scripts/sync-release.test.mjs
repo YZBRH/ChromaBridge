@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import {
   copyFileSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -18,6 +19,7 @@ import {
   expectedChecksumFiles,
   main,
   parseArgs,
+  requiredSourcePaths,
   runSync,
   updateReadmeText,
   validateVersion,
@@ -79,7 +81,7 @@ function makeFixture({ readme = true } = {}) {
   );
   for (const [rel, content] of [
     ['docs/INSTALL_zh.md', '# install\n'],
-    ['docs/USERSCRIPT_GUIDE.md', '# userscript guide\n'],
+    ['docs/USERSCRIPT_GUIDE_zh.md', '# userscript guide\n'],
     ['docs/TOOLS.md', '# tools\n'],
     ['docs/mcp-config.example.json', '{"mcpServers":{}}\n'],
     ['SECURITY.md', '# security\n'],
@@ -123,9 +125,14 @@ test('sync + check succeed on a clean fixture and checksum list has the 12 expec
   const dir = makeFixture();
   t.after(() => rmSync(dir, { recursive: true, force: true }));
 
+  assert.ok(requiredSourcePaths(VERSION).includes('docs/USERSCRIPT_GUIDE_zh.md'));
   const count = runSync(dir, VERSION);
   assert.equal(count, 12);
   assert.equal(expectedChecksumFiles(VERSION).length, 12);
+  const targetDir = join(dir, 'releases', `v${VERSION}`);
+  assert.equal(readFileSync(join(targetDir, '使用说明.md'), 'utf8'), '# install\n');
+  assert.equal(readFileSync(join(targetDir, '插件编写手册.md'), 'utf8'), '# userscript guide\n');
+  assert.ok(!existsSync(join(targetDir, 'USERSCRIPT_GUIDE_zh.md')));
   assert.deepEqual(checkRelease(dir, VERSION), []);
   assert.equal(main(['--version', VERSION, '--check'], dir), 0);
 });

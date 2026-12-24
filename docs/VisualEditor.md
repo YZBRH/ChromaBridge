@@ -1,12 +1,13 @@
-# A Visual Editor for Claude Code & Codex
+# Visual Editor for Claude Code and Codex
 
-**How to enable:**
-`Right Click > ChromaBridge > Toggle Web Editing Mode`
-**Shortcut:** `Cmd/Ctrl` + `Shift` + `O`
+To enable the visual editor, select `Right Click > ChromaBridge > Toggle Web Editing Mode`,
+or use the shortcut `Cmd/Ctrl` + `Shift` + `O`.
 
-### Interactive Sizing & Layout Adjustment
+### Interactive Sizing and Layout Adjustment
 
-Directly drag element edges on the canvas to adjust width, height, and font sizes. All visual manipulations are automatically converted into code suggestions and applied to your source code by the Agent, bridging the gap between design and development in real-time.
+Drag element edges on the canvas to adjust width, height, and font size. All visual changes
+are automatically converted into code suggestions and applied to the source code by the
+agent.
 
 <div align="center">
   <a href="https://youtu.be/76_DsUU7aHs">
@@ -16,7 +17,9 @@ Directly drag element edges on the canvas to adjust width, height, and font size
 
 ### Visual Property Controls
 
-Manage CSS properties directly through a visual inspector panel. Effortlessly tweak Flex/Grid layouts, margins, padding, and styling details with a single click. Perfect for rapid prototyping or UI fine-tuning, significantly reducing the time spent writing raw CSS.
+Manage CSS properties through a visual inspector panel. Single-click controls adjust
+Flex/Grid layouts, margins, padding, and other style details. The panel is designed for
+rapid prototyping and UI adjustment.
 
 <div align="center">
   <a href="https://youtu.be/ADOzT7El2mI">
@@ -26,7 +29,9 @@ Manage CSS properties directly through a visual inspector panel. Effortlessly tw
 
 ### Live Component State Debugging (Vue/React)
 
-Inspect and modify React and Vue component props in real-time. Test how your components render under different data states without ever leaving your current view or writing temporary console logs.
+Inspect and modify React and Vue component props in real time. Test how components render
+under different data states without leaving the current view or adding temporary console
+logs.
 
 <div align="center">
   <a href="https://youtu.be/PaIxdpGcEEk">
@@ -34,11 +39,14 @@ Inspect and modify React and Vue component props in real-time. Test how your com
   </a>
 </div>
 
-### Point, Click & Prompt
+### Element Selection and Prompting
 
-Select any element on the page and send instructions directly to Claude Code or Codex. The tool automatically captures the component's structure and context, enabling the AI to provide modifications with far greater precision and lower latency than global chat contexts.
+Select an element on the page and send instructions directly to Claude Code or Codex. The
+tool automatically captures the component's structure and context and provides it to the
+agent, enabling modifications based on the selected component with lower latency than global
+conversation context.
 
-Simply click an element and say, _"Make this bigger"_ or _"Change the background to red"_, and watch Claude Code implement the exact changes in seconds.
+For example, select an element and request a larger size or a red background.
 
 <div align="center">
   <a href="https://youtu.be/dSkt5HaTU_s">

@@ -1,10 +1,10 @@
 # Troubleshooting
 
-ChromaBridge uses a **standalone single-file bridge + pairing token**, not the old
-global `mcp-chrome-bridge` install, native-messaging host or `report` commands.
-Those legacy commands/log directories no longer exist. The only diagnostic command
-is `doctor`, which inspects local browsers and prints setup guidance. The bridge logs to
-stderr (visible in hub mode, or captured by your MCP client in `--stdio` mode).
+ChromaBridge uses a standalone single-file bridge and a pairing token. It does not use the
+legacy global `mcp-chrome-bridge` installation, native-messaging host, or `report` commands;
+those legacy commands and log directories no longer exist. The only diagnostic command is
+`doctor`, which inspects local browsers and prints setup guidance. The bridge writes logs to
+stderr, visible in hub mode or captured by the MCP client in `--stdio` mode.
 
 ## Quick checks
 
@@ -15,7 +15,7 @@ node chromabridge-bridge.mjs --help
 # Node.js version (bridge runtime gate is Node.js 22+)
 node -v
 
-# Detected Chrome/Chromium/Edge paths, versions and guidance
+# Detected Chrome/Chromium/Edge paths, versions, and guidance
 # (with CHROME_MCP_BRIDGE_TOKEN set, doctor also probes a running hub for extension connectivity)
 node chromabridge-bridge.mjs doctor
 ```
@@ -25,38 +25,39 @@ node chromabridge-bridge.mjs doctor
 - `/ping` answers `pong` for a live hub even when the extension is disconnected; it is
   not a connectivity check for the extension. Use the popup status, `doctor` with the
   token set, or `/ask-extension` instead.
-- The release extension ID is `cdkefhjjhbjddbbgginjcefgiamkkghp`. If you
-  loaded a development build with another ID, add `--allow-origin <id>` (or
-  `--any-origin` for local development only).
+- The release extension ID is `cdkefhjjhbjddbbgginjcefgiamkkghp`. For a development
+  build with another ID, add `--allow-origin <id>` (`--any-origin` is for local development
+  only).
 - The bridge listens on `127.0.0.1:12307` by default; use `--port <port>` to
   change it, and enter the same port in the popup.
 - Chrome/Chromium 116+ is required by the extension manifest.
 
 ## Common startup failures
 
-These are the recurring setup problems seen with earlier `mcp-chrome` releases and the
+These are common setup failures associated with earlier `mcp-chrome` releases and the
 standalone bridge:
 
 1. **Extension loaded from a stale/incomplete folder or wrong ID** — the bridge accepts
    only `cdkefhjjhbjddbbgginjcefgiamkkghp` by default. After rebuilding or unpacking, reload
    the extension in `chrome://extensions` (Chrome may cache the old service worker) and use
    `--allow-origin <id>` for a custom development ID.
-2. **Legacy install/native-host leftovers or a busy port** — this release is a standalone
-   bridge and does not use the old native-messaging host or `report` command. Ensure nothing
-   else owns `12307` (`ss -ltnp | grep ':12307 '`) and pick another `--port` if needed.
+2. **Legacy installation/native-host remnants or a busy port** — this release is a
+   standalone bridge and does not use the old native-messaging host or `report` command.
+   Ensure no other process owns `12307` (`ss -ltnp | grep ':12307 '`) and choose another
+   `--port` if needed.
 3. **Managed browser cannot start** — branded Chrome/Edge may ignore `--load-extension`,
    explicit paths to the browser/extension are missing, root Linux needs
-   `CHROME_MCP_BACKGROUND_NO_SANDBOX=1`, or headless needs no display. Run `doctor`, then
-   either point `CHROME_MCP_BROWSER_PATH`/`CHROME_MCP_EXTENSION_PATH` at correct files or use
-   `--no-background` with `instanceId: "user"`.
+   `CHROME_MCP_BACKGROUND_NO_SANDBOX=1`, or headless mode requires no display. Run `doctor`,
+   then either point `CHROME_MCP_BROWSER_PATH`/`CHROME_MCP_EXTENSION_PATH` at correct files
+   or use `--no-background` with `instanceId: "user"`.
 
 ## Pairing / connection failures
 
 ### `Missing pairing token` or `Invalid CHROME_MCP_BRIDGE_TOKEN`
 
-The bridge refuses to start without a token of at least 32 hex characters.
-Generate one and pass it via environment variable so it is not visible in
-process listings:
+The bridge refuses to start without a token of at least 32 hex characters. Generate a
+token and pass it through the environment variable so it is not visible in process
+listings:
 
 ```bash
 node -e "console.log(require('crypto').randomBytes(16).toString('hex'))"
@@ -89,12 +90,12 @@ the popup.
 
 - With `--stdio`, if the port is owned by another bridge that proves the same
   token, the bridge reuses that hub. If the invocation also passes policy,
-  origin or background flags, reuse is rejected unless you add
-  `--reuse-hub` explicitly. The running hub's policy wins in that case.
+  origin, or background flags, reuse is rejected unless `--reuse-hub` is passed
+  explicitly. The running hub's policy takes precedence in that case.
 - Hub mode (no `--stdio`) never reuses: stop the other bridge or choose another
   `--port`.
 - If the port is held by a foreign or unresponsive process, the bridge prints
-  how to inspect it: `ss -ltnp | grep ':12307 '`, then kill the PID or pick a
+  how to inspect it: `ss -ltnp | grep ':12307 '`, then terminate the process or choose a
   different `--port`.
 
 ## Background browser errors
@@ -102,8 +103,8 @@ the popup.
 The managed background browser is enabled by default (`--no-background` or
 `CHROME_MCP_BACKGROUND=0` disables it). Omitting `instanceId` targets it and is
 **fail-closed**: if it cannot start, the call fails with an actionable error
-instead of silently using your paired browser. To use the paired user browser,
-pass `instanceId: "user"` or start the bridge with `--no-background`.
+instead of silently falling back to the paired user browser. To use the paired user
+browser, pass `instanceId: "user"` or start the bridge with `--no-background`.
 
 ### `Unpacked extension directory not found`
 
@@ -117,19 +118,18 @@ repository.
 ### `No Chrome/Chromium executable found`
 
 Set `CHROME_MCP_BROWSER_PATH` (or `--browser-path`) to a Chrome/Chromium
-executable. Prefer Chromium or Chrome for Testing. Run
+executable. Use Chromium or Chrome for Testing when possible. Run
 `node chromabridge-bridge.mjs doctor` to list detected browsers and versions; if it
-only finds branded Chrome/Edge, install Chrome for Testing
+finds only branded Chrome/Edge, install Chrome for Testing
 (`npx -y @puppeteer/browsers install chrome@stable --path ./chrome-for-testing`) and
 point `CHROME_MCP_BROWSER_PATH` at the downloaded binary.
 
 ### `The background browser did not load the ChromaBridge extension` / branded Chrome
 
-Branded Chrome/Edge builds may ignore `--load-extension` when launched by the
-bridge, even though hand-loading the unpacked extension in `chrome://extensions`
-works. Use Chromium or Chrome for Testing for the background browser, or run
-with `--no-background` and target your paired browser with
-`instanceId: "user"`.
+Branded Chrome/Edge builds may ignore `--load-extension` when launched by the bridge, even
+though loading the unpacked extension manually in `chrome://extensions` works. Use Chromium
+or Chrome for Testing for the background browser, or run with `--no-background` and target
+the paired browser with `instanceId: "user"`.
 
 ### Linux root sandbox error
 
@@ -187,7 +187,7 @@ What it changes (only when enabled):
   for the timezone (POSIX; Windows Chrome ignores `TZ`).
 
 Limits: the managed browser is still a separate temporary profile, so logins
-and cookies from your daily browser are absent; headless WebGL/GPU, TLS and
+and cookies from the user's regular browser are absent; headless WebGL/GPU, TLS, and
 behavioural fingerprints are not spoofed. Hidden (inactive) tabs in headless
 mode may report `outerWidth/outerHeight = 0`; activate the tab for settled outer
 geometry. `--load-extension` limitations of branded Chrome still apply.
@@ -202,15 +202,15 @@ serializes trusted clicks per window, restores the previously active tab in a
 `finally` block even when dispatch fails, and reports activation failures
 explicitly. If headed mode shows a layout-changing infobar, retry the click
 after the layout settles. For high-risk sites, prefer `instanceId: "user"` to
-drive your real signed-in browser: it carries zero managed-automation traces,
+drive the user's signed-in browser: it has no managed-automation traces,
 but requires the extension to be online and cannot run headless.
 
 ## WSL2 / Windows Chrome
 
 If the bridge runs in WSL2 and Chrome runs on Windows, Windows Chrome can only
 reach the bridge over `localhost` when WSL2 mirrored networking is enabled
-(`networkingMode=mirrored` in `.wslconfig`, Windows 11 22H2+), or when you
-forward the port. Alternatively run the bridge on Windows.
+(`networkingMode=mirrored` in `.wslconfig`, Windows 11 22H2+), or when the port
+is forwarded. Alternatively, run the bridge on Windows.
 
 If no Linux Chromium is installed inside WSL2, the managed background browser
 cannot start (and default routing fails closed). Either install Chromium in
@@ -253,6 +253,6 @@ extension in `chrome://extensions`. Generated tool docs can be refreshed with
 
 ## Reporting an issue
 
-Include: OS, Chrome/Chromium and Node.js versions, the bridge command line
-(without the token), the exact error text, and bridge stderr. Never include
-your pairing token, cookies, or private page content.
+Include the OS, Chrome/Chromium and Node.js versions, the bridge command line
+(without the token), the exact error text, and bridge stderr. Never include the
+pairing token, cookies, or private page content.

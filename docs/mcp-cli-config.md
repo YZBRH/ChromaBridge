@@ -35,7 +35,7 @@ token in memory only. The same token authorizes the HTTP MCP endpoints; send it
 only in the `Authorization: Bearer <token>` header on `/mcp`, `/sse` and
 `/messages` (never in the URL). Keep the listener bound to `127.0.0.1`.
 
-## Claude Code Configuration
+## Claude Code configuration
 
 ### Option 1: stdio (recommended)
 
@@ -45,7 +45,7 @@ claude mcp add chromabridge \
   -- node /absolute/path/to/chromabridge-bridge.mjs --stdio
 ```
 
-Or JSON config:
+Alternatively, use a JSON configuration:
 
 ```json
 {
@@ -80,7 +80,7 @@ CHROME_MCP_BRIDGE_TOKEN=<token> node /absolute/path/to/chromabridge-bridge.mjs
 }
 ```
 
-## Codex CLI Configuration
+## Codex CLI configuration
 
 For clients using the `mcpServers` JSON format:
 
@@ -110,7 +110,7 @@ For the HTTP hub, configure the URL `http://127.0.0.1:12307/mcp` with an
 `Authorization: Bearer <token>` header (or run the stdio entry and let the
 bridge manage the hub).
 
-## Verifying Connection
+## Verifying connection
 
 After configuration, the client's `tools/list` should include tools such as:
 
@@ -160,18 +160,18 @@ node /absolute/path/to/chromabridge-bridge.mjs --stdio
 4. If the port is already used by another bridge, `--stdio` reuses it only when
    the hub proves the same token and no conflicting policy flags were passed
    (`--reuse-hub` explicitly accepts the running hub's policy). Hub mode never
-   reuses; pick another port or stop the other bridge.
+   reuses; select another port or stop the other bridge.
 5. If a default-routed call reports the background browser could not start, set
    `CHROME_MCP_BROWSER_PATH` and `CHROME_MCP_EXTENSION_PATH`, use Chromium or
    Chrome for Testing, or use `--no-background` / `instanceId: "user"`.
 
-### Port Conflicts
+### Port conflicts
 
 1. Choose a free port, e.g. `--port 12308`, and change the popup port to match.
 2. Update the CLI configuration URL/args to the same port.
 3. See `docs/TROUBLESHOOTING.md` for port-in-use diagnostics.
 
-## Environment Variables
+## Environment variables
 
 | Variable                                | Description                                                                    |
 | --------------------------------------- | ------------------------------------------------------------------------------ |

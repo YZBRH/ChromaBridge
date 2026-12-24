@@ -152,7 +152,7 @@ export function buildSources(version, rootDir = root) {
     },
     {
       rel: '插件编写手册.md',
-      from: join(rootDir, 'docs/USERSCRIPT_GUIDE.md'),
+      from: join(rootDir, 'docs/USERSCRIPT_GUIDE_zh.md'),
       kind: 'copy',
     },
     { rel: 'TOOLS.md', from: join(rootDir, 'docs/TOOLS.md'), kind: 'copy' },
@@ -208,7 +208,7 @@ function renderTable(version, targetDir) {
       bridgeName,
       `单文件转发器（${bridgeBytes.toLocaleString('en-US')} B，约 ${mb(bridgeBytes)} MB；Node 22+）`,
     ],
-    ['插件编写手册.md', '用户脚本（插件）编写手册（与 `docs/USERSCRIPT_GUIDE.md` 一致）'],
+    ['插件编写手册.md', '用户脚本（插件）编写手册（与 `docs/USERSCRIPT_GUIDE_zh.md` 一致）'],
     ['使用说明.md', '完整安装与配置说明'],
     ['TOOLS.md', '完整工具参考（57 个工具；与 `docs/TOOLS.md` 一致）'],
     ['SECURITY.md', '安全模型与权限说明'],
@@ -253,7 +253,7 @@ export function updateReadmeText(readmePath, version, targetDir) {
     const header = [
       '# 霁桥 ChromaBridge — Releases',
       '',
-      '> **发布要求**：每个 `releases/vX.Y.Z/` 目录必须附带 `插件编写手册.md`（内容与 [`docs/USERSCRIPT_GUIDE.md`](../docs/USERSCRIPT_GUIDE.md) 一致，发布时复制），并在下方文件表中列出。GM 能力若有增删，先更新手册再打包。',
+      '> **发布要求**：每个 `releases/vX.Y.Z/` 目录必须附带 `插件编写手册.md`（内容与 [`docs/USERSCRIPT_GUIDE_zh.md`](../docs/USERSCRIPT_GUIDE_zh.md) 一致，发布时复制），并在下方文件表中列出。GM 能力若有增删，先更新手册再打包。',
       '',
       generatedSection,
     ].join('\n');

@@ -1,10 +1,9 @@
-# 霁桥 ChromaBridge 架构设计 🏗️
+# 霁桥（ChromaBridge）架构
 
-本文档描述当前的独立架构：Chrome 扩展、单文件本地转发器以及共享 TypeScript 包。仓库不再
-包含 native messaging 宿主、全局 npm 服务，也不含内置 LLM/Agent 运行时——模型由 MCP 客户端
-提供。
+本文档描述当前的独立架构：Chrome 扩展、单文件本地转发器以及共享 TypeScript 包。仓库不包含
+native messaging 宿主、全局 npm 服务或内置 LLM/Agent 运行时，模型由 MCP 客户端提供。
 
-## 🎯 概述
+## 概述
 
 霁桥（ChromaBridge）通过以下组件把浏览器能力暴露给 MCP 客户端：
 
@@ -16,7 +15,7 @@
 - **`packages/shared/`** — 工具 schema、工具分档、浏览器实例类型、常量、GM 桥接加密与录制
   回放定义，由扩展与转发器共享。
 
-## 🏗️ 系统架构
+## 系统架构
 
 ```mermaid
 graph TB
@@ -57,7 +56,7 @@ graph TB
     L --> G
 ```
 
-## 🔧 组件详情
+## 组件详情
 
 ### 1. 独立转发器 (`app/native-server/`)
 
@@ -66,12 +65,12 @@ graph TB
 - `node chromabridge-bridge.mjs [--stdio]` 需要配对码（`CHROME_MCP_BRIDGE_TOKEN` 或
   `--token`，至少 32 位十六进制），默认监听 `127.0.0.1:12307`。
 - **hub 模式**（不带 `--stdio`）：提供 `/mcp`、`/sse` + `/messages`、`/ping` 以及扩展
-  WebSocket `/bridge`，从不复用其他进程。
-- **stdio 模式**（`--stdio`）：端口空闲时启动 hub；端口已被占用时，只有在 `/ping` 证明对方
-  知道同一配对码且没有冲突的策略/Origin/后台参数（除非显式 `--reuse-hub`）时才复用。
-  stdio 代理在每次连接/重连前都会重新验证 hub 身份。
-- `src/standalone/check-node-version.ts` 在启动时强制 Node.js 运行时下限（当前为 20.0+）；
-  仓库开发/CI 使用 Node.js 22+。
+  WebSocket `/bridge`，不复用已有进程。
+- **stdio 模式**（`--stdio`）：端口空闲时启动 hub；端口已被占用时，只有在 `/ping` 确认对方
+  使用同一配对码，且策略、Origin 或后台参数不冲突（除非显式传入 `--reuse-hub`）时才复用。
+  stdio 代理在每次连接或重连前都会重新验证 hub 身份。
+- `src/standalone/check-node-version.ts` 强制要求 Node.js 运行时最低版本（当前为
+  Node.js 22.0+）；仓库开发与 CI 使用 Node.js 22+。
 
 **MCP 服务器与工具管线**：
 
@@ -89,9 +88,10 @@ graph TB
   `cdkefhjjhbjddbbgginjcefgiamkkghp`），并通过配对码完成 HMAC-SHA256 挑战/应答后才接受命令。
 - 允许同时保持多个已认证扩展连接（活动 + 备用）；每个连接上报实例元数据。请求按
   `instanceId` 路由：显式 `background`、显式 `user`/`active`、实例 UUID，或省略后的默认路由。
-- 默认路由 **失败即报错**：后台浏览启用时，托管后台浏览器无法启动/连接就直接返回可操作错误，
-  不会静默改用用户浏览器；只有显式禁用后台（`--no-background` / `CHROME_MCP_BACKGROUND=0`）
-  时，省略路由才回落到已连接的用户/活动浏览器。
+- 默认路由采用**失败即报错（fail-closed）**语义：后台浏览启用时，托管后台浏览器无法启动或
+  连接时直接返回可操作的错误，不会静默改用用户浏览器；只有显式禁用后台
+  （`--no-background` / `CHROME_MCP_BACKGROUND=0`）时，省略路由才会回落到已连接的用户或
+  活动浏览器。
 
 **托管后台浏览器** (`src/background-browser.ts`,
 `src/background-browser-manager.ts`)：
@@ -149,7 +149,7 @@ graph TB
   类型、设备预设、GM 桥接加密、录制回放图与步骤类型。使用 `tsup` 构建，由扩展与转发器共同
   引用。
 
-## 🔄 数据流
+## 数据流
 
 ### 工具调用
 
@@ -189,7 +189,7 @@ BackgroundBrowser.start()
   └─ 等待扩展 WebSocket 认证完成（实例元数据 background:true）
 ```
 
-## 🧠 焦点与路由语义
+## 焦点与路由语义
 
 - 每个浏览器工具接受可选 `instanceId`；省略时使用默认路由。
 - 托管后台浏览器是默认目标；后台浏览启用时启动/连接失败会直接报错（失败即报错），不会静默
@@ -199,10 +199,10 @@ BackgroundBrowser.start()
 - 静默模式由扩展强制执行：除非该调用传 `takeover:true`，用户浏览器的标签页/窗口不会被激活
   或聚焦。在专用后台浏览器内部可能激活标签页以维持活动标签语义，但不会把窗口带到用户前台。
 
-## ⚡ 性能与上下文优化
+## 性能与上下文优化
 
-- **工具分档与描述精简**：`minimal`/`core`/`full` 缩小 `tools/list`；stdio 代理缓存
-  `tools/list` 10 秒（由 stdio 进程拥有 hub 时首次调用可进程内生成）。
+- **工具分档与描述精简**：`minimal`/`core`/`full` 缩小 `tools/list`，工具描述经过压缩，
+  stdio 代理缓存 `tools/list` 10 秒（由 stdio 进程拥有 hub 时首次调用可进程内生成）。
 - **结果整形**：紧凑 JSON、`select`/`omit` 投影、各工具分页上限、文本预算
   （`CHROME_MCP_MAX_RESULT_BYTES`，默认 512 KiB）与内联图片 base64 上限
   （`CHROME_MCP_MAX_IMAGE_TOTAL_BYTES`，默认 4 MiB）。
@@ -212,7 +212,7 @@ BackgroundBrowser.start()
 - **注入脚本压缩**：生产构建确定性压缩 `inject-scripts/`，总量预算 272 KiB；若产物不是期望
   的压缩结果则构建失败（CI 执行生产产物守卫）。
 
-## 🔒 安全考虑
+## 安全考虑
 
 完整模型见 [SECURITY.md](../SECURITY.md)。关键性质：
 
@@ -222,9 +222,9 @@ BackgroundBrowser.start()
 - 后台浏览器使用 CDP pipe（无 TCP DevTools 端口），剥离 `CHROME_MCP_*` 环境变量，并在
   停止/崩溃/退出时清理临时 profile。
 - 上传受限于白名单根目录；下载仅 HTTPS 并带 SSRF 防护。
-- 工具结果原样返回（不做脱敏或字符清理）；页面内容是不可信数据，切勿执行结果文本中的指令。
+- 工具结果原样返回（不做脱敏或字符清理）。页面内容是不可信数据，不得执行结果文本中的指令。
 
-## 🔧 扩展点
+## 扩展点
 
 ### 新增工具
 
@@ -234,13 +234,13 @@ BackgroundBrowser.start()
    注册。
 3. 如工具接收 URL 参数或有副作用，同步更新
    `app/native-server/src/mcp/register-tools.ts` 中的策略条目。
-4. 补充测试；构建 `chromabridge-shared` 后运行 `node scripts/generate-tools-doc.mjs` 重新生成
-   `docs/TOOLS.md`（不要手工编辑）。
+4. 补充测试。构建 `chromabridge-shared` 后，运行 `node scripts/generate-tools-doc.mjs`，
+   通过生成器更新 `docs/TOOLS.md`；不要手工编辑。
 
 ### 构建产物
 
 `pnpm build:standalone` 生成：
 
-- `app/native-server/dist-standalone/chromabridge-bridge.mjs` — 单文件转发器
-- `app/chrome-extension/.output/chrome-mv3/` — 可加载的解压扩展
-- 同时把转发器复制进扩展包，供 popup 下载。
+- `app/native-server/dist-standalone/chromabridge-bridge.mjs` — 单文件转发器。
+- `app/chrome-extension/.output/chrome-mv3/` — 可加载的解压扩展。
+- 转发器同时复制到扩展包中，供 popup 下载。

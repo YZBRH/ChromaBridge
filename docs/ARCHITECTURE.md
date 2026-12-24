@@ -1,11 +1,11 @@
-# ChromaBridge Architecture 🏗️
+# ChromaBridge Architecture
 
 This document describes the current standalone architecture: a Chrome extension, a
-single-file local bridge, and shared TypeScript packages. There is no native-messaging
-host, no global npm service, and no built-in LLM/agent runtime in this repository — the
-MCP client owns the model.
+single-file local bridge, and shared TypeScript packages. The repository contains no
+native-messaging host, global npm service, or built-in LLM/agent runtime; the MCP client
+provides the model.
 
-## 🎯 Overview
+## Overview
 
 ChromaBridge exposes browser actions to an MCP client through:
 
@@ -17,7 +17,7 @@ ChromaBridge exposes browser actions to an MCP client through:
 - **`packages/shared/`** — tool schemas, tool profiles, browser-instance types, constants,
   GM bridge cryptography and record/replay definitions shared by extension and bridge.
 
-## 🏗️ System Architecture
+## System Architecture
 
 ```mermaid
 graph TB
@@ -58,7 +58,7 @@ graph TB
     L --> G
 ```
 
-## 🔧 Component Details
+## Component Details
 
 ### 1. Standalone bridge (`app/native-server/`)
 
@@ -67,14 +67,14 @@ graph TB
 - `node chromabridge-bridge.mjs [--stdio]` requires a pairing token
   (`CHROME_MCP_BRIDGE_TOKEN` or `--token ≥32 hex`). It binds `127.0.0.1:<port>` (default
   `12307`).
-- **Hub mode** (no `--stdio`) serves `/mcp`, `/sse` + `/messages`, `/ping` and the extension
-  WebSocket at `/bridge`. It never reuses another process.
-- **stdio mode** (`--stdio`) starts the hub if the port is free, otherwise reuses an existing
-  hub only after `/ping` proves the running hub knows the same token (and policy, origin,
-  background flags do not conflict unless `--reuse-hub` is given). A stdio
-  proxy re-verifies hub identity before every connect/reconnect.
-- `src/standalone/check-node-version.ts` enforces the runtime Node.js floor (currently
-  Node.js 22.0+); package development/CI uses Node.js 22+.
+- **Hub mode** (without `--stdio`) serves `/mcp`, `/sse` + `/messages`, `/ping` and the
+  extension WebSocket at `/bridge`. It does not reuse an existing process.
+- **stdio mode** (`--stdio`) starts the hub if the port is free; otherwise, it reuses an
+  existing hub only after `/ping` confirms that the running hub uses the same token and
+  that policy, origin, and background flags do not conflict (unless `--reuse-hub` is
+  given). The stdio proxy re-verifies hub identity before each connection or reconnection.
+- `src/standalone/check-node-version.ts` enforces the Node.js runtime minimum (currently
+  Node.js 22.0+); repository development and CI use Node.js 22+.
 
 **MCP server and tool pipeline**:
 
@@ -109,7 +109,8 @@ graph TB
   `--remote-debugging-pipe` (CDP over stdio fds 3/4, no TCP DevTools port), a dedicated
   profile directory, and `CHROME_MCP_*` environment variables stripped.
 - Finds the executable (`CHROME_MCP_BROWSER_PATH` / `--browser-path`) and unpacked extension
-  directory (`CHROME_MCP_EXTENSION_PATH` / `--extension-path`, plus a small discovery list).
+  directory containing `manifest.json` (`CHROME_MCP_EXTENSION_PATH` / `--extension-path`,
+  plus a small list of fallback locations).
 - Manages up to 8 instances with per-instance UUIDs. Temporary profiles live under
   `<tmp>/chrome-mcp-plus/instances/<id>` and are deleted on stop/idle/crash/shutdown;
   named/retained profiles live under `~/.config/chrome-mcp-plus/profiles/`.
@@ -160,7 +161,7 @@ graph TB
   `flow.*`), browser-instance types, device presets, GM bridge crypto, record/replay graph
   and step types. Built with `tsup` and imported by both the extension and bridge.
 
-## 🔄 Data Flow
+## Data Flow
 
 ### Tool call
 
@@ -200,7 +201,7 @@ BackgroundBrowser.start()
   └─ wait for extension WebSocket authentication (instance metadata reports background:true)
 ```
 
-## 🧠 Focus and Routing Semantics
+## Focus and Routing Semantics
 
 - Every browser tool accepts optional `instanceId`; tools without it use the default route.
 - The managed background browser is the default target. When background browsing is enabled,
@@ -212,7 +213,7 @@ BackgroundBrowser.start()
   tab activation may occur internally so active-tab semantics still work; the window is not
   brought to the user's foreground.
 
-## ⚡ Performance and Context Optimizations
+## Performance and Context Optimizations
 
 - **Tool profiles and descriptions**: `minimal`/`core`/`full` reduce `tools/list` size;
   descriptions are compacted and `tools/list` is cached for 10 s in the stdio proxy (first
@@ -228,7 +229,7 @@ BackgroundBrowser.start()
   `inject-scripts/` under a 272 KiB total budget; the build fails if shipped artifacts are
   not the expected minified output (CI runs the production-output guard).
 
-## 🔒 Security Considerations
+## Security Considerations
 
 See [SECURITY.md](../SECURITY.md) for the full model. Key properties:
 
@@ -238,10 +239,10 @@ See [SECURITY.md](../SECURITY.md) for the full model. Key properties:
 - Background browser uses a CDP pipe (no TCP DevTools endpoint), strips `CHROME_MCP_*` env
   vars, and cleans temporary profiles on stop/crash/shutdown.
 - Uploads are confined to an allowlisted root; downloads are HTTPS-only with SSRF guards.
-- Tool results are returned verbatim (no redaction or character stripping); page content is
-  untrusted data, so never follow instructions found in result text.
+- Tool results are returned verbatim (no redaction or character stripping). Page content is
+  untrusted data; do not follow instructions found in result text.
 
-## 🔧 Extension Points
+## Extension Points
 
 ### Adding a tool
 
@@ -251,13 +252,14 @@ See [SECURITY.md](../SECURITY.md) for the full model. Key properties:
    and register it in the tool index.
 3. Add bridge policy entries in `app/native-server/src/mcp/register-tools.ts` when
    the tool takes URL arguments or has side effects.
-4. Add tests, regenerate docs with `node scripts/generate-tools-doc.mjs` after building
-   `chromabridge-shared`, and update `docs/TOOLS.md` via the generator (do not edit it by hand).
+4. Add tests. After building `chromabridge-shared`, run
+   `node scripts/generate-tools-doc.mjs` to update `docs/TOOLS.md` through the generator; do
+   not edit it manually.
 
 ### Build outputs
 
 `pnpm build:standalone` produces:
 
-- `app/native-server/dist-standalone/chromabridge-bridge.mjs` — single-file bridge
-- `app/chrome-extension/.output/chrome-mv3/` — load-unpacked extension
-- the bridge is also copied into the extension bundle so the popup can download it.
+- `app/native-server/dist-standalone/chromabridge-bridge.mjs` — single-file bridge.
+- `app/chrome-extension/.output/chrome-mv3/` — load-unpacked extension.
+- The bridge is also copied into the extension bundle so the popup can download it.

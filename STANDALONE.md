@@ -1,7 +1,7 @@
 # Standalone build (no native-messaging host)
 
-ChromaBridge removes the `npm install -g mcp-chrome-bridge` + native-messaging
-host registration requirement.
+ChromaBridge does not require the `npm install -g mcp-chrome-bridge` installation
+or native-messaging host registration.
 
 ## How it works
 
@@ -92,11 +92,11 @@ CHROME_MCP_BROWSER_PATH=/path/to/chrome node chromabridge-bridge.mjs --stdio
 
 It also recommends `--no-background` (`CHROME_MCP_BACKGROUND=0`) with
 `instanceId: "user"` when you only want to drive your paired daily browser.
-For high-risk sites, `instanceId: "user"` is the zero-automation-trace fallback
-(your real signed-in browser; requires the extension online and cannot be
-headless).
+When automation traces must be avoided, `instanceId: "user"` targets the real
+signed-in browser without launching a managed instance; the extension must be
+online and the browser cannot be headless.
 
-Opt-in anti-detection for managed instances: `--stealth` /
+Optional anti-detection for managed instances: `--stealth` /
 `CHROME_MCP_STEALTH=1`, or per start with
 `chrome_background_browser {"action":"start","stealth":true,"timezone":"America/New_York","locale":"en-US","userAgent":"..."}`.
 Stealth removes the headless UA token, randomizes the window size and aligns the
@@ -121,14 +121,14 @@ running hub's policy:
 node chromabridge-bridge.mjs --stdio --reuse-hub
 ```
 
-Hub mode (no `--stdio`) never reuses: it exits non-zero and tells you the port
-is already served. The stdio proxy re-verifies the hub's pairing proof before
+Hub mode (no `--stdio`) never reuses: it exits non-zero and reports that the
+port is already served. The stdio proxy re-verifies the hub's pairing proof before
 every connect/reconnect and exits non-zero if a different process took the
 port, so the MCP client can relaunch and bind.
 
 ## Focus policy (silent by default)
 
-Agent operations never steal your active tab or focus by default:
+Agent operations do not take over the active tab or focus by default:
 new tabs are created in the background and `switch_tab` refuses to run.
 
 - There is no global focus setting: the extension is always silent.
@@ -191,7 +191,7 @@ test suite also compares every evidence field between the two files.
 
 Known limitations:
 
-- No built-in chat: use any MCP client (Claude Code, Cursor, …).
+- There is no built-in chat; use any MCP client (Claude Code, Cursor, etc.).
 - Deep DevTools trace insights are reduced to core metrics.
 - When updating an unpacked extension, Chrome may keep the old service-worker
   script cached; use "Reload" on `chrome://extensions` after rebuilding.
