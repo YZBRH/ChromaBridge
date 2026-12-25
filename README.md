@@ -33,6 +33,27 @@ ChromaBridge operates within an existing Chrome profile, preserving cookies, aut
 
 ---
 
+## Preview
+
+<p align="center">
+  <img src="docs/screenshots/01-popup-overview.png" width="300" alt="ChromaBridge popup showing MCP connection status, recording controls, and feature shortcuts">
+  <br>
+  Connection status, recording controls, and feature shortcuts
+</p>
+
+| User scripts                                                                                                                              | Workflows and run history                                                                                                               |
+| ----------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| <img src="docs/screenshots/02-user-scripts.png" width="280" alt="User-script manager with built-in scripts and .user.js import controls"> | <img src="docs/screenshots/03-workflows.png" width="280" alt="Workflow list with recent run history and trigger management">            |
+| Import, export, and run `.user.js` scripts                                                                                                | Review recorded workflows, execution history, and triggers                                                                              |
+| **Network debugging**                                                                                                                     | **Technology detection**                                                                                                                |
+| <img src="docs/screenshots/04-network-rules.png" width="280" alt="Network debugging presets with User-Agent and response rules">          | <img src="docs/screenshots/05-tech-detection.png" width="280" alt="Technology detection results grouped by category">                   |
+| Persistent headers, User-Agent presets, and response presets                                                                              | Local technology stack identification with categorized results                                                                          |
+| **Proxy**                                                                                                                                 | **WebRTC privacy**                                                                                                                      |
+| <img src="docs/screenshots/06-proxy.png" width="280" alt="Proxy configuration with server, chain, pool, and routing tabs">                | <img src="docs/screenshots/07-webrtc-privacy.png" width="280" alt="WebRTC privacy controls with leak protection and detection options"> |
+| Server, chain, pool, and routing configuration                                                                                            | Leak protection and WebRTC detection controls                                                                                           |
+
+---
+
 ## Features
 
 ### 57 browser tools

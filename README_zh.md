@@ -33,6 +33,27 @@
 
 ---
 
+## 界面预览
+
+<p align="center">
+  <img src="docs/screenshots/01-popup-overview.png" width="300" alt="霁桥 popup 主面板，显示 MCP 连接状态、录制控制与功能入口">
+  <br>
+  连接状态、录制控制与功能入口
+</p>
+
+| 用户脚本                                                                                                             | 工作流与运行记录                                                                                                 |
+| -------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| <img src="docs/screenshots/02-user-scripts.png" width="280" alt="用户脚本管理器，包含内置脚本与 .user.js 导入控件">  | <img src="docs/screenshots/03-workflows.png" width="280" alt="工作流列表、运行记录与触发器管理界面">             |
+| 导入、导出并运行 `.user.js` 脚本                                                                                     | 查看已录制的工作流、执行记录与触发器                                                                             |
+| **网络调试**                                                                                                         | **技术栈识别**                                                                                                   |
+| <img src="docs/screenshots/04-network-rules.png" width="280" alt="网络调试预设界面，支持 User-Agent 与响应规则">     | <img src="docs/screenshots/05-tech-detection.png" width="280" alt="按分类展示的技术栈识别结果">                  |
+| 持久化请求头、User-Agent 预设与响应预设                                                                              | 本地识别技术栈并按分类展示结果                                                                                   |
+| **代理**                                                                                                             | **WebRTC 隐私**                                                                                                  |
+| <img src="docs/screenshots/06-proxy.png" width="280" alt="代理配置界面，包含代理服务器、链式代理、代理池与分流规则"> | <img src="docs/screenshots/07-webrtc-privacy.png" width="280" alt="WebRTC 隐私控制界面，提供泄露防护与检测选项"> |
+| 代理服务器、链式代理、代理池与分流规则配置                                                                           | WebRTC 泄露防护与检测控制                                                                                        |
+
+---
+
 ## 功能
 
 ### 57 个浏览器工具
