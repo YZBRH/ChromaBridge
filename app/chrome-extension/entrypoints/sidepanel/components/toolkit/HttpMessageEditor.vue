@@ -1,94 +1,35 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
+import { highlightMessage, type HighlightMode } from '@/common/toolkit/syntax-highlight';
 
 const props = withDefaults(
   defineProps<{
     modelValue: string;
     rows?: number;
-    mode?: 'http' | 'headers' | 'body';
+    mode?: HighlightMode;
+    contentType?: string;
     ariaLabel?: string;
     placeholder?: string;
     disabled?: boolean;
     readonly?: boolean;
   }>(),
-  { rows: 6, mode: 'http', ariaLabel: '', placeholder: '', disabled: false, readonly: false },
+  {
+    rows: 6,
+    mode: 'http',
+    contentType: '',
+    ariaLabel: '',
+    placeholder: '',
+    disabled: false,
+    readonly: false,
+  },
 );
 const emit = defineEmits<{ (event: 'update:modelValue', value: string): void }>();
 
 const preRef = ref<HTMLElement | null>(null);
 
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
-
-function highlightBody(raw: string): string {
-  const escaped = escapeHtml(raw);
-  // Very large bodies (up to 2 MB in the workbench) are shown without token
-  // coloring to keep typing responsive.
-  if (raw.length > 200_000) return escaped;
-  if (/^\s*[[{]/.test(raw)) {
-    return escaped
-      .replace(/(&quot;(?:[^&]|&(?!quot;))*?&quot;)(\s*:)/g, '<span class="hl-key">$1</span>$2')
-      .replace(/(:\s*)(&quot;(?:[^&]|&(?!quot;))*?&quot;)/g, '$1<span class="hl-str">$2</span>')
-      .replace(/\b(true|false|null)\b/g, '<span class="hl-bool">$1</span>')
-      .replace(/(?<![\w"])(-?\d+(?:\.\d+)?)(?![\w"])/g, '<span class="hl-num">$1</span>');
-  }
-  if (/<\w+[\s>]/.test(raw)) {
-    return escaped
-      .replace(/(&lt;\/?)([A-Za-z][\w:-]*)/g, '$1<span class="hl-tag">$2</span>')
-      .replace(/([A-Za-z-]+)=(&quot;.*?&quot;)/g, '<span class="hl-attr">$1</span>=$2');
-  }
-  return escaped;
-}
-
-function highlightHeaderLine(line: string): string {
-  const request =
-    /^(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS|CONNECT|TRACE|PROPFIND|[A-Z]{3,10})\s+(\S+)\s+(HTTP\/[\d.]+)$/.exec(
-      line,
-    );
-  if (request) {
-    return `<span class="hl-method">${request[1]}</span> <span class="hl-url">${escapeHtml(
-      request[2],
-    )}</span> <span class="hl-proto">${request[3]}</span>`;
-  }
-  const bareRequest = /^(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\s+(\S+)$/.exec(line);
-  if (bareRequest) {
-    return `<span class="hl-method">${bareRequest[1]}</span> <span class="hl-url">${escapeHtml(
-      bareRequest[2],
-    )}</span>`;
-  }
-  const response = /^(HTTP\/[\d.]+)\s+(\d{3})\s*(.*)$/.exec(line);
-  if (response) {
-    return `<span class="hl-proto">${response[1]}</span> <span class="hl-status">${
-      response[2]
-    }</span> <span class="hl-status-text">${escapeHtml(response[3])}</span>`;
-  }
-  const header = /^([^:\s][^:]*)(:)(.*)$/.exec(line);
-  if (header) {
-    return `<span class="hl-name">${escapeHtml(header[1])}</span>${header[2]}<span class="hl-value">${highlightBody(
-      header[3],
-    )}</span>`;
-  }
-  return highlightBody(line);
-}
-
-const highlighted = computed(() => {
-  const text = props.modelValue || '';
-  if (props.mode === 'body') return highlightBody(text);
-  const lines = text.split('\n');
-  if (props.mode === 'headers') return lines.map(highlightHeaderLine).join('\n');
-  // Very large messages: keep the editor responsive and skip token coloring.
-  if (text.length > 200_000) return escapeHtml(text);
-  const blank = lines.findIndex((line) => !line.trim());
-  if (blank < 0) return lines.map(highlightHeaderLine).join('\n');
-  const head = lines.slice(0, blank).map(highlightHeaderLine).join('\n');
-  const body = lines.slice(blank + 1).join('\n');
-  return `${head}\n\n${highlightBody(body)}`;
-});
+const highlighted = computed(() =>
+  highlightMessage(props.modelValue || '', props.mode, props.contentType || ''),
+);
 
 function onInput(event: Event): void {
   emit('update:modelValue', (event.target as HTMLTextAreaElement).value);
@@ -187,42 +128,55 @@ function syncScroll(event: Event): void {
   display: none;
 }
 .http-highlight :deep(.hl-method) {
-  color: var(--ac-syntax-method);
+  color: var(--ac-syntax-method, #f2a2c0);
   font-weight: 700;
 }
 .http-highlight :deep(.hl-url) {
-  color: var(--ac-syntax-url);
+  color: var(--ac-syntax-url, #9cc4f4);
 }
 .http-highlight :deep(.hl-proto),
-.http-highlight :deep(.hl-status-text) {
-  color: var(--ac-syntax-proto);
+.http-highlight :deep(.hl-status-text),
+.http-highlight :deep(.hl-meta),
+.http-highlight :deep(.hl-punct) {
+  color: var(--ac-syntax-proto, #a9a396);
+}
+.http-highlight :deep(.hl-comment) {
+  color: var(--ac-syntax-proto, #a9a396);
+  font-style: italic;
 }
 .http-highlight :deep(.hl-status) {
-  color: var(--ac-syntax-status);
+  color: var(--ac-syntax-status, #8fdcae);
   font-weight: 700;
 }
 .http-highlight :deep(.hl-name) {
-  color: var(--ac-syntax-name);
+  color: var(--ac-syntax-name, #7fd7d2);
 }
 .http-highlight :deep(.hl-value) {
-  color: var(--ac-syntax-value);
+  color: var(--ac-syntax-value, #e8bf7a);
 }
-.http-highlight :deep(.hl-key) {
-  color: var(--ac-syntax-key);
+.http-highlight :deep(.hl-key),
+.http-highlight :deep(.hl-property) {
+  color: var(--ac-syntax-key, #9cc4f4);
 }
-.http-highlight :deep(.hl-str) {
-  color: var(--ac-syntax-str);
+.http-highlight :deep(.hl-str),
+.http-highlight :deep(.hl-regex) {
+  color: var(--ac-syntax-str, #8fdcae);
 }
 .http-highlight :deep(.hl-num) {
-  color: var(--ac-syntax-num);
+  color: var(--ac-syntax-num, #f2a8a2);
 }
-.http-highlight :deep(.hl-bool) {
-  color: var(--ac-syntax-bool);
+.http-highlight :deep(.hl-bool),
+.http-highlight :deep(.hl-keyword) {
+  color: var(--ac-syntax-bool, #c9b4f7);
 }
-.http-highlight :deep(.hl-tag) {
-  color: var(--ac-syntax-tag);
+.http-highlight :deep(.hl-tag),
+.http-highlight :deep(.hl-selector) {
+  color: var(--ac-syntax-tag, #f2a2c0);
 }
 .http-highlight :deep(.hl-attr) {
-  color: var(--ac-syntax-attr);
+  color: var(--ac-syntax-attr, #e8bf7a);
+}
+.http-highlight :deep(.hl-function) {
+  color: var(--ac-syntax-name, #7fd7d2);
 }
 </style>

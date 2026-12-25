@@ -178,6 +178,17 @@ const activeEnvId = ref('');
 const environmentsOpen = ref(false);
 /** True when the loaded page body was binary and must not be templated. */
 const bodyBinary = ref(false);
+
+const requestBodyContentType = computed(
+  () =>
+    finalHeaderPairs(headers).find((pair) => pair.name.toLowerCase() === 'content-type')?.value ||
+    '',
+);
+
+function onBodyInput(value: string): void {
+  body.value = value;
+  bodyBinary.value = false;
+}
 const activeEnvironment = computed(
   () => environments.value.find((environment) => environment.id === activeEnvId.value) ?? null,
 );
@@ -1764,6 +1775,15 @@ const responseHeaders = computed(() =>
         .join('\n')
     : '',
 );
+const responseContentType = computed(() => {
+  const current = response.value;
+  if (!current) return '';
+  if (current.contentType) return current.contentType;
+  const entry = Object.entries(current.headers || {}).find(
+    ([name]) => name.toLowerCase() === 'content-type',
+  );
+  return entry ? String(entry[1] || '') : '';
+});
 const statusClass = computed(() => {
   const status = response.value?.status ?? 0;
   return status >= 200 && status < 300 ? 'ok' : status >= 400 ? 'err' : 'warn';
@@ -2881,15 +2901,15 @@ onMounted(() => {
 
         <div class="wb-field">
           <label>{{ t('toolkitWorkbench.bodyLabel') }}</label>
-          <textarea
-            v-model="body"
-            rows="5"
-            class="wb-area"
-            spellcheck="false"
+          <HttpMessageEditor
+            :model-value="body"
+            mode="body"
+            :content-type="requestBodyContentType"
+            :rows="5"
             :aria-label="t('toolkitWorkbench.bodyAria')"
             placeholder='{"id":1}'
-            @input="bodyBinary = false"
-          ></textarea>
+            @update:model-value="onBodyInput"
+          />
         </div>
 
         <div class="wb-field">
@@ -2897,6 +2917,7 @@ onMounted(() => {
           <HttpMessageEditor
             :model-value="liveRawRequest"
             mode="http"
+            :content-type="requestBodyContentType"
             :rows="6"
             :aria-label="t('toolkitWorkbench.rawHttpLabel')"
             readonly
@@ -3170,6 +3191,7 @@ onMounted(() => {
             v-if="respTab === 'raw'"
             :model-value="rawResponse"
             mode="http"
+            :content-type="responseContentType"
             :rows="18"
             :aria-label="t('toolkitWorkbench.fullResponseAria')"
             readonly
@@ -3178,6 +3200,7 @@ onMounted(() => {
             v-else-if="respTab === 'body'"
             :model-value="responseBody"
             mode="body"
+            :content-type="responseContentType"
             :rows="18"
             :aria-label="t('toolkitWorkbench.responseBodyAria')"
             readonly
