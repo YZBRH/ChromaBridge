@@ -1,6 +1,6 @@
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { MCP_SERVER_INSTRUCTIONS, setupTools } from './register-tools';
-import { PRODUCT_VERSION } from '../constant';
+import { PRODUCT_DISPLAY_VERSION } from '../constant';
 
 /**
  * Create a fresh MCP server instance.
@@ -12,7 +12,7 @@ export const createMcpServer = (): Server => {
   const server = new Server(
     {
       name: 'ChromaBridgeServer',
-      version: PRODUCT_VERSION,
+      version: PRODUCT_DISPLAY_VERSION,
     },
     {
       capabilities: {

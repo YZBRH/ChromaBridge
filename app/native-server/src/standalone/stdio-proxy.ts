@@ -6,7 +6,7 @@
  * passed in by the entrypoint.
  */
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
-import { MCP_SERVER_INSTRUCTIONS, PRODUCT_VERSION } from '../constant';
+import { MCP_SERVER_INSTRUCTIONS, PRODUCT_DISPLAY_VERSION } from '../constant';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
@@ -195,7 +195,7 @@ async function ensureClient(
   if (verifyHub) await assertHubVerified(verifyHub);
 
   const client = new Client(
-    { name: 'ChromaBridgeProxy', version: PRODUCT_VERSION },
+    { name: 'ChromaBridgeProxy', version: PRODUCT_DISPLAY_VERSION },
     { capabilities: {} },
   );
   await client.connect(
@@ -239,7 +239,7 @@ export async function startStdioProxy(
   requestHeaders = token ? { Authorization: `Bearer ${token}` } : {};
   const { verifyHub } = options;
   const server = new Server(
-    { name: 'ChromaBridge', version: PRODUCT_VERSION },
+    { name: 'ChromaBridge', version: PRODUCT_DISPLAY_VERSION },
     {
       capabilities: { tools: {} },
       instructions: MCP_SERVER_INSTRUCTIONS,

@@ -14,6 +14,25 @@ export const NATIVE_SERVER_PORT = 12307;
 export const PRODUCT_VERSION = '1.0.2';
 
 /**
+ * Optional local-only display version injected by esbuild `define` in
+ * scripts/build-standalone.mjs (e.g. `1.0.2(33dedef)`). It is deliberately
+ * undeclared at runtime for official builds, so every access is guarded with
+ * `typeof` and never throws a ReferenceError.
+ */
+declare const __CHROMABRIDGE_BUILD_VERSION__: string | undefined;
+
+/** Trim a compiled-in display version and fall back to PRODUCT_VERSION. */
+export function resolveDisplayVersion(buildVersion: string | undefined): string {
+  const trimmed = typeof buildVersion === 'string' ? buildVersion.trim() : '';
+  return trimmed || PRODUCT_VERSION;
+}
+
+/** Version shown to MCP clients; official builds report PRODUCT_VERSION alone. */
+export const PRODUCT_DISPLAY_VERSION = resolveDisplayVersion(
+  typeof __CHROMABRIDGE_BUILD_VERSION__ === 'string' ? __CHROMABRIDGE_BUILD_VERSION__ : undefined,
+);
+
+/**
  * Concise MCP server instructions shared by the HTTP hub and the stdio proxy.
  * Kept terse because clients prepend this to every session.
  */

@@ -18,6 +18,13 @@ const outDir = path.join(packageRoot, 'dist-standalone');
 const outfile = path.join(outDir, 'chromabridge-bridge.mjs');
 
 /**
+ * Optional local-only display version (e.g. `1.0.2(33dedef)`) stamped by the
+ * local post-commit release hook. Official builds leave it unset so the
+ * bundle falls back to PRODUCT_VERSION and stays unchanged.
+ */
+const buildVersion = process.env.CHROMABRIDGE_BUILD_VERSION?.trim();
+
+/**
  * `iconv-lite` (pulled in by `raw-body`, used by the MCP SDK's legacy SSE
  * server) ships every CJK/locale table and adds ~490 KB to the bundle. MCP
  * JSON bodies are UTF-8 by specification, so the standalone bundle resolves
@@ -102,6 +109,9 @@ const result = await build({
       'const require = __mcpCreateRequire(import.meta.url);',
     ].join('\n'),
   },
+  ...(buildVersion
+    ? { define: { __CHROMABRIDGE_BUILD_VERSION__: JSON.stringify(buildVersion) } }
+    : {}),
   legalComments: 'none',
   sourcemap: false,
   minify: process.env.MINIFY !== 'false',

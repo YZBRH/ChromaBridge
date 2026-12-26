@@ -382,6 +382,7 @@ import {
 import { useAgentTheme } from '../sidepanel/composables/useAgentTheme';
 import { handleRovingKeydown } from '@/common/toolkit/roving';
 import { mergeToolkitSlots, normalizeOrderList, sameOrder } from '@/common/toolkit/ui-sync';
+import { resolveAppVersion } from '@/utils/app-version';
 import {
   msg,
   rawMessage,
@@ -413,7 +414,7 @@ const themeModeLabel = computed(() => {
   }
 });
 
-const appVersion = chrome.runtime.getManifest().version;
+const appVersion = resolveAppVersion(chrome.runtime.getManifest());
 
 const CONNECTED_CACHE_KEY = 'cmp.popup.connected.v1';
 /**

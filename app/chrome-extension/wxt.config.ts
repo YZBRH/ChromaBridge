@@ -24,6 +24,10 @@ const CHROME_EXTENSION_KEY =
   'MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA1udSAJF9wg2LBmcUma6TgEy/vcosPBAv+gaegxrAYt6QEs55gAsYNxnfSsqHhmIui6ciPCr5GDmar0KVM5/W2j7+w6LYKUwPC+tc6zuhDPCYk025qyIb5aESJZEN0+VIYhXjqOA3gZl6x9culZFAp0eHqMFcAfHGkLkWMH26Bvq/KY+V+FG+Jft7/Pj3i78SFOMzvRS6k5/9rcck4uEbcQIbNGky3sFpEn4kTjRxz6a6aEedQOYBkSxbcqiFm3X84Mvu1HNpyTd9PMEf/X5ip0mq45wrBVoJdfSZI3x0ynh/2W9jWUK/g+Xavq30RBhdGCwxuLhwDWxuOc70VF60VQIDAQAB';
 // Detect dev mode early for manifest-level switches
 const IS_DEV = process.env.NODE_ENV !== 'production' && process.env.MODE !== 'production';
+// Optional local-only display version (e.g. `1.0.2(33dedef)`), stamped by the
+// local post-commit release hook. Official builds leave this unset, keeping
+// the generated manifest byte-for-byte identical to package.json's version.
+const BUILD_VERSION = process.env.CHROMABRIDGE_BUILD_VERSION?.trim();
 
 /**
  * Production-only post-build step: replace the verbatim `inject-scripts/*.js`
@@ -91,6 +95,10 @@ export default defineConfig({
     default_locale: 'zh_CN',
     name: '__MSG_extensionName__',
     description: '__MSG_extensionDescription__',
+    // Chrome displays `version_name` in place of the numeric `version`; WXT
+    // derives `version` via simplifyVersion() so `1.0.2(abc1234)` still emits
+    // numeric `version: "1.0.2"`.
+    ...(BUILD_VERSION ? { version_name: BUILD_VERSION } : {}),
     // Matches the documented 116+ baseline. `userScripts` (Chrome 120+) is
     // declared below; Chrome <120 ignores the unknown permission, and the
     // userscripts module feature-detects `chrome.userScripts` and falls back to
